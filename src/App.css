@@ -1,42 +1,323 @@
-#root {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  text-align: center;
+:root {
+    /* Typography */
+    --font-main: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+
+    /* Spacing & Sizing */
+    --spacing-xs: 4px;
+    --spacing-sm: 8px;
+    --spacing-md: 16px;
+    --spacing-lg: 24px;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --border-thin: 1px;
+    --border-thk: 3px;
+
+    /* System-Agnostic Status Colors */
+    --color-buff: #1f8b23;
+    --color-buff-bg: #4caf5015;
+    --color-debuff: #d80d0d;
+    --color-debuff-bg: #f4433615;
+    --color-manual: #ff9800;
 }
 
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: filter 300ms;
-}
-.logo:hover {
-  filter: drop-shadow(0 0 2em #646cffaa);
-}
-.logo.react:hover {
-  filter: drop-shadow(0 0 2em #61dafbaa);
+/* Light Theme Variables */
+.theme-light {
+    --bg-app: #EFEEEE;
+    --bg-panel: #EFEEEE;
+    --bg-surface: #D5CDB8;
+    --accent: #0038B0;
+    --text-primary: #050C13;
+    --text-secondary: #3C4958;
+    --border-color: #424242;
 }
 
-@keyframes logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+/* Dark Theme Variables */
+.theme-dark {
+    --bg-app: #191e24;
+    --bg-panel: #191e24;
+    --bg-surface: #27333f;
+    --accent: #4987c5;
+    --text-primary: #FCFCFC;
+    --text-secondary: #A7B0B2;
+    --border-color: #3E505C;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  a:nth-of-type(2) .logo {
-    animation: logo-spin infinite 20s linear;
-  }
+/* Global Reset */
+body,
+html {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-main);
+    background-color: var(--bg-app);
+    color: var(--text-primary);
 }
 
-.card {
-  padding: 2em;
+/* Ensure the layout inherits these variables */
+.app-layout {
+    background-color: var(--bg-app);
+    color: var(--text-primary);
 }
 
-.read-the-docs {
-  color: #888;
+.sidebar-container {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 260px;
+    background-color: var(--bg-panel);
+    border-right: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: transform 0.3s ease;
+    z-index: 2000;
+    transform: translateX(-100%);
+}
+
+.sidebar-container.open {
+  transform: translateX(0);
+}
+
+/* --- Top Navigation Header --- */
+.app-header {
+    display: flex;
+    align-items: center;
+    background-color: var(--bg-panel);
+    border-bottom: 2px solid var(--border-color);
+    padding: 0 var(--spacing-sm);
+    height: 56px;
+    flex-shrink: 0;
+}
+
+.app-title {
+    margin: 0 0 0 var(--spacing-lg);
+    font-size: 1.2rem;
+    font-weight: 900;
+    letter-spacing: 1px;
+    color: var(--accent, #2196f3);
+}
+
+.nav-toggle {
+    display: block;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    background-color: transparent;
+    color: var(--text-primary);
+    border: none;
+    cursor: pointer;
+    font-size: 1.5rem;
+    border-radius: var(--radius-sm);
+    transition: background-color 0.2s;
+}
+
+.nav-toggle:hover {
+    background-color: var(--bg-surface);
+}
+
+.main-container {
+    background-color: var(--bg-app);
+}
+
+/* Responsive Grid for Attributes */
+.attribute-grid {
+    display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+        gap: var(--spacing-md);
+        padding: var(--spacing-md);
+        background-color: var(--bg-panel);
+        border-bottom: 2px solid var(--border-color);
+}
+
+/* Masonry/Column layout for Sections (Tabs Content) */
+.tab-content-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 16px;
+background-color: var(--bg-panel);
+    border-color: var(--border-color);
+}
+
+/* Sidebar Responsive Logic */
+.app-layout {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+}
+
+.main-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background-color: var(--bg-color);
+}
+
+/* --- Global Hover & Interactive States --- */
+
+/* 1. Standard Interactive Elements (Buttons, Rows, Menus) */
+.interactive-item {
+    transition: filter 0.2s ease, transform 0.1s ease !important;
+    cursor: pointer;
+}
+
+/* In Light Mode, hovering makes things slightly darker */
+.theme-light .interactive-item:hover {
+    filter: brightness(0.92);
+}
+
+/* In Dark Mode, hovering makes things slightly lighter */
+.theme-dark .interactive-item:hover {
+    filter: brightness(1.2);
+}
+
+/* The subtle "click" press effect */
+.interactive-item:active {
+    transform: scale(0.98) !important;
+}
+
+.theme-light button:hover {
+    filter: brightness(0.92);
+}
+
+/* In Dark Mode, hovering makes things slightly lighter */
+.theme-dark button:hover {
+    filter: brightness(1.2);
+}
+
+
+/* 2. Card Lift Effect (For larger widgets and action cards) */
+.hover-lift {
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+    cursor: pointer;
+}
+
+.theme-light .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.theme-dark .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+
+/* --- COMPACT MODE OVERRIDES --- */
+.compact-mode .app-header {
+    height: 32px;
+}
+
+.compact-mode .attribute-header {
+    font-size: 0.9rem;
+    margin-bottom: 0;
+}
+
+.compact-mode .score-number,
+.compact-mode .modifier-block {
+    font-size: 1.1rem;
+}
+
+.compact-mode .score-label,
+.compact-mode .attribute-tag {
+    display: none;
+    /* Hide secondary labels */
+}
+
+/* Shrink List Items (Skills, Saves, Actions) */
+.compact-mode .list-container,
+.compact-mode .action-header-row {
+    padding: 3px 6px;
+}
+
+.compact-mode .skill-title,
+.compact-mode .save-name,
+.compact-mode .action-name {
+    font-size: 0.95rem;
+}
+
+.compact-mode .prof-indicator {
+    width: 12px;
+    height: 12px;
+    font-size: 0.5rem;
+}
+
+/* Shrink Resource Trackers */
+.compact-mode .resource-tracker {
+    padding: 6px;
+    min-width: 100px;
+}
+
+.compact-mode .resource-header {
+    margin-bottom: 4px;
+    font-size: 0.85rem;
+}
+
+.compact-mode .resource-btn {
+    width: 24px;
+    height: 24px;
+    font-size: 1.2rem;
+}
+
+.compact-mode .value-readout {
+    font-size: 1.1rem;
+}
+
+/* Tablet & Desktop Layout */
+@media (min-width: 1024px) {
+    .tab-content-grid {
+        grid-template-columns: repeat(2, 1fr);
+        /* 2 columns on tablet/desktop */
+        align-items: start;
+    }
+}
+
+/* Mobile Layout Override */
+@media (max-width: 767px) {
+
+
+
+
+}
+
+/* --- Ultra-Thin Unobtrusive Scrollbars --- */
+/* Chrome, Edge, Safari */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(128, 128, 128, 0.3);
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(70, 69, 69, 0.6);
+}
+
+/* Firefox */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(128, 128, 128, 0.3) transparent;
+}
+
+/* Adapt for Dark Mode */
+.theme-dark ::-webkit-scrollbar-thumb {
+    background: rgba(73, 73, 73, 0.2);
+}
+
+.theme-dark ::-webkit-scrollbar-thumb:hover {
+    background: rgba(70, 69, 69, 0.4);
+}
+
+.theme-dark * {
+    scrollbar-color: rgba(70, 70, 70, 0.2) transparent;
 }

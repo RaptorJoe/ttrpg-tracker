@@ -1,0 +1,1469 @@
+import { useCallback, useMemo } from 'react';
+import { getSystemEngine } from '../engines';
+import {
+  adjustCharacterWealth,
+  simplifyWealth,
+  parseCostToBase,
+  formatBaseToCoins,
+} from '../utils/currencyUtils';
+import { normalizeConditionsList } from '../utils/effectUtils';
+
+const buildInventoryItemRecord = (itemData, count) => ({
+  id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+  name: itemData.name || 'Unnamed Item',
+  category: itemData.category || 'gear',
+  type: itemData.type || '',
+  quantity: count,
+  slots: itemData.slots !== undefined ? Number(itemData.slots) : 1,
+  perSlot: itemData.perSlot ? Number(itemData.perSlot) : undefined,
+  weight: itemData.weight ?? itemData.slots ?? 0,
+  value: itemData.value || itemData.cost || '',
+  description: itemData.description || itemData.desc || '',
+  equipped: Boolean(itemData.equipped),
+  attackFormula: itemData.attackFormula || itemData.rollFormula || '',
+  damage: itemData.damage || '',
+  versatileDamage: itemData.versatileDamage || '',
+  damageType: itemData.damageType || '',
+  range: itemData.range || '',
+  hands: itemData.hands || '',
+  properties: Array.isArray(itemData.properties) ? itemData.properties : [],
+  ammo: itemData.ammo ? { ...itemData.ammo } : null,
+});
+
+export const useCharacterActions = (setCharacterData, systemConfig) => {
+  const currencies = useMemo(
+    () => systemConfig?.wealth?.currencies || systemConfig?.inventory?.currencies || [],
+    [systemConfig],
+  );
+
+  // Helper to roll missing Level 2+ Hit Dice and compute Max HP delta
+  const syncLevelAndHp = useCallback(
+    (prevState, nextDescriptors, nextAbilities, { didClassChange = false } = {}) => {
+      const engine = getSystemEngine(systemConfig);
+
+      if (engine.syncLevelAndHp) {
+        return engine.syncLevelAndHp(prevState, nextDescriptors, nextAbilities, systemConfig, {
+          didClassChange,
+        });
+      }
+
+      // Backward-compatible fallback for engines that define rollLevelHitDie without syncLevelAndHp
+      const ref = systemConfig?.referenceData || {};
+      const parsedNextLevel =
+        nextDescriptors?.level !== undefined && nextDescriptors?.level !== ''
+          ? Number(nextDescriptors.level)
+          : 1;
+      const targetLevel = Number.isFinite(parsedNextLevel) ? Math.max(0, parsedNextLevel) : 1;
+
+      const baseHpRolls = didClassChange ? {} : { ...(prevState.hpRolls || {}) };
+      if (engine.rollLevelHitDie && targetLevel >= 2) {
+        const className = (nextDescriptors?.class || '').trim().toLowerCase();
+        const ancestryName = (nextDescriptors?.ancestry || '').trim().toLowerCase();
+        const classDef = (ref.classes || []).find((c) => c.name.toLowerCase() === className);
+        const ancestryDef = (ref.ancestries || []).find(
+          (a) => a.name.toLowerCase() === ancestryName,
+        );
+
+        for (let lvl = 2; lvl <= targetLevel; lvl += 1) {
+          if (!baseHpRolls[String(lvl)]) {
+            baseHpRolls[String(lvl)] = engine.rollLevelHitDie(classDef, ancestryDef);
+          }
+        }
+      }
+
+      const evalContext = { mods: {}, systemConfig };
+      const prevMaxHp = engine.calcResourceMax
+        ? (engine.calcResourceMax('hp', prevState, evalContext) ??
+          prevState.resources?.hp?.max ??
+          10)
+        : (prevState.resources?.hp?.max ?? 10);
+
+      const nextStateDraft = {
+        ...prevState,
+        descriptors: nextDescriptors,
+        abilities: nextAbilities,
+        ...(prevState.hpRolls !== undefined || engine.rollLevelHitDie
+          ? { hpRolls: baseHpRolls }
+          : {}),
+      };
+
+      const nextMaxHp = engine.calcResourceMax
+        ? (engine.calcResourceMax('hp', nextStateDraft, evalContext) ?? prevMaxHp)
+        : prevMaxHp;
+
+      const hpDelta = nextMaxHp - prevMaxHp;
+      const prevHp = prevState.resources?.hp || { current: nextMaxHp, max: nextMaxHp };
+      const nextCurrentHp = Math.min(
+        nextMaxHp,
+        Math.max(0, (prevHp.current ?? nextMaxHp) + hpDelta),
+      );
+
+      return {
+        ...(prevState.hpRolls !== undefined || engine.rollLevelHitDie
+          ? { hpRolls: baseHpRolls }
+          : {}),
+        nextHpResource: {
+          ...prevHp,
+          current: nextCurrentHp,
+          max: nextMaxHp,
+        },
+      };
+    },
+    [systemConfig],
+  );
+
+  // --- IDENTITY & DESCRIPTORS ---
+  const handleUpdateHeader = useCallback(
+    ({ characterName, portraitUrl, descriptors }) => {
+      const engine = getSystemEngine(systemConfig);
+
+      setCharacterData((prev) => {
+        const prevClass = (prev.descriptors?.class || '').trim().toLowerCase();
+        const prevTitle = (prev.descriptors?.title || '').trim();
+        const nextDescriptors = {
+          ...(prev.descriptors || {}),
+          ...(descriptors || {}),
+        };
+        const nextClass = (nextDescriptors.class || '').trim().toLowerCase();
+        const didClassChange = descriptors?.class !== undefined && prevClass !== nextClass;
+
+        // Clear stale manual/saved title when class changes unless a new custom title was entered
+        if (didClassChange) {
+          const incomingTitle = (descriptors?.title ?? '').trim();
+          if (!incomingTitle || incomingTitle === prevTitle) {
+            nextDescriptors.title = '';
+          }
+        }
+
+        // Parse comma-separated languages string and sync custom entries
+        let nextLanguages = prev.languages || {};
+        if (descriptors?.languages !== undefined) {
+          const parsedList = Array.from(
+            new Set(
+              String(descriptors.languages)
+                .split(',')
+                .map((l) => l.trim())
+                .filter(Boolean),
+            ),
+          );
+
+          if (engine.calcLanguageSummary) {
+            const autoSummary = engine.calcLanguageSummary(
+              { ...prev, descriptors: { ...nextDescriptors, languages: '' }, languages: {} },
+              systemConfig,
+            );
+            const autoSet = new Set(autoSummary.automatic.map((l) => l.toLowerCase()));
+            const existingChosenCommon = Array.isArray(prev.languages?.common)
+              ? prev.languages.common
+              : [];
+            const existingChosenRare = Array.isArray(prev.languages?.rare)
+              ? prev.languages.rare
+              : [];
+            const chosenSet = new Set(
+              [...existingChosenCommon, ...existingChosenRare].map((l) => l.toLowerCase()),
+            );
+
+            const customList = parsedList.filter(
+              (l) => !autoSet.has(l.toLowerCase()) && !chosenSet.has(l.toLowerCase()),
+            );
+
+            nextLanguages = {
+              ...nextLanguages,
+              common: existingChosenCommon.filter((l) =>
+                parsedList.some((p) => p.toLowerCase() === l.toLowerCase()),
+              ),
+              rare: existingChosenRare.filter((l) =>
+                parsedList.some((p) => p.toLowerCase() === l.toLowerCase()),
+              ),
+              custom: customList,
+            };
+
+            // Leave descriptors.languages empty if only automatic/chosen languages remain,
+            // so future ancestry/class changes still update automatic languages cleanly
+            nextDescriptors.languages = customList.length > 0 ? parsedList.join(', ') : '';
+          } else {
+            nextDescriptors.languages = parsedList.join(', ');
+          }
+        }
+
+        let syncedAbilities = engine.syncForcedAbilities
+          ? engine.syncForcedAbilities({ ...prev, descriptors: nextDescriptors }, systemConfig)
+          : prev.abilities || [];
+
+        if (didClassChange && engine.rerollClassTalents) {
+          syncedAbilities = engine.rerollClassTalents(
+            { ...prev, descriptors: nextDescriptors, abilities: syncedAbilities },
+            systemConfig,
+          );
+        }
+
+        const syncedSpells = engine.syncForcedSpells
+          ? engine.syncForcedSpells({ ...prev, descriptors: nextDescriptors }, systemConfig, {
+              clearClassSpells: didClassChange,
+            })
+          : prev.spells || [];
+
+        const { hpRolls: nextHpRolls, nextHpResource } = syncLevelAndHp(
+          prev,
+          nextDescriptors,
+          syncedAbilities,
+          { didClassChange },
+        );
+
+        return {
+          ...prev,
+          ...(prev.characterName !== undefined && characterName !== undefined
+            ? { characterName }
+            : {}),
+          identity: {
+            ...(prev.identity || {}),
+            ...(characterName !== undefined ? { characterName } : {}),
+            ...(portraitUrl !== undefined ? { portraitUrl } : {}),
+          },
+          descriptors: nextDescriptors,
+          languages: nextLanguages,
+          abilities: syncedAbilities,
+          spells: syncedSpells,
+          ...(nextHpRolls !== undefined ? { hpRolls: nextHpRolls } : {}),
+          resources: {
+            ...(prev.resources || {}),
+            hp: nextHpResource,
+          },
+        };
+      });
+    },
+    [setCharacterData, systemConfig, syncLevelAndHp],
+  );
+
+  // --- RESOURCES & PIPS ---
+  const handleResourceChange = useCallback(
+    (resourceId, delta) => {
+      setCharacterData((prev) => {
+        const currentObj = prev.resources?.[resourceId] || {
+          current: 0,
+          max: 10,
+        };
+        const rawNext = (currentObj.current ?? 0) + delta;
+        const clamped =
+          currentObj.max !== null && currentObj.max !== undefined
+            ? Math.min(currentObj.max, Math.max(0, rawNext))
+            : Math.max(0, rawNext);
+
+        return {
+          ...prev,
+          resources: {
+            ...prev.resources,
+            [resourceId]: {
+              ...currentObj,
+              current: clamped,
+            },
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleTempChange = useCallback(
+    (resourceId, delta) => {
+      setCharacterData((prev) => {
+        const currentObj = prev.resources?.[resourceId] || {
+          current: 0,
+          max: 10,
+          temp: 0,
+        };
+        const nextTemp = Math.max(0, (currentObj.temp ?? 0) + delta);
+
+        return {
+          ...prev,
+          resources: {
+            ...prev.resources,
+            [resourceId]: {
+              ...currentObj,
+              temp: nextTemp,
+            },
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  // --- SAVES & SKILLS ---
+  const handleSaveProficiencyToggle = useCallback(
+    (saveId) => {
+      setCharacterData((prev) => {
+        const prevSave = prev.saves?.[saveId] || { isProficient: false };
+        return {
+          ...prev,
+          saves: {
+            ...prev.saves,
+            [saveId]: {
+              ...prevSave,
+              isProficient: !prevSave.isProficient,
+            },
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleSkillToggle = useCallback(
+    (skillKey) => {
+      setCharacterData((prev) => {
+        const currentSkill = prev.skills?.[skillKey] || {};
+        return {
+          ...prev,
+          skills: {
+            ...prev.skills,
+            [skillKey]: {
+              ...currentSkill,
+              profLevel: (currentSkill.profLevel || 0) > 0 ? 0 : 1,
+            },
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  // --- INVENTORY & SHOPPING ---
+  const handleQuantityChange = useCallback(
+    (itemId, nextQuantity) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        inventory: (prev.inventory || []).map((item, idx) =>
+          (item.id ?? item.name ?? idx) === itemId
+            ? { ...item, quantity: Math.max(0, nextQuantity) }
+            : item,
+        ),
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleEquipToggle = useCallback(
+    (itemId, nextEquipped) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        inventory: (prev.inventory || []).map((item, idx) =>
+          (item.id ?? item.name ?? idx) === itemId ? { ...item, equipped: nextEquipped } : item,
+        ),
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleAdjustWeaponAmmo = useCallback(
+    (itemId, delta) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        inventory: (prev.inventory || []).map((item, idx) => {
+          if ((item.id ?? item.name ?? idx) !== itemId || !item.ammo) return item;
+          const nextCurrent = Math.max(0, (Number(item.ammo.current) || 0) + delta);
+          return {
+            ...item,
+            ammo: {
+              ...item.ammo,
+              current: nextCurrent,
+            },
+          };
+        }),
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleLootItem = useCallback(
+    (itemData, qty = 1) => {
+      const count = Math.max(1, parseInt(qty, 10) || 1);
+      setCharacterData((prev) => {
+        const list = prev.inventory || [];
+        const existingIdx = list.findIndex(
+          (i) => i.name?.toLowerCase() === itemData.name?.toLowerCase(),
+        );
+
+        if (existingIdx > -1) {
+          const updated = [...list];
+          updated[existingIdx] = {
+            ...updated[existingIdx],
+            quantity: (updated[existingIdx].quantity || 1) + count,
+          };
+          return { ...prev, inventory: updated };
+        }
+
+        return {
+          ...prev,
+          inventory: [...list, buildInventoryItemRecord(itemData, count)],
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleBuyItem = useCallback(
+    (itemData, qty = 1) => {
+      const count = Math.max(1, parseInt(qty, 10) || 1);
+      const unitBase = parseCostToBase(itemData.value || itemData.cost, currencies);
+      const totalBase = unitBase * count;
+      const baseCurrency = currencies.find((c) => c.isBase) ||
+        currencies[currencies.length - 1] || { id: 'cp' };
+
+      setCharacterData((prev) => {
+        let nextWealth = prev.wealth;
+        if (totalBase > 0 && currencies.length > 0) {
+          const adjusted = adjustCharacterWealth(
+            prev.wealth,
+            { [baseCurrency.id]: totalBase },
+            'lose',
+            currencies,
+          );
+          if (!adjusted) return prev;
+          nextWealth = adjusted;
+        }
+
+        const list = prev.inventory || [];
+        const existingIdx = list.findIndex(
+          (i) => i.name?.toLowerCase() === itemData.name?.toLowerCase(),
+        );
+
+        let nextInventory;
+        if (existingIdx > -1) {
+          nextInventory = [...list];
+          nextInventory[existingIdx] = {
+            ...nextInventory[existingIdx],
+            quantity: (nextInventory[existingIdx].quantity || 1) + count,
+          };
+        } else {
+          nextInventory = [...list, buildInventoryItemRecord(itemData, count)];
+        }
+
+        return {
+          ...prev,
+          wealth: nextWealth,
+          inventory: nextInventory,
+        };
+      });
+    },
+    [setCharacterData, currencies],
+  );
+
+  const handleSellItem = useCallback(
+    (itemId, sellQty = 1, percentage = 0.5) => {
+      setCharacterData((prev) => {
+        const list = prev.inventory || [];
+        const idx = list.findIndex((item, i) => (item.id ?? item.name ?? i) === itemId);
+        if (idx === -1) return prev;
+
+        const target = list[idx];
+        const currentQty = target.quantity ?? 1;
+        const actualSellQty = Math.min(currentQty, Math.max(1, parseInt(sellQty, 10) || 1));
+        const unitBase = parseCostToBase(target.value || target.cost, currencies);
+        const payoutBase = Math.round(unitBase * actualSellQty * percentage);
+
+        let nextWealth = prev.wealth;
+        if (payoutBase > 0 && currencies.length > 0) {
+          const baseCurrency =
+            currencies.find((c) => c.isBase) || currencies[currencies.length - 1];
+          const earnedCoins = adjustCharacterWealth(
+            prev.wealth,
+            { [baseCurrency.id]: payoutBase },
+            'earn',
+            currencies,
+          );
+          nextWealth = simplifyWealth(earnedCoins, currencies);
+        }
+
+        const remainingQty = currentQty - actualSellQty;
+        const nextInventory =
+          remainingQty > 0
+            ? list.map((item, i) => (i === idx ? { ...item, quantity: remainingQty } : item))
+            : list.filter((_, i) => i !== idx);
+
+        return {
+          ...prev,
+          wealth: nextWealth,
+          inventory: nextInventory,
+        };
+      });
+    },
+    [setCharacterData, currencies],
+  );
+
+  // --- VAULT / BANK TRANSFERS (GEAR & WEALTH) ---
+  const handleDepositItem = useCallback(
+    (itemId, qty = null) => {
+      setCharacterData((prev) => {
+        const inv = prev.inventory || [];
+        const bank = prev.bank || [];
+        const idx = inv.findIndex((item, i) => (item.id ?? item.name ?? i) === itemId);
+        if (idx === -1) return prev;
+
+        const target = inv[idx];
+        const currentQty = Math.max(1, Number(target.quantity) || 1);
+        const moveQty =
+          qty === null ? currentQty : Math.min(currentQty, Math.max(1, Number(qty) || 1));
+        const remainingQty = currentQty - moveQty;
+
+        const nextInventory =
+          remainingQty > 0
+            ? inv.map((item, i) => (i === idx ? { ...item, quantity: remainingQty } : item))
+            : inv.filter((_, i) => i !== idx);
+
+        const existingBankIdx = bank.findIndex(
+          (b) => b.name?.toLowerCase() === target.name?.toLowerCase(),
+        );
+        let nextBank;
+        if (existingBankIdx > -1) {
+          nextBank = [...bank];
+          nextBank[existingBankIdx] = {
+            ...nextBank[existingBankIdx],
+            quantity: (Number(nextBank[existingBankIdx].quantity) || 1) + moveQty,
+          };
+        } else {
+          nextBank = [
+            ...bank,
+            {
+              ...target,
+              id: `bank_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              quantity: moveQty,
+              equipped: false,
+            },
+          ];
+        }
+
+        return {
+          ...prev,
+          inventory: nextInventory,
+          bank: nextBank,
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleWithdrawItem = useCallback(
+    (vaultItemId, qty = null) => {
+      setCharacterData((prev) => {
+        const inv = prev.inventory || [];
+        const bank = prev.bank || [];
+        const idx = bank.findIndex((item, i) => (item.id ?? item.name ?? i) === vaultItemId);
+        if (idx === -1) return prev;
+
+        const target = bank[idx];
+        const currentQty = Math.max(1, Number(target.quantity) || 1);
+        const moveQty =
+          qty === null ? currentQty : Math.min(currentQty, Math.max(1, Number(qty) || 1));
+        const remainingQty = currentQty - moveQty;
+
+        const nextBank =
+          remainingQty > 0
+            ? bank.map((item, i) => (i === idx ? { ...item, quantity: remainingQty } : item))
+            : bank.filter((_, i) => i !== idx);
+
+        const existingInvIdx = inv.findIndex(
+          (item) => item.name?.toLowerCase() === target.name?.toLowerCase(),
+        );
+        let nextInventory;
+        if (existingInvIdx > -1) {
+          nextInventory = [...inv];
+          nextInventory[existingInvIdx] = {
+            ...nextInventory[existingInvIdx],
+            quantity: (Number(nextInventory[existingInvIdx].quantity) || 1) + moveQty,
+          };
+        } else {
+          nextInventory = [
+            ...inv,
+            {
+              ...target,
+              id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              quantity: moveQty,
+              equipped: false,
+            },
+          ];
+        }
+
+        return {
+          ...prev,
+          inventory: nextInventory,
+          bank: nextBank,
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleDepositWealth = useCallback(
+    (currencyId, amount = null) => {
+      setCharacterData((prev) => {
+        const held = Math.max(0, Number(prev.wealth?.[currencyId]) || 0);
+        if (held <= 0) return prev;
+        const moveAmt =
+          amount === null ? held : Math.min(held, Math.max(1, Math.floor(Number(amount) || 0)));
+        if (moveAmt <= 0) return prev;
+
+        return {
+          ...prev,
+          wealth: {
+            ...(prev.wealth || {}),
+            [currencyId]: held - moveAmt,
+          },
+          bankWealth: {
+            ...(prev.bankWealth || {}),
+            [currencyId]: (Number(prev.bankWealth?.[currencyId]) || 0) + moveAmt,
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleWithdrawWealth = useCallback(
+    (currencyId, amount = null) => {
+      setCharacterData((prev) => {
+        const stored = Math.max(0, Number(prev.bankWealth?.[currencyId]) || 0);
+        if (stored <= 0) return prev;
+        const moveAmt =
+          amount === null ? stored : Math.min(stored, Math.max(1, Math.floor(Number(amount) || 0)));
+        if (moveAmt <= 0) return prev;
+
+        return {
+          ...prev,
+          bankWealth: {
+            ...(prev.bankWealth || {}),
+            [currencyId]: stored - moveAmt,
+          },
+          wealth: {
+            ...(prev.wealth || {}),
+            [currencyId]: (Number(prev.wealth?.[currencyId]) || 0) + moveAmt,
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  // --- WEALTH ---
+  const handleSetCurrency = useCallback(
+    (currencyId, newValue) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        wealth: {
+          ...(prev.wealth || {}),
+          [currencyId]: Math.max(0, Number(newValue) || 0),
+        },
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleAdjustCurrency = useCallback(
+    (currencyId, delta) => {
+      setCharacterData((prev) => {
+        const currentVal = Number(prev.wealth?.[currencyId]) || 0;
+        return {
+          ...prev,
+          wealth: {
+            ...(prev.wealth || {}),
+            [currencyId]: Math.max(0, currentVal + delta),
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleWealthBatchAdjust = useCallback(
+    (adjustments, operation = 'earn') => {
+      let didSucceed = true;
+      setCharacterData((prev) => {
+        const nextWealth = adjustCharacterWealth(prev.wealth, adjustments, operation, currencies);
+        if (!nextWealth) {
+          didSucceed = false;
+          return prev;
+        }
+        return {
+          ...prev,
+          wealth: nextWealth,
+        };
+      });
+      return didSucceed;
+    },
+    [setCharacterData, currencies],
+  );
+
+  const handleSimplifyWealth = useCallback(() => {
+    setCharacterData((prev) => ({
+      ...prev,
+      wealth: simplifyWealth(prev.wealth, currencies),
+    }));
+  }, [setCharacterData, currencies]);
+  // --- SESSION LOOT TRACKER ---
+  const handleSetLootCurrency = useCallback(
+    (currencyId, newValue) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        sessionLoot: {
+          ...(prev.sessionLoot || {}),
+          wealth: {
+            ...(prev.sessionLoot?.wealth || {}),
+            [currencyId]: Math.max(0, Number(newValue) || 0),
+          },
+        },
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleAdjustLootCurrency = useCallback(
+    (currencyId, delta) => {
+      setCharacterData((prev) => {
+        const currentVal = Number(prev.sessionLoot?.wealth?.[currencyId]) || 0;
+        return {
+          ...prev,
+          sessionLoot: {
+            ...(prev.sessionLoot || {}),
+            wealth: {
+              ...(prev.sessionLoot?.wealth || {}),
+              [currencyId]: Math.max(0, currentVal + delta),
+            },
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleBulkAdjustLoot = useCallback(
+    (adjustments, operation = 'earn') => {
+      let didSucceed = true;
+      setCharacterData((prev) => {
+        const nextWealth = adjustCharacterWealth(
+          prev.sessionLoot?.wealth || {},
+          adjustments,
+          operation,
+          currencies,
+        );
+        if (!nextWealth) {
+          didSucceed = false;
+          return prev;
+        }
+        return {
+          ...prev,
+          sessionLoot: {
+            ...(prev.sessionLoot || {}),
+            wealth: nextWealth,
+          },
+        };
+      });
+      return didSucceed;
+    },
+    [setCharacterData, currencies],
+  );
+
+  const handleSimplifyLoot = useCallback(() => {
+    setCharacterData((prev) => ({
+      ...prev,
+      sessionLoot: {
+        ...(prev.sessionLoot || {}),
+        wealth: simplifyWealth(prev.sessionLoot?.wealth || {}, currencies),
+      },
+    }));
+  }, [setCharacterData, currencies]);
+
+  const handleAddSessionLootItem = useCallback(
+    (itemData, qty = 1) => {
+      const count = Math.max(1, parseInt(qty, 10) || 1);
+      setCharacterData((prev) => {
+        const list = prev.sessionLoot?.inventory || [];
+        const existingIdx = list.findIndex(
+          (i) => i.name?.toLowerCase() === itemData.name?.toLowerCase(),
+        );
+
+        let nextList;
+        if (existingIdx > -1) {
+          nextList = [...list];
+          nextList[existingIdx] = {
+            ...nextList[existingIdx],
+            quantity: (Number(nextList[existingIdx].quantity) || 1) + count,
+          };
+        } else {
+          nextList = [...list, buildInventoryItemRecord(itemData, count)];
+        }
+
+        return {
+          ...prev,
+          sessionLoot: {
+            ...(prev.sessionLoot || {}),
+            inventory: nextList,
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleSessionLootQtyChange = useCallback(
+    (itemId, nextQuantity) => {
+      setCharacterData((prev) => {
+        const list = prev.sessionLoot?.inventory || [];
+        const cleanQty = Math.max(0, Number(nextQuantity) || 0);
+        const nextList =
+          cleanQty > 0
+            ? list.map((item, idx) =>
+                (item.id ?? item.name ?? idx) === itemId ? { ...item, quantity: cleanQty } : item,
+              )
+            : list.filter((item, idx) => (item.id ?? item.name ?? idx) !== itemId);
+
+        return {
+          ...prev,
+          sessionLoot: {
+            ...(prev.sessionLoot || {}),
+            inventory: nextList,
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  // "Give" removes qty from the session loot list (handed to another party member)
+  const handleGiveSessionLootItem = useCallback(
+    (itemId, qty = null) => {
+      setCharacterData((prev) => {
+        const list = prev.sessionLoot?.inventory || [];
+        const idx = list.findIndex((item, i) => (item.id ?? item.name ?? i) === itemId);
+        if (idx === -1) return prev;
+
+        const target = list[idx];
+        const currentQty = Math.max(1, Number(target.quantity) || 1);
+        const moveQty =
+          qty === null ? currentQty : Math.min(currentQty, Math.max(1, Number(qty) || 1));
+        const remaining = currentQty - moveQty;
+
+        const nextList =
+          remaining > 0
+            ? list.map((item, i) => (i === idx ? { ...item, quantity: remaining } : item))
+            : list.filter((_, i) => i !== idx);
+
+        return {
+          ...prev,
+          sessionLoot: {
+            ...(prev.sessionLoot || {}),
+            inventory: nextList,
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  // "Take" moves qty from session loot into either 'inventory' (Backpack) or 'bank' (Vault)
+  const handleTakeSessionLootItem = useCallback(
+    (itemId, destination = 'inventory', qty = null) => {
+      setCharacterData((prev) => {
+        const lootList = prev.sessionLoot?.inventory || [];
+        const idx = lootList.findIndex((item, i) => (item.id ?? item.name ?? i) === itemId);
+        if (idx === -1) return prev;
+
+        const target = lootList[idx];
+        const currentQty = Math.max(1, Number(target.quantity) || 1);
+        const moveQty =
+          qty === null ? currentQty : Math.min(currentQty, Math.max(1, Number(qty) || 1));
+        const remaining = currentQty - moveQty;
+
+        const nextLootList =
+          remaining > 0
+            ? lootList.map((item, i) => (i === idx ? { ...item, quantity: remaining } : item))
+            : lootList.filter((_, i) => i !== idx);
+
+        const targetKey = destination === 'bank' ? 'bank' : 'inventory';
+        const destList = prev[targetKey] || [];
+        const existingDestIdx = destList.findIndex(
+          (i) => i.name?.toLowerCase() === target.name?.toLowerCase(),
+        );
+
+        let nextDestList;
+        if (existingDestIdx > -1) {
+          nextDestList = [...destList];
+          nextDestList[existingDestIdx] = {
+            ...nextDestList[existingDestIdx],
+            quantity: (Number(nextDestList[existingDestIdx].quantity) || 1) + moveQty,
+          };
+        } else {
+          nextDestList = [
+            ...destList,
+            {
+              ...target,
+              id: `${targetKey}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              quantity: moveQty,
+              equipped: false,
+            },
+          ];
+        }
+
+        return {
+          ...prev,
+          [targetKey]: nextDestList,
+          sessionLoot: {
+            ...(prev.sessionLoot || {}),
+            inventory: nextLootList,
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  // Claims (or marks given) one split wealth share from the session loot pool
+  const handleClaimLootWealthShare = useCallback(
+    (shareCoinMap, destination = 'pouch') => {
+      setCharacterData((prev) => {
+        if (!currencies.length) return prev;
+
+        const baseCurrency = currencies.find((c) => c.isBase) || currencies[currencies.length - 1];
+        const shareBase = Object.entries(shareCoinMap || {}).reduce((sum, [cid, count]) => {
+          const mult = Number(currencies.find((c) => c.id === cid)?.exchange) || 1;
+          return sum + (Number(count) || 0) * mult;
+        }, 0);
+
+        if (shareBase <= 0) return prev;
+
+        const deductedLoot = adjustCharacterWealth(
+          prev.sessionLoot?.wealth || {},
+          { [baseCurrency.id]: shareBase },
+          'lose',
+          currencies,
+        );
+        if (!deductedLoot) return prev;
+
+        let nextPersonalWealth = prev.wealth;
+        let nextBankWealth = prev.bankWealth;
+
+        if (destination === 'pouch') {
+          nextPersonalWealth = adjustCharacterWealth(
+            prev.wealth || {},
+            shareCoinMap,
+            'earn',
+            currencies,
+          );
+        } else if (destination === 'vault') {
+          nextBankWealth = adjustCharacterWealth(
+            prev.bankWealth || {},
+            shareCoinMap,
+            'earn',
+            currencies,
+          );
+        }
+        // destination === 'give' simply deducts from sessionLoot without adding to self
+
+        return {
+          ...prev,
+          wealth: nextPersonalWealth,
+          bankWealth: nextBankWealth,
+          sessionLoot: {
+            ...(prev.sessionLoot || {}),
+            wealth: deductedLoot,
+          },
+        };
+      });
+    },
+    [setCharacterData, currencies],
+  );
+  const handleResetSessionLoot = useCallback(() => {
+    setCharacterData((prev) => {
+      const zeroedWealth = {};
+      currencies.forEach((curr) => {
+        zeroedWealth[curr.id] = 0;
+      });
+
+      return {
+        ...prev,
+        sessionLoot: {
+          wealth: zeroedWealth,
+          inventory: [],
+        },
+      };
+    });
+  }, [setCharacterData, currencies]);
+
+  // --- ABILITIES ---
+  const handleAddAbility = useCallback(
+    (abilityData) => {
+      setCharacterData((prev) => {
+        const list = prev.abilities || [];
+        const newAbility = {
+          id: `ab_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          catalogId: abilityData.id || null,
+          name: abilityData.name || 'Unnamed Ability',
+          category: abilityData.category || 'Feature',
+          source: abilityData.source || '',
+          costText: abilityData.costText || '',
+          rollFormula: abilityData.rollFormula || '',
+          description: abilityData.description || '',
+          isActive: abilityData.isActive ?? true,
+          isForced: false,
+        };
+
+        return {
+          ...prev,
+          abilities: [newAbility, ...list],
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleToggleAbility = useCallback(
+    (abilityId) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        abilities: (prev.abilities || []).map((ab, idx) =>
+          (ab.id ?? ab.name ?? idx) === abilityId
+            ? { ...ab, isActive: !(ab.isActive ?? true) }
+            : ab,
+        ),
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleRemoveAbility = useCallback(
+    (abilityId) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        abilities: (prev.abilities || []).filter(
+          (ab, idx) => (ab.id ?? ab.name ?? idx) !== abilityId,
+        ),
+      }));
+    },
+    [setCharacterData],
+  );
+
+  // --- SPELLS ---
+  const handleAddSpell = useCallback(
+    (spellData) => {
+      setCharacterData((prev) => {
+        const list = prev.spells || [];
+        const newSpell = {
+          id: `sp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          catalogId: spellData.id || null,
+          name: spellData.name || 'Unnamed Spell',
+          level: Number(spellData.level) || 0, // 0 = Cantrip / Novice
+          school: spellData.school || '',
+          castingTime: spellData.castingTime || '',
+          range: spellData.range || '',
+          dc: spellData.dc || '',
+          duration: spellData.duration || '',
+          costText: spellData.costText || '',
+          rollFormula: spellData.rollFormula || '',
+          effectFormula: spellData.effectFormula || '',
+          effectLabel: spellData.effectLabel || '',
+          description: spellData.description || '',
+          isPrepared: spellData.isPrepared ?? true,
+        };
+
+        return {
+          ...prev,
+          spells: [newSpell, ...list],
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleToggleSpellPrepared = useCallback(
+    (spellId) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        spells: (prev.spells || []).map((sp, idx) =>
+          (sp.id ?? sp.name ?? idx) === spellId
+            ? { ...sp, isPrepared: !(sp.isPrepared ?? true) }
+            : sp,
+        ),
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleRemoveSpell = useCallback(
+    (spellId) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        spells: (prev.spells || []).filter((sp, idx) => (sp.id ?? sp.name ?? idx) !== spellId),
+      }));
+    },
+    [setCharacterData],
+  );
+
+  // --- CONDITIONS ---
+  const handleAddCondition = useCallback(
+    (conditionData) => {
+      setCharacterData((prev) => {
+        const list = normalizeConditionsList(prev.conditions);
+        const newEntry = {
+          id: `cond_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          catalogId: conditionData.id || null,
+          name: conditionData.name || 'Custom Condition',
+          type: conditionData.type || 'debuff',
+          description: conditionData.description || '',
+          isActive: true,
+          severity: conditionData.hasSeverity ? Number(conditionData.severity) || 1 : null,
+          maxSeverity: conditionData.maxSeverity || null,
+          scaleBySeverity: Boolean(conditionData.scaleBySeverity),
+          effects: conditionData.effects || [],
+          resistances: conditionData.resistances || [],
+          immunities: conditionData.immunities || [],
+        };
+
+        return {
+          ...prev,
+          conditions: [newEntry, ...list],
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleToggleCondition = useCallback(
+    (conditionId) => {
+      setCharacterData((prev) => {
+        const list = normalizeConditionsList(prev.conditions);
+        return {
+          ...prev,
+          conditions: list.map((cond, idx) =>
+            (cond.id ?? cond.name ?? idx) === conditionId
+              ? { ...cond, isActive: !(cond.isActive ?? true) }
+              : cond,
+          ),
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleAdjustConditionSeverity = useCallback(
+    (conditionId, delta) => {
+      setCharacterData((prev) => {
+        const list = normalizeConditionsList(prev.conditions);
+        return {
+          ...prev,
+          conditions: list.map((cond, idx) => {
+            if ((cond.id ?? cond.name ?? idx) !== conditionId) return cond;
+            const current = Number(cond.severity) || 1;
+            const max = cond.maxSeverity ? Number(cond.maxSeverity) : 99;
+            const next = Math.min(max, Math.max(1, current + delta));
+            return { ...cond, severity: next };
+          }),
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleRemoveCondition = useCallback(
+    (conditionId) => {
+      setCharacterData((prev) => {
+        const list = normalizeConditionsList(prev.conditions);
+        return {
+          ...prev,
+          conditions: list.filter((cond, idx) => (cond.id ?? cond.name ?? idx) !== conditionId),
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  // --- RESISTANCES & IMMUNITIES ---
+  const handleAddDefense = useCallback(
+    (category, defenseData) => {
+      const label = typeof defenseData === 'string' ? defenseData : defenseData?.type;
+      if (!label?.trim()) return;
+
+      setCharacterData((prev) => {
+        const existing = prev[category] || [];
+        const newDefense = {
+          id: `def_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          type: label.trim(),
+          source: defenseData?.source?.trim() || 'Granted',
+        };
+        return {
+          ...prev,
+          [category]: [...existing, newDefense],
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleRemoveDefense = useCallback(
+    (category, defenseId) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        [category]: (prev[category] || []).filter(
+          (item, idx) => (item.id ?? item.type ?? idx) !== defenseId,
+        ),
+      }));
+    },
+    [setCharacterData],
+  );
+
+  // --- ADVANCEMENT & XP ---
+  const handleAdjustXp = useCallback(
+    (delta) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        descriptors: {
+          ...(prev.descriptors || {}),
+          xp: Math.max(0, (Number(prev.descriptors?.xp) || 0) + delta),
+        },
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleLevelUp = useCallback(() => {
+    const maxLevel = Number.isFinite(Number(systemConfig?.systemMetadata?.maxLevel))
+      ? Number(systemConfig.systemMetadata.maxLevel)
+      : 99;
+
+    setCharacterData((prev) => {
+      const currentLevel = Math.max(0, Number(prev.descriptors?.level ?? 1));
+      const nextLevel = Math.min(maxLevel, currentLevel + 1);
+      const nextDescriptors = {
+        ...(prev.descriptors || {}),
+        level: nextLevel,
+        xp: 0,
+      };
+
+      const { hpRolls: nextHpRolls, nextHpResource } = syncLevelAndHp(
+        prev,
+        nextDescriptors,
+        prev.abilities || [],
+      );
+
+      return {
+        ...prev,
+        descriptors: nextDescriptors,
+        ...(nextHpRolls !== undefined ? { hpRolls: nextHpRolls } : {}),
+        resources: {
+          ...(prev.resources || {}),
+          hp: nextHpResource,
+        },
+      };
+    });
+  }, [setCharacterData, systemConfig, syncLevelAndHp]);
+  const handleAddAdvancementLog = useCallback(
+    (entry) => {
+      setCharacterData((prev) => {
+        const existing = Array.isArray(prev.advancement)
+          ? prev.advancement
+          : prev.advancement
+            ? [prev.advancement]
+            : [];
+
+        return {
+          ...prev,
+          advancement: [
+            ...existing,
+            {
+              id: `adv_${Date.now()}`,
+              date: new Date().toLocaleDateString(),
+              ...entry,
+            },
+          ],
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  // --- NOTES ---
+  const handleAddNote = useCallback(
+    ({ title, content }) => {
+      setCharacterData((prev) => {
+        const existing = Array.isArray(prev.notes)
+          ? prev.notes
+          : Object.entries(prev.notes || {}).map(([k, v]) => ({
+              id: k,
+              title: k,
+              content: v,
+            }));
+
+        return {
+          ...prev,
+          notes: [
+            {
+              id: `note_${Date.now()}`,
+              title: title || 'New Note',
+              content: content || '',
+            },
+            ...existing,
+          ],
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleUpdateNote = useCallback(
+    (noteId, { title, content }) => {
+      setCharacterData((prev) => {
+        if (Array.isArray(prev.notes)) {
+          return {
+            ...prev,
+            notes: prev.notes.map((n, idx) =>
+              (n.id ?? n.title ?? idx) === noteId ? { ...n, title, content } : n,
+            ),
+          };
+        }
+        return {
+          ...prev,
+          notes: {
+            ...(prev.notes || {}),
+            [noteId]: content,
+          },
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
+  const handleDeleteNote = useCallback(
+    (noteId) => {
+      setCharacterData((prev) => {
+        if (Array.isArray(prev.notes)) {
+          return {
+            ...prev,
+            notes: prev.notes.filter((n, idx) => (n.id ?? n.title ?? idx) !== noteId),
+          };
+        }
+        const nextNotes = { ...(prev.notes || {}) };
+        delete nextNotes[noteId];
+        return { ...prev, notes: nextNotes };
+      });
+    },
+    [setCharacterData],
+  );
+
+  // --- ADVANCEMENT ---
+  const handleResolveAdvancement = useCallback(
+    (action) => {
+      const engine = getSystemEngine(systemConfig);
+      if (!engine.resolveAdvancementAction) return;
+
+      setCharacterData((prev) => engine.resolveAdvancementAction(prev, action, systemConfig));
+    },
+    [setCharacterData, systemConfig],
+  );
+
+  // --- CALLBACKS ---
+  const widgetCallbacks = useMemo(
+    () => ({
+      onSkillToggle: handleSkillToggle,
+      onQuantityChange: handleQuantityChange,
+      onEquipToggle: handleEquipToggle,
+      onAdjustWeaponAmmo: handleAdjustWeaponAmmo,
+      onLootItem: handleLootItem,
+      onBuyItem: handleBuyItem,
+      onSellItem: handleSellItem,
+      onDepositItem: handleDepositItem,
+      onWithdrawItem: handleWithdrawItem,
+      onDepositWealth: handleDepositWealth,
+      onWithdrawWealth: handleWithdrawWealth,
+      onSetCurrency: handleSetCurrency,
+      onAdjustCurrency: handleAdjustCurrency,
+      onBulkAdjust: handleWealthBatchAdjust,
+      onSimplify: handleSimplifyWealth,
+      onWealthChange: handleSetCurrency,
+      onWealthBatchAdjust: handleWealthBatchAdjust,
+      onSimplifyWealth: handleSimplifyWealth,
+      onAddAbility: handleAddAbility,
+      onToggleAbility: handleToggleAbility,
+      onRemoveAbility: handleRemoveAbility,
+      onAddSpell: handleAddSpell,
+      onToggleSpellPrepared: handleToggleSpellPrepared,
+      onRemoveSpell: handleRemoveSpell,
+      onAddCondition: handleAddCondition,
+      onToggleCondition: handleToggleCondition,
+      onAdjustConditionSeverity: handleAdjustConditionSeverity,
+      onRemoveCondition: handleRemoveCondition,
+      onAddDefense: handleAddDefense,
+      onRemoveDefense: handleRemoveDefense,
+      onAdjustXp: handleAdjustXp,
+      onLevelUp: handleLevelUp,
+      onAddAdvancementLog: handleAddAdvancementLog,
+      onAddNote: handleAddNote,
+      onUpdateNote: handleUpdateNote,
+      onDeleteNote: handleDeleteNote,
+      onResolveAdvancement: handleResolveAdvancement,
+      formatCoinValue: (baseAmount) => formatBaseToCoins(baseAmount, currencies),
+      parseCoinValue: (costInput) => parseCostToBase(costInput, currencies),
+      onSetLootCurrency: handleSetLootCurrency,
+      onAdjustLootCurrency: handleAdjustLootCurrency,
+      onBulkAdjustLoot: handleBulkAdjustLoot,
+      onSimplifyLoot: handleSimplifyLoot,
+      onAddSessionLootItem: handleAddSessionLootItem,
+      onSessionLootQtyChange: handleSessionLootQtyChange,
+      onGiveSessionLootItem: handleGiveSessionLootItem,
+      onTakeSessionLootItem: handleTakeSessionLootItem,
+      onClaimLootWealthShare: handleClaimLootWealthShare,
+      onResetSessionLoot: handleResetSessionLoot,
+    }),
+    [
+      handleSkillToggle,
+      handleQuantityChange,
+      handleEquipToggle,
+      handleAdjustWeaponAmmo,
+      handleLootItem,
+      handleBuyItem,
+      handleSellItem,
+      handleDepositItem,
+      handleWithdrawItem,
+      handleDepositWealth,
+      handleWithdrawWealth,
+      handleSetCurrency,
+      handleAdjustCurrency,
+      handleWealthBatchAdjust,
+      handleSimplifyWealth,
+      handleAddAbility,
+      handleToggleAbility,
+      handleRemoveAbility,
+      handleAddSpell,
+      handleToggleSpellPrepared,
+      handleRemoveSpell,
+      handleAddCondition,
+      handleToggleCondition,
+      handleAdjustConditionSeverity,
+      handleRemoveCondition,
+      handleAddDefense,
+      handleRemoveDefense,
+      handleAdjustXp,
+      handleLevelUp,
+      handleAddAdvancementLog,
+      handleAddNote,
+      handleUpdateNote,
+      handleDeleteNote,
+      handleResolveAdvancement,
+      handleSetLootCurrency,
+      handleAdjustLootCurrency,
+      handleBulkAdjustLoot,
+      handleSimplifyLoot,
+      handleAddSessionLootItem,
+      handleSessionLootQtyChange,
+      handleGiveSessionLootItem,
+      handleTakeSessionLootItem,
+      handleClaimLootWealthShare,
+      handleResetSessionLoot,
+      currencies,
+    ],
+  );
+  return {
+    onUpdateHeader: handleUpdateHeader,
+    onResourceChange: handleResourceChange,
+    onTempChange: handleTempChange,
+    onSaveProficiencyToggle: handleSaveProficiencyToggle,
+    widgetCallbacks,
+  };
+};

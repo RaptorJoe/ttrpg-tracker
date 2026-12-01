@@ -1,0 +1,461 @@
+{
+  "systemMetadata": {
+    "name": "Generic Fantasy 5e",
+    "version": "1.0",
+    "themeColor": "#4987c5",
+    "usesModifiers": true,
+    "usesScores": true,
+    "spellSchoolLabel": "School",
+
+  "globalRollToggles": ["Advantage", "Disadvantage", "Guidance (+1d4)"]
+  },
+  "headerSections": [
+  {
+    "id": "header_identity",
+    "type": "CharacterHeader"
+  },
+  {
+    "id": "header_attributes",
+    "type": "AttributeGrid",
+    "title": "Attributes",
+    "layout": "grid"
+  },
+  {
+    "id": "header_saves",
+    "type": "SaveGrid",
+    "title": "Saving Throws",
+    "layout": "row"
+  },
+  {
+    "id": "header_status",
+    "type": "StatusBar",
+    "layout": "row",
+    "sources": ["resources", "derivedStats", "pipTrackers"]
+  }
+],
+"tabs": [
+  {
+    "id": "skills",
+    "label": "Skills",
+    "widgets": [
+      {
+        "id": "skills_grid",
+        "type": "SkillGrid",
+        "dataSource": "skills",
+        "wrapper": null
+      }
+    ]
+  },
+  {
+    "id": "combat",
+    "label": "Combat",
+    "widgets": [
+            {
+          "id": "combat_weapons",
+          "type": "Weapons",
+          "dataSource": "inventory",
+          "filter": { "equipped": true },
+          "wrapper": { "title": "Equipped Gear", "defaultExpanded": true }
+        },
+      {
+        "id": "combat_actions",
+        "type": "Actions",
+        "dataSource": "actions",
+        "wrapper": { "title": "Actions & Features", "defaultExpanded": true }
+      },
+
+        {
+          "id": "combat_conditions",
+          "type": "Conditions",
+          "dataSource": "conditions",
+          "wrapper": { "title": "Conditions", "defaultExpanded": true }
+        }
+    ]
+  },
+  {
+    "id": "inventory",
+    "label": "Inventory",
+    "widgets": [
+      {
+        "id": "inventory_wealth",
+        "type": "WealthTracker",
+        "dataSource": "wealth"
+
+      },
+      {
+        "id": "backpack",
+        "type": "Inventory",
+        "dataSource": "inventory",
+        "wrapper": { "title": "Backpack & Gear", "defaultExpanded": true }
+      }
+    ]
+  },
+  {
+    "id": "abilities",
+    "label": "Abilities",
+    "widgets": [
+      {
+        "id": "abilities_list",
+        "type": "Abilities",
+        "dataSource": "abilities",
+        "wrapper": null
+      }
+    ]
+  },
+  {
+    "id": "spells",
+    "label": "Spells",
+    "widgets": [
+      {
+        "id": "spells_grimoire",
+        "type": "Spells",
+        "dataSource": "spells",
+        "wrapper": null
+      }
+    ]
+  },
+  {
+    "id": "notes",
+    "label": "Journal",
+    "widgets": [
+      {
+        "id": "campaign_notes",
+        "type": "Notes",
+        "dataSource": "notes",
+        "wrapper": null
+      }
+    ]
+  },
+  {
+    "id": "advancement",
+    "label": "Journey",
+    "widgets": [
+      {
+        "id": "progression",
+        "type": "Advancement",
+        "dataSource": "advancement",
+        "wrapper": { "title": "Milestones & Progression", "defaultExpanded": true }
+      }
+    ]
+  }
+],
+  "quickActions": [
+    { "id": "short_rest", "label": "Short Rest", "icon": "🏕️" },
+    { "id": "long_rest", "label": "Long Rest", "icon": "🌙" },
+    { "id": "roll_initiative", "label": "Initiative", "icon": "⚔️" }
+  ],
+
+  "actions": [
+    { 
+      "id": "longsword", 
+      "sectionId": "actions",
+      "actionName": "Longsword Attack", 
+      "actionType": "Melee",
+      "rollFormula": "1d20+STR_MOD+PROF", 
+      "damageFormula": "1d8+STR_MOD slashing",
+      "description": "A standard melee attack.",
+      "linkedResources": []
+    },
+    { 
+      "id": "fireball", 
+      "sectionId": "spells_1",
+      "actionName": "Fireball", 
+      "actionType": "Spell",
+      "costText": "1 Action • Level 3 Slot",
+      "rollFormula": "8d6 fire", 
+      "description": "**Casting Time:** 1 Action\n**Range:** 150 ft\n\nCreates a 20ft radius explosion. Targets must make a DEX save.",
+      "linkedResources": ["spell_slots_3"]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "poisoned",
+      "conditionName": "Poisoned",
+      "colorTheme": "#4caf50",
+      "description": "You have **Disadvantage** on attack rolls and ability checks."
+    },
+    {
+      "id": "exhaustion",
+      "conditionName": "Exhaustion",
+      "colorTheme": "#f44336",
+      "hasSeverity": true,
+      "description": "Level 1: Disadvantage on Ability Checks.\nLevel 2: Speed halved."
+    }
+  ],
+  "descriptorFields": [
+    { "id": "class", "label": "Class" },
+    { "id": "level", "label": "Level", "inputType": "number", "min": 1 },
+    { "id": "race", "label": "Race" },
+    { "id": "background", "label": "Background" }
+  ],
+  "attributes": [
+    { "id": "str", "name": "Strength", "abbreviation": "STR", "color": "#e53935" },
+    { "id": "dex", "name": "Dexterity", "abbreviation": "DEX", "color": "#4caf50" },
+    { "id": "con", "name": "Constitution", "abbreviation": "CON", "color": "#ff9800" },
+    { "id": "int", "name": "Intelligence", "abbreviation": "INT", "color": "#2196f3" },
+    { "id": "wis", "name": "Wisdom", "abbreviation": "WIS", "color": "#9c27b0" },
+    { "id": "cha", "name": "Charisma", "abbreviation": "CHA", "color": "#e91e63" }
+  ],
+"derivedStats": [
+    { "id": "ac", "name": "Armor Class", "icon": "🛡️", "color": "#607d8b" },
+    { "id": "init", "name": "Initiative", "icon": "⚡", "color": "#ff9800" },
+    { "id": "spd", "name": "Speed", "icon": "💨", "color": "#4caf50" }
+  ],
+  "pipTrackers": [
+{ "id": "hit_dice", "name": "Hit Dice", "color": "#e53935" },
+    { "id": "exhaustion", "name": "Exhaustion", "maxPips": 6, "color": "#8e24aa" },
+    { "id": "luck", "name": "Luck", "maxPips": 3, "color": "#ff9800" }
+  ],
+  "resources": [
+    { "id": "hp", "label": "Hit Points", "hasMax": true, "hasTemp": true, "color": "#e53935" },
+     { "id": "mana", "label": "Mana", "hasMax": true, "hasTemp": false, "color": "#c5c935" }
+  ],
+  "skills": [
+    { "id": "athletics", "name": "Athletics", "linkedAttribute": "STR", "proficiencyType": "boolean" },
+    { "id": "stealth", "name": "Stealth", "linkedAttribute": "DEX", "proficiencyType": "boolean" }
+  ],
+  "wealth": {
+    "trackWealth": true,
+    "currencies": [
+      {
+        "id": "pp",
+        "name": "Platinum",
+        "symbol": "pp",
+        "color": "#a5cafa",
+        "exchange": 1000
+      },
+      {
+        "id": "gp",
+        "name": "Gold",
+        "symbol": "gp",
+        "color": "#fbc02d",
+        "exchange": 100
+      },
+      {
+        "id": "sp",
+        "name": "Silver",
+        "symbol": "sp",
+        "color": "#b0bec5",
+        "exchange": 10
+      },
+      {
+        "id": "cp",
+        "name": "Copper",
+        "symbol": "cp",
+        "color": "#d87a4a",
+        "exchange": 1,
+        "isBase": true
+      }
+    ]
+  },
+  "inventory": {
+  "trackEncumbrance": true,
+  "encumbranceMode": "slots",
+  "defaultMax": 10,
+  "allowVault": true,
+  "allowEquip": true,
+  "vaultLabel": "Vault"
+},
+
+"referenceData": {
+  "weaponTraits": {
+    "Finesse": "Use your choice of Strength or Dexterity modifier for attack and damage rolls.",
+    "Versatile": "Can be wielded with one or two hands; uses the larger damage die when held in two hands.",
+    "Light": "Small and easy to handle, ideal for two-weapon fighting.",
+    "Heavy": "Small or undersized creatures have disadvantage on attack rolls with heavy weapons.",
+    "Two-Handed": "Requires two hands to attack with.",
+    "Ammunition": "Requires expendable ammunition to make a ranged attack.",
+    "Thrown": "Can be thrown to make a ranged attack using the same ability modifier as a melee attack."
+  },
+  "items": [
+    {
+      "id": "wpn_longsword",
+      "name": "Longsword",
+      "category": "weapon",
+      "value": "15 gp",
+      "slots": 1,
+      "weight": 3,
+      "attackFormula": "1d20+STR_MOD+PROF",
+      "damage": "1d8+STR_MOD",
+      "versatileDamage": "1d10+STR_MOD",
+      "damageType": "Slashing",
+      "range": "Melee (5 ft)",
+      "hands": "1H / 2H",
+      "properties": ["Versatile"],
+      "description": "A standard steel cruciform blade balanced for single- or two-handed strikes."
+    },
+    {
+      "id": "wpn_rapier",
+      "name": "Rapier",
+      "category": "weapon",
+      "value": "25 gp",
+      "slots": 1,
+      "weight": 2,
+      "attackFormula": "1d20+DEX_MOD+PROF",
+      "damage": "1d8+DEX_MOD",
+      "damageType": "Piercing",
+      "range": "Melee (5 ft)",
+      "hands": "1H",
+      "properties": ["Finesse"],
+      "description": "A slender, sharply pointed thrusting sword."
+    },
+    {
+      "id": "wpn_longbow",
+      "name": "Longbow",
+      "category": "weapon",
+      "value": "50 gp",
+      "slots": 2,
+      "weight": 2,
+      "attackFormula": "1d20+DEX_MOD+PROF",
+      "damage": "1d8+DEX_MOD",
+      "damageType": "Piercing",
+      "range": "150 / 600 ft",
+      "hands": "2H",
+      "properties": ["Ammunition", "Heavy", "Two-Handed"],
+      "ammo": { "current": 20, "max": 20, "label": "Arrows" },
+      "description": "A tall war bow capable of piercing armor at long distances."
+    },
+  
+    {
+      "id": "cat_longsword",
+      "name": "Longsword",
+      "category": "weapon",
+      "value": "15 gp",
+      "weight": 3,
+      "description": "1d8 slashing (versatile 1d10)."
+    },
+    {
+      "id": "cat_healing_potion",
+      "name": "Healing Potion",
+      "category": "consumable",
+      "value": "50 gp",
+      "perSlot": 3,
+      "description": "Restores 2d4 + 2 Hit Points when consumed."
+    },
+    {
+      "id": "cat_rope_hemp",
+      "name": "Hemp Rope (50 ft)",
+      "category": "gear",
+      "value": "1 gp",
+      "perSlot": 2,
+      "description": "50 feet of sturdy hemp rope."
+    }
+  ],
+   "abilities": [
+    {
+      "id": "feat_power_attack",
+      "name": "Heavy Hitter",
+      "category": "Feat",
+      "source": "Core Rules",
+      "rollFormula": "1d20+STR_MOD",
+      "prerequisites": { "minStats": { "str": 13 }, "minLevel": 4 },
+      "description": "Take a penalty to accuracy to deal heavy bonus melee damage."
+    },
+    {
+      "id": "feat_skulker",
+      "name": "Shadow Step",
+      "category": "Talent",
+      "source": "Core Rules",
+      "prerequisites": { "skills": ["stealth"], "minModifiers": { "dex": 2 } },
+      "description": "You can attempt to hide even when only lightly obscured."
+    }
+  ],
+  "spells": [
+    {
+      "id": "sp_fire_bolt",
+      "name": "Fire Bolt",
+      "level": 0,
+      "school": "Evocation",
+      "castingTime": "1 Action",
+      "range": "120 ft",
+      "rollFormula": "1d20+INT_MOD",
+      "prerequisites": { "descriptors": { "class": ["Wizard", "Sorcerer"] } },
+      "description": "Hurl a mote of fire at a creature or object within range (1d10 fire damage)."
+    },
+    {
+      "id": "sp_fireball",
+      "name": "Fireball",
+      "level": 3,
+      "school": "Evocation",
+      "castingTime": "1 Action",
+      "range": "150 ft",
+      "costText": "1 Level 3 Slot",
+      "rollFormula": "8d6",
+      "prerequisites": { "minLevel": 5, "descriptors": { "class": ["Wizard", "Sorcerer"] } },
+      "description": "A bright streak flashes to a point you choose and blossoms into a 20-foot-radius explosion."
+    }
+  ],
+  "damageTypes": [
+    "Acid", "Bludgeoning", "Cold", "Fire", "Force", "Lightning",
+    "Necrotic", "Piercing", "Poison", "Psychic", "Radiant",
+    "Slashing", "Thunder", "Charmed", "Frightened", "Paralyzed", "Poisoned"
+  ],
+  "conditions": [
+    {
+      "id": "cond_poisoned",
+      "name": "Poisoned",
+      "type": "debuff",
+      "description": "A poisoned creature has disadvantage on attack rolls and ability checks.",
+      "effects": [
+        { "targetType": "allSkills", "value": -2, "label": "All Skills -2" }
+      ],
+      "resistances": [],
+      "immunities": []
+    },
+    {
+      "id": "cond_frightened",
+      "name": "Frightened",
+      "type": "debuff",
+      "description": "Disadvantage on ability checks and attack rolls while the source of fear is within line of sight.",
+      "effects": [
+        { "targetType": "allSkills", "value": -2, "label": "All Skills -2" }
+      ]
+    },
+    {
+      "id": "cond_exhaustion",
+      "name": "Exhaustion",
+      "type": "debuff",
+      "hasSeverity": true,
+      "maxSeverity": 6,
+      "scaleBySeverity": true,
+      "description": "Cumulative fatigue penalties (-2 per level to checks and speed).",
+      "effects": [
+        { "targetType": "allSkills", "value": -2, "label": "-2/lvl Skills" },
+        { "targetType": "derivedStat", "targetId": "speed", "value": -5, "label": "-5 ft/lvl Speed" }
+      ]
+    },
+    {
+      "id": "cond_hasted",
+      "name": "Hasted",
+      "type": "buff",
+      "description": "Speed is doubled, +2 bonus to AC, and advantage on Dexterity saving throws.",
+      "effects": [
+        { "targetType": "derivedStat", "targetId": "ac", "value": 2, "label": "AC +2" },
+        { "targetType": "derivedStat", "targetId": "speed", "value": 30, "label": "Speed +30" },
+        { "targetType": "save", "targetId": "dex", "value": 2, "label": "DEX Save +2" }
+      ]
+    },
+    {
+      "id": "cond_stoneskin",
+      "name": "Stoneskin",
+      "type": "buff",
+      "description": "Flesh turns as hard as stone, granting resistance to physical weapon damage.",
+      "effects": [],
+      "resistances": ["Bludgeoning", "Piercing", "Slashing"]
+    }
+  ]
+
+},
+"referenceDocs": [
+    { 
+      "id": "conditions", 
+      "title": "Conditions", 
+      "content": "**Poisoned:** Disadvantage on attack rolls.\n\n**Restrained:** Speed becomes 0." 
+    },
+    { 
+      "id": "combat", 
+      "title": "Combat Actions", 
+      "content": "On your turn you can move a distance up to your speed and take one action." 
+    }
+  ]
+}

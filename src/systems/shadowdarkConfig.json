@@ -1,0 +1,3925 @@
+{
+  "systemMetadata": {
+    "id": "shadowdark_v1",
+    "name": "Shadowdark RPG",
+    "version": "1.0",
+    "themeColor": "#4987c5",
+    "usesModifiers": true,
+    "usesScores": true,
+    "usesSkills": false,
+    "usesSaves": false,
+    "maxAttributeScore": 18,
+    "maxLevel": 10,
+    "spellSchoolLabel": "Class",
+    "randomStartLevels": [{ "value": 1, "label": "Lv 1 Hero" }, { "value": 0, "label": "Lv 0 Gauntlet" }],
+    "globalRollToggles": [
+      "Advantage",
+      "Disadvantage",
+      "Spend Luck Token"
+    ],
+    "licenseNotice": "Shadowdark RPG is © 2023 The Arcane Library, LLC."
+  },
+  "referenceFiles": [
+    "shadowdark_reference.md"
+  ],
+  "headerSections": [
+  {
+    "id": "header_identity",
+    "type": "CharacterHeader"
+  },
+  {
+    "id": "header_attributes",
+    "type": "AttributeGrid"
+  },
+  {
+    "id": "header_status",
+    "type": "StatusBar",
+    "sources": ["resources", "pipTrackers"]
+  },
+  {
+    "id": "header_stats_saves",
+    "type": "SplitGrid",
+    "columns": [
+      { "id": "col_stats", "type": "DerivedStats", "title": "Stats" },
+      { "id": "col_saves", "type": "SaveGrid", "title": "Saves" },
+      {
+      "id": "col_conditions",
+      "type": "Conditions",
+      "dataSource": "conditions",
+      "title": "Conditions"
+    }
+    ]
+  }
+],
+  "tabs": [
+    {
+      "id": "combat",
+      "label": "Combat",
+
+      "widgets": [
+  {
+    "id": "combat_weapons",
+    "type": "Weapons",
+    "dataSource": "weapons",
+    "filter": { "category": "Weapon" },
+    "props": {
+      "itemType": "weapon"
+    }
+
+  },
+  {
+    "id": "combat_armor",
+    "type": "Weapons",
+    "dataSource": "weapons",
+    "filter": { "category": "Armor" },
+    "props": {
+      "itemType": "armor"
+    }
+
+  }
+]
+    },
+    {
+      "id": "talents_spells",
+      "label": "Talents & Spells",
+      "widgets": [
+        {
+          "id": "character_talents",
+          "type": "Abilities",
+          "dataSource": "abilities"
+
+        },
+        {
+          "id": "character_spells",
+          "type": "Spells",
+          "dataSource": "spells",
+          "wrapper": {
+            "title": "Known Spells",
+            "defaultExpanded": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "gear",
+      "label": "Gear",
+      "widgets": [
+        {
+          "id": "gear_wealth",
+          "type": "WealthTracker",
+          "dataSource": "wealth"
+        },
+        {
+          "id": "gear_slots",
+          "type": "Inventory",
+          "dataSource": "inventory"
+          
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "label": "Journal",
+      "widgets": [
+        {
+          "id": "journal_notes",
+          "type": "Notes",
+          "dataSource": "notes"
+        }
+      ]
+    },
+    {
+      "id": "advancement",
+      "label": "Journey",
+      "widgets": [
+        {
+          "id": "journey_advancement",
+          "type": "Advancement",
+          "dataSource": "advancement"
+        }
+      ]
+    },
+    {
+      "id": "session_loot",
+      "label": "Session Loot",
+      "visibilityCondition": "showLootTracker",
+      "widgets": [
+        {
+          "id": "loot_tracker",
+          "type": "SessionLootTracker",
+          "dataSource": "sessionLoot"
+        }
+      ]
+    }
+  ],
+    "quickActions": [
+    {
+      "id": "light_torch",
+      "label": "Light Torch (30 Min)",
+      "icon": "🔥",
+      "actionType": "timer",
+      "timerLabel": "Torch",
+      "warningLabel": "Flickering!",
+      "expiredBadge": "Out!",
+      "durationSeconds": 1800,
+      "warningSeconds": 300,
+      "expiredTitle": "YOUR TORCH HAS BURNED OUT!",
+      "expiredSubtitle": "Pitch darkness swallows the dungeon. Light a new torch immediately or face the Shadowdark.",
+      "restartLabel": "Relight Torch",
+      "dismissLabel": "Remain in Darkness"
+    },
+    {
+      "id": "night_rest",
+      "label": "Night of Rest",
+      "icon": "🌙",
+      "actionType": "rest",
+      "modalTitle": "Night of Rest",
+      "subtitle": "You sleep through the night, restoring body, mind, and fortune.",
+      "spellRecoveryDie": 4,
+      "luckDie": 4,
+      "rerollHp": true,
+      "recoverAbilities": true
+    },
+    {
+      "id": "carouse",
+      "label": "Carouse",
+      "icon": "🍺",
+      "actionType": "carouse",
+      "modalTitle": "Downtime: Carousing",
+      "subtitle": "Split the tab equally among party members and roll 1d8 + tier bonus.",
+      "dieSides": 8,
+      "tiers": [
+        {
+          "id": "tier_30",
+          "costGp": 30,
+          "bonus": 0,
+          "label": "A worthy night of drinking and festivity"
+        },
+        {
+          "id": "tier_100",
+          "costGp": 100,
+          "bonus": 1,
+          "label": "A full day and night of revelry, gambling, and recounting your exploits"
+        },
+        {
+          "id": "tier_300",
+          "costGp": 300,
+          "bonus": 2,
+          "label": "Two days of crawling dozens of taverns to sing, buy rounds, and celebrate"
+        },
+        {
+          "id": "tier_600",
+          "costGp": 600,
+          "bonus": 3,
+          "label": "A three-day voyage into the finest food, drink, and gambling you can find"
+        },
+        {
+          "id": "tier_900",
+          "costGp": 900,
+          "bonus": 4,
+          "label": "A hazy, weeklong bender that runs multiple well-known taverns dry"
+        },
+        {
+          "id": "tier_1200",
+          "costGp": 1200,
+          "bonus": 5,
+          "label": "A spirited fete lasting ten days that attracts hordes of revelers and takes over an entire town or a city district"
+        },
+        {
+          "id": "tier_1800",
+          "costGp": 1800,
+          "bonus": 6,
+          "label": "Two legendary weeks of drinking and debauchery widespread enough to take over a whole city. It attracts countless celebrants, including famous nobles and bards; the streets run red with wine"
+        }
+      ],
+      "outcomes": [
+        {
+          "min": 1,
+          "max": 1,
+          "outcome": "You wake up blearily in your bed",
+          "benefit": "Gain 2 XP",
+          "xp": 2
+        },
+        {
+          "min": 2,
+          "max": 2,
+          "outcome": "You're locked in the stocks for 1d4 days and fined 20% of your total wealth for setting a building on fire",
+          "benefit": "Gain 2 XP",
+          "xp": 2,
+          "wealthLossPercent": 20
+        },
+        {
+          "min": 3,
+          "max": 3,
+          "outcome": "You wake up in a gutter with 15% of your total wealth spent",
+          "benefit": "Gain 3 XP",
+          "xp": 3,
+          "wealthLossPercent": 15
+        },
+        {
+          "min": 4,
+          "max": 4,
+          "outcome": "You hazily remember donating 10% of your total wealth to a glib priest",
+          "benefit": "Gain 3 XP and a priest ally",
+          "xp": 3,
+          "wealthLossPercent": 10
+        },
+        {
+          "min": 5,
+          "max": 5,
+          "outcome": "You're fined 10% of your total wealth for starting a full-tavern brawl",
+          "benefit": "Gain 3 XP and be barred from a tavern",
+          "xp": 3,
+          "wealthLossPercent": 10
+        },
+        {
+          "min": 6,
+          "max": 6,
+          "outcome": "The Thieves' Guild bilked you for 5% of your total wealth",
+          "benefit": "Gain 4 XP",
+          "xp": 4,
+          "wealthLossPercent": 5
+        },
+        {
+          "min": 7,
+          "max": 7,
+          "outcome": "You led an entire tavern in a wildly insulting song about a disliked noble",
+          "benefit": "Gain 4 XP and a famous bard ally",
+          "xp": 4
+        },
+        {
+          "min": 8,
+          "max": 8,
+          "outcome": "You survived a blindfolded knife throwing demonstration unscathed",
+          "benefit": "Gain 4 XP and a luck token",
+          "xp": 4,
+          "luckDelta": 1
+        },
+        {
+          "min": 9,
+          "max": 9,
+          "outcome": "By talent (50%) or trickery (50%), you beat a rival crawler in a test of skill",
+          "benefit": "Gain 5 XP and an NPC ally or enemy",
+          "xp": 5
+        },
+        {
+          "min": 10,
+          "max": 10,
+          "outcome": "An angry wizard cast a deadly spell at you, but you reflected it off your cup",
+          "benefit": "Gain 5 XP and a luck token",
+          "xp": 5,
+          "luckDelta": 1
+        },
+        {
+          "min": 11,
+          "max": 11,
+          "outcome": "You performed a humiliating prank on a despised and corrupt merchant",
+          "benefit": "Gain 5 XP and an ally in the City Watch",
+          "xp": 5
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "outcome": "You defeated a noble in a highly wagered drinking contest",
+          "benefit": "Gain 5 XP and a debt owed by the noble",
+          "xp": 5
+        },
+        {
+          "min": 13,
+          "max": 13,
+          "outcome": "You pulled off an ill-advised heist inside a feared sorcerer's tower",
+          "benefit": "Gain 6 XP and an 80–100 item from your treasure table",
+          "xp": 6
+        },
+        {
+          "min": 14,
+          "max": 99,
+          "outcome": "You wake up deep inside the local ruler's stronghold holding one of their priceless family heirlooms. Footsteps approach",
+          "benefit": "Gain 6 XP and a 90–100 item from your treasure table, if you escape",
+          "xp": 6
+        }
+      ]
+    }
+  ],
+ "descriptorFields": [
+    { "id": "ancestry", "label": "Ancestry" },
+    { "id": "class", "label": "Class" },
+    { "id": "level", "label": "Level", "inputType": "number", "min": 0 },
+    { "id": "xp", "label": "XP", "inputType": "number", "min": 0 },
+    { "id": "title", "label": "Title", "placeholder": "Auto from Class/Level (or override)" },
+    { "id": "alignment", "label": "Alignment" },
+    { "id": "background", "label": "Background" },
+    { "id": "deity", "label": "Deity" },
+    {
+      "id": "languages",
+      "label": "Languages",
+      "fullWidth": true,
+      "placeholder": "Comma-separated (e.g., Common, Elvish, Custom Tongue)"
+    }
+  ],
+  "attributes": [
+    {
+      "id": "str",
+      "name": "Strength",
+      "abbreviation": "STR",
+      "color": "#c62828"
+    },
+    {
+      "id": "dex",
+      "name": "Dexterity",
+      "abbreviation": "DEX",
+      "color": "#2e7d32"
+    },
+    {
+      "id": "con",
+      "name": "Constitution",
+      "abbreviation": "CON",
+      "color": "#ef6c00"
+    },
+    {
+      "id": "int",
+      "name": "Intelligence",
+      "abbreviation": "INT",
+      "color": "#1565c0"
+    },
+    {
+      "id": "wis",
+      "name": "Wisdom",
+      "abbreviation": "WIS",
+      "color": "#6a1b9a"
+    },
+    {
+      "id": "cha",
+      "name": "Charisma",
+      "abbreviation": "CHA",
+      "color": "#f9a825"
+    }
+  ],
+  "derivedStats": [
+    {
+      "id": "ac",
+      "name": "Armor Class",
+      "icon": "🛡️",
+      "color": "#546e7a"
+    },
+    {
+      "id": "initiative",
+      "name": "Initiative",
+      "icon": "⚡",
+      "color": "#ff8f00"
+    },
+    {
+      "id": "movement",
+      "name": "Movement",
+      "icon": "👣",
+      "color": "#43a047"
+    }
+  ],
+  "resources": [
+    {
+      "id": "hp",
+      "label": "Hit Points",
+      "hasMax": true,
+      "hasTemp": false,
+      "color": "#c62828"
+    }
+  ],
+  "pipTrackers": [
+    {
+      "id": "luck_token",
+      "name": "Luck Token",
+      "maxPips": 4,
+      "color": "#ffb300"
+    },
+    {
+      "id": "death_timer",
+      "name": "Death Timer (Rounds)",
+      "maxPips": 5,
+      "color": "#818181"
+    }
+  ],
+  "wealth": {
+    "trackWealth": true,
+    "currencies": [
+      {
+        "id": "gp",
+        "name": "Gold",
+        "symbol": "gp",
+        "color": "#fbc02d",
+        "exchange": 100
+      },
+      {
+        "id": "sp",
+        "name": "Silver",
+        "symbol": "sp",
+        "color": "#b0bec5",
+        "exchange": 10
+      },
+      {
+        "id": "cp",
+        "name": "Copper",
+        "symbol": "cp",
+        "color": "#d87a4a",
+        "exchange": 1,
+        "isBase": true
+      }
+    ]
+  },
+  "inventory": {
+    "trackEncumbrance": true,
+    "encumbranceMode": "slots",
+    "defaultMax": 10,
+    "trackCoinEncumbrance": true,
+    "freeCoins": 100,
+    "coinsPerSlot": 100,
+    "allowVault": true,
+    "allowEquip": false,
+    "vaultLabel": "Stash / Tavern Vault"
+  },
+  
+
+  "referenceData": {
+    "damageTypes": [
+      "Physical",
+      "Fire",
+      "Cold",
+      "Lightning",
+      "Acid",
+      "Poison",
+      "Necrotic",
+      "Radiant",
+      "Magic"
+    ],
+    "abilities": [    ],
+    "spells": [
+      {
+        "id": "sp_alarm",
+        "name": "Alarm",
+        "level": 1,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 11 INT Check • 1 Day",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You ward a single door, window, or area up to a near-sized cube. If a creature you didn't designate enters or touches it, a loud alarm rings in your mind (waking you if asleep)."
+      },
+      {
+        "id": "sp_burning_hands",
+        "name": "Burning Hands",
+        "level": 1,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 11 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You spread your fingers with thumbs touching, unleashing a circle of flame that roars out to a close area around where you stand. Creatures within the area take 1d6 damage, and flammable objects catch fire."
+      },
+      {
+        "id": "sp_charm_person",
+        "name": "Charm Person",
+        "level": 1,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 11 INT Check • 1d8 Days",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You magically beguile one humanoid of level 2 or less within near range, who regards you as a friend for the duration. The spell ends if you or your allies do anything to hurt it that it notices."
+      },
+      {
+        "id": "sp_cure_wounds",
+        "name": "Cure Wounds",
+        "level": 1,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 11 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "Your touch restores ebbing life. Roll a number of d6s equal to 1 + half your level (rounded down). One target you touch regains that many hit points."
+      },
+      {
+        "id": "sp_detect_magic",
+        "name": "Detect Magic",
+        "level": 1,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 11 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You can sense the presence of magic within near range for the spell's duration. If you focus for two rounds, you discern its general properties. Full barriers block this spell."
+      },
+      {
+        "id": "sp_feather_fall",
+        "name": "Feather Fall",
+        "level": 1,
+        "school": "Wizard",
+        "castingTime": "1 Action (Reaction)",
+        "range": "Self",
+        "costText": "DC 11 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You may make an attempt to cast this spell when you fall. Your rate of descent slows so that you land safely on your feet."
+      },
+      {
+        "id": "sp_floating_disk",
+        "name": "Floating Disk",
+        "level": 1,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 11 INT Check • 10 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You create a floating, circular disk of force with a concave center. It can carry up to 20 gear slots. It hovers at waist level and automatically stays within near of you. It can't cross over drop-offs or pits taller than a human."
+      },
+      {
+        "id": "sp_hold_portal",
+        "name": "Hold Portal",
+        "level": 1,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 11 INT Check • 10 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You magically hold a portal closed for the duration. A creature must make a successful STR check vs. your spellcasting check to open the portal. The knock spell ends this spell."
+      },
+      {
+        "id": "sp_holy_weapon",
+        "name": "Holy Weapon",
+        "level": 1,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 11 WIS Check • 5 Rounds",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "One weapon you touch is imbued with a sacred blessing. The weapon becomes a +1 magical weapon for the spell's duration."
+      },
+      {
+        "id": "sp_light",
+        "name": "Light",
+        "level": 1,
+        "school": "Priest / Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 11 Check • 1 Hr Real Time",
+        "rollFormula": "1d20+CAST_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest",
+              "Wizard"
+            ]
+          }
+        },
+        "description": "One object you touch glows with bright, heatless light, illuminating out to a near distance for 1 hour of real time."
+      },
+      {
+        "id": "sp_mage_armor",
+        "name": "Mage Armor",
+        "level": 1,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 11 INT Check • 10 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "An invisible layer of magical force protects your vitals. Your armor class becomes 14 (18 on a critical spellcasting check) for the spell's duration."
+      },
+      {
+        "id": "sp_magic_missile",
+        "name": "Magic Missile",
+        "level": 1,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 11 INT Check (ADV) • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You have advantage on your check to cast this spell. A glowing bolt of force streaks from your open hand, dealing 1d4 damage to one target."
+      },
+      {
+        "id": "sp_protection_from_evil",
+        "name": "Protection From Evil",
+        "level": 1,
+        "school": "Priest / Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 11 Check • Focus",
+        "rollFormula": "1d20+CAST_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest",
+              "Wizard"
+            ]
+          }
+        },
+        "description": "For the spell's duration, chaotic beings have disadvantage on attack rolls and hostile spellcasting checks against the target. These beings also can't possess, compel, or beguile it. When cast on an already-possessed target, the possessing entity makes a CHA check vs. the last spellcasting check. On a failure, the entity is expelled."
+      },
+      {
+        "id": "sp_shield_of_faith",
+        "name": "Shield of Faith",
+        "level": 1,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 11 WIS Check • 5 Rounds",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "A protective force wrought of your holy conviction surrounds you. You gain a +2 bonus to your armor class for the duration."
+      },
+      {
+        "id": "sp_sleep",
+        "name": "Sleep",
+        "level": 1,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 11 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You weave a lulling spell that fills a near-sized cube extending from you. Living creatures in the area of LV 2 or less fall into a deep sleep for 1d8 rounds, or until they take damage or are vigorously shaken awake."
+      },
+      {
+        "id": "sp_turn_undead",
+        "name": "Turn Undead",
+        "level": 1,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 11 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You rebuke undead creatures, forcing them to flee. You must present a holy symbol to cast this spell. Undead creatures within near of you must make a CHA check opposed by your spellcasting check. If a creature fails by 10+ points and is equal to or less than your level, it is destroyed. Otherwise, on a fail, it flees from you for 5 rounds."
+      },
+      {
+        "id": "sp_acid_arrow",
+        "name": "Acid Arrow",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 12 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You conjure a corrosive bolt that hits one foe, dealing 1d6 damage a round. The bolt remains in the target for as long as you focus."
+      },
+      {
+        "id": "sp_alter_self",
+        "name": "Alter Self",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 12 INT Check • 5 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You magically change your physical form, gaining one feature that modifies your existing anatomy. For example, you can grow functional gills on your neck or bear claws on your fingers. This spell can't grow wings or limbs."
+      },
+      {
+        "id": "sp_augury",
+        "name": "Augury",
+        "level": 2,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 12 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You interpret the meaning of supernatural portents and omens. Ask the GM one question about a specific course of action. The GM says whether the action will lead to 'weal' or 'woe.'"
+      },
+      {
+        "id": "sp_bless",
+        "name": "Bless",
+        "level": 2,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 12 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "One creature you touch gains a luck token."
+      },
+      {
+        "id": "sp_blind_deafen",
+        "name": "Blind/Deafen",
+        "level": 2,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 12 WIS Check • Focus",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You utter a divine censure, blinding or deafening one creature you can see in range. The creature has disadvantage on tasks requiring the lost sense."
+      },
+      {
+        "id": "sp_cleansing_weapon",
+        "name": "Cleansing Weapon",
+        "level": 2,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 12 WIS Check • 5 Rounds",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "One weapon you touch is wreathed in purifying flames. It deals an additional 1d4 damage (1d6 vs. undead) for the duration."
+      },
+      {
+        "id": "sp_detect_thoughts",
+        "name": "Detect Thoughts",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 12 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You peer into the mind of one creature you can see within the spell's range. Each round, you learn the target's immediate surface thoughts. On its turn, the target makes a Wisdom check opposed by your last spellcasting check. If it succeeds, it notices your presence in its mind and the spell ends."
+      },
+      {
+        "id": "sp_fixed_object",
+        "name": "Fixed Object",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 12 INT Check • 5 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "An object you touch that weighs no more than 5 pounds becomes fixed in its current location. It can support up to 5,000 pounds of weight for the duration of the spell."
+      },
+      {
+        "id": "sp_hold_person",
+        "name": "Hold Person",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 12 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You magically paralyze one humanoid creature of LV 4 or less you can see within range."
+      },
+      {
+        "id": "sp_invisibility",
+        "name": "Invisibility",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 12 INT Check • 10 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "A creature you touch becomes invisible for the spell's duration. The spell ends if the target attacks or casts a spell."
+      },
+      {
+        "id": "sp_knock",
+        "name": "Knock",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 12 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "A door, window, gate, chest, or portal you can see within range instantly opens, defeating all mundane locks and barriers. This spell creates a loud knock audible to all within earshot."
+      },
+      {
+        "id": "sp_levitate",
+        "name": "Levitate",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 12 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You can float a near distance vertically per round on your turn. You can also push against solid objects to move horizontally."
+      },
+      {
+        "id": "sp_mirror_image",
+        "name": "Mirror Image",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 12 INT Check • 5 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You create a number of illusory duplicates of yourself equal to half your level rounded down (minimum 1). The duplicates surround you and mimic your actions. Each time a creature attacks you, the attack misses and causes one of the duplicates to evaporate. If all of the illusions have disappeared, the spell ends."
+      },
+      {
+        "id": "sp_misty_step",
+        "name": "Misty Step",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 12 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "In a puff of smoke, you teleport a near distance to an area you can see."
+      },
+      {
+        "id": "sp_silence",
+        "name": "Silence",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 12 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You magically mute sound in a near cube within the spell's range. Creatures inside the area are deafened, and any sounds they create, such as speech or the ringing of a bell, are completely muted."
+      },
+      {
+        "id": "sp_smite",
+        "name": "Smite",
+        "level": 2,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 12 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You call down punishing flames on a creature you can see within range. It takes 1d10 damage."
+      },
+      {
+        "id": "sp_web",
+        "name": "Web",
+        "level": 2,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 12 INT Check • 5 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You create a near-sized cube of sticky, dense spider web within the spell's range. A creature stuck in the web can't move and must succeed on a Strength check opposed by your spellcasting check to free itself."
+      },
+      {
+        "id": "sp_zone_of_truth",
+        "name": "Zone of Truth",
+        "level": 2,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 12 WIS Check • Focus",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You compel a creature you can see to speak truth. It can't utter a deliberate lie while within range."
+      },
+      {
+        "id": "sp_animate_dead",
+        "name": "Animate Dead",
+        "level": 3,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 13 INT Check • 1 Day",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You touch one humanoid's remains, calling a foul spirit to possess its corpse. The corpse becomes a zombie or skeleton under your control. It acts on your turn. After 1 day, the spirit departs, returning the corpse to its true death."
+      },
+      {
+        "id": "sp_command",
+        "name": "Command",
+        "level": 3,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 13 WIS Check • Focus",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You issue a verbal command to one creature in range who can understand you. The command must be one word, such as 'kneel.' The subject obeys the command for as long as you focus. If your command is ever directly harmful to the creature, it may make a Charisma check vs. your last spellcasting check. On a success, the spell ends."
+      },
+      {
+        "id": "sp_dispel_magic",
+        "name": "Dispel Magic",
+        "level": 3,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 13 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "End one spell that affects one target you can see in range."
+      },
+      {
+        "id": "sp_fabricate",
+        "name": "Fabricate",
+        "level": 3,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 13 INT Check • 10 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "This spell can't target creatures. You turn a tree-sized collection of raw materials, such as stone or wood, into a finished work of the same material, such as a bridge or a wagon, for the spell's duration."
+      },
+      {
+        "id": "sp_fireball",
+        "name": "Fireball",
+        "level": 3,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 13 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You hurl a small flame that erupts into a fiery blast. All creatures in a near-sized cube around where the flame lands take 4d6 damage."
+      },
+      {
+        "id": "sp_fly",
+        "name": "Fly",
+        "level": 3,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 13 INT Check • 5 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "Your feet lift from the ground, and you take to the air like a hummingbird. You can fly near for the spell's duration and are able to hover in place."
+      },
+      {
+        "id": "sp_gaseous_form",
+        "name": "Gaseous Form",
+        "level": 3,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 13 INT Check • 10 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You and your gear turn into a cloud of smoke for the spell's duration. You can fly and pass through any gap that smoke can. You can sense the terrain and any movement around you out to a near distance. You can't cast spells, attack, or interact with physical objects."
+      },
+      {
+        "id": "sp_illusion",
+        "name": "Illusion",
+        "level": 3,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 13 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You create a convincing visual and auditory illusion that fills up to a near-sized cube in range. The illusion cannot cause harm, but creatures who believe the illusion is real react to it as though it were. A creature who inspects the illusion from afar must pass a Wisdom check vs. your last spellcasting check to perceive the false nature of the illusion. Touching the illusion also reveals its falseness."
+      },
+      {
+        "id": "sp_lay_to_rest",
+        "name": "Lay to Rest",
+        "level": 3,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 13 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You instantly send an undead creature you touch to its final afterlife, destroying it utterly. You can target an undead creature of LV 9 or less."
+      },
+      {
+        "id": "sp_lightning_bolt",
+        "name": "Lightning Bolt",
+        "level": 3,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 13 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You shoot a blue-white ray of lightning from your hands, hitting all creatures in a straight line out to a far distance. Creatures struck by the lightning take 3d6 damage."
+      },
+      {
+        "id": "sp_magic_circle",
+        "name": "Magic Circle",
+        "level": 3,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 13 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You conjure a circle of runes out to near-sized cube around yourself and name a type of creature (for example, demons). For the spell's duration, creatures of the chosen type cannot enter or affect the circle, and those inside it can't leave."
+      },
+      {
+        "id": "sp_mass_cure",
+        "name": "Mass Cure",
+        "level": 3,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 13 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "All allies within near range of you regain 2d6 hit points."
+      },
+      {
+        "id": "sp_protection_from_energy",
+        "name": "Protection From Energy",
+        "level": 3,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 13 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "One creature you touch becomes impervious to the wild fury of the elements. Choose fire, cold, or electricity. For the spell's duration, the target is immune to harm from energy of the chosen type."
+      },
+      {
+        "id": "sp_rebuke_unholy",
+        "name": "Rebuke Unholy",
+        "level": 3,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 13 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You unleash a thunderous wave of holy wrath, slaying lesser foes. You must present a holy symbol to cast this spell. Demons, devils, and undead within near of you must make a CHA check opposed by your spellcasting check. If a creature fails by 10+ points and is equal to or less than your level, it is destroyed. Otherwise, on a fail, it flees from you for 5 rounds."
+      },
+      {
+        "id": "sp_restoration",
+        "name": "Restoration",
+        "level": 3,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 13 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "With the touch of your hands, you expunge curses and illnesses. One curse, illness, or affliction of your choice affecting the target creature ends."
+      },
+      {
+        "id": "sp_sending",
+        "name": "Sending",
+        "level": 3,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Unlimited",
+        "costText": "DC 13 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You send a brief, mental message to any creature with whom you are familiar who is on the same plane."
+      },
+      {
+        "id": "sp_speak_with_dead",
+        "name": "Speak With Dead",
+        "level": 3,
+        "school": "Priest / Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 13 Check • Instant",
+        "rollFormula": "1d20+CAST_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest",
+              "Wizard"
+            ]
+          }
+        },
+        "description": "A dead body you touch answers your questions in a distant, wheezing voice. You can ask the dead body up to three yes or no questions (one at a time). The GM truthfully answers 'yes' or 'no' to each. If you cast this spell more than once in 24 hours, treat a failed spellcasting check for it as a critical failure instead."
+      },
+      {
+        "id": "sp_arcane_eye",
+        "name": "Arcane Eye",
+        "level": 4,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 14 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You conjure an invisible, grape-sized eye within range. You can see through the eye. It can see in the dark out to near range, fly near on your turn, and squeeze through openings as narrow as a keyhole."
+      },
+      {
+        "id": "sp_cloudkill",
+        "name": "Cloudkill",
+        "level": 4,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 14 INT Check • 5 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "A putrid cloud of yellow poison fills a near-sized cube within range. It spreads around corners. Creatures inside the cloud are blinded and take 2d6 damage at the beginning of their turns. A creature of LV 9 or less that ends its turn wholly inside the cloud dies."
+      },
+      {
+        "id": "sp_commune",
+        "name": "Commune",
+        "level": 4,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 14 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You seek your god's counsel. Ask the GM up to three yes or no questions. The GM truthfully answers 'yes' or 'no' to each. If you cast this spell more than once in 24 hours, treat a failed spellcasting check for it as a critical failure instead."
+      },
+      {
+        "id": "sp_confusion",
+        "name": "Confusion",
+        "level": 4,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 14 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You mesmerize one creature you can see in range. The target can't speak or cast spells, and it must roll on the Confusion table on its turn to determine its actions. If the target is LV 9+, it may make a WIS check vs. your last spellcasting check at the end of its turn to end the spell."
+      },
+      {
+        "id": "sp_control_water",
+        "name": "Control Water",
+        "level": 4,
+        "school": "Priest / Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 14 Check • Focus",
+        "rollFormula": "1d20+CAST_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest",
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You move and shape water. You can cause a section of water up to 100 feet in width and depth to change shape, defy gravity, or flow in a different direction."
+      },
+      {
+        "id": "sp_dimension_door",
+        "name": "Dimension Door",
+        "level": 4,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 14 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You teleport yourself and up to one other willing creature to any point you can see that is within double near distance."
+      },
+      {
+        "id": "sp_divination",
+        "name": "Divination",
+        "level": 4,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 14 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You throw the divining bones or peer into the blackness between the stars, seeking a portent. You can ask the GM one yes or no question. The GM truthfully answers 'yes' or 'no.' If you cast this spell more than once in 24 hours, treat a failed spellcasting check for it as a critical failure instead."
+      },
+      {
+        "id": "sp_flame_strike",
+        "name": "Flame Strike",
+        "level": 4,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 14 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You call down a roaring pillar of holy fire. All creatures within a near-sized cube within range take 2d6 damage."
+      },
+      {
+        "id": "sp_passwall",
+        "name": "Passwall",
+        "level": 4,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 14 INT Check • 5 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "A tunnel of your height opens in a barrier you touch and lasts for the duration. The passage can be up to near distance in length and must be in a straight line."
+      },
+      {
+        "id": "sp_pillar_of_salt",
+        "name": "Pillar of Salt",
+        "level": 4,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 14 WIS Check • Focus",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "A creature you target turns into a statue made of hardened salt. You can target a creature you can see of LV 5 or less. On your turn, the creature makes a CON check opposed by your last spellcasting check. If it fails, it takes 1d4 damage. If the creature reaches 0 HP, it remains a statue of salt permanently; otherwise, the spell ends if you lose focus."
+      },
+      {
+        "id": "sp_polymorph",
+        "name": "Polymorph",
+        "level": 4,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 14 INT Check • 10 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You transform a creature you touch into another natural creature you choose of equal or smaller size. Any gear the target carries melds into its new form. The target gains the creature's physical statistics, but it retains its non-physical statistics. If the target goes to 0 HP, it reverts to its true form at its prior HP. You can target any willing creature with this spell, or an unwilling creature whose level is less than or equal to half your level rounded down (min. 1)."
+      },
+      {
+        "id": "sp_regenerate",
+        "name": "Regenerate",
+        "level": 4,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 14 WIS Check • Focus",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "A creature you touch regains 1d4 hit points on your turn for the duration. This spell also regrows lost body parts."
+      },
+      {
+        "id": "sp_resilient_sphere",
+        "name": "Resilient Sphere",
+        "level": 4,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 14 INT Check • 5 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You conjure a weightless, glassy sphere around you that extends out to close range. For the spell's duration, nothing can pass through or crush the sphere. You can roll the sphere a near distance on your turn."
+      },
+      {
+        "id": "sp_stoneskin",
+        "name": "Stoneskin",
+        "level": 4,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 14 INT Check • 10 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "Your skin becomes like granite. For the spell's duration, your armor class becomes 17 (20 on a critical spellcasting check)."
+      },
+      {
+        "id": "sp_telekinesis",
+        "name": "Telekinesis",
+        "level": 4,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 14 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You lift a creature or object with your mind. Choose a target that weighs 1,000 pounds or less in range. You can move it a near distance in any direction and hold it in place."
+      },
+      {
+        "id": "sp_wall_of_force",
+        "name": "Wall of Force",
+        "level": 4,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 14 INT Check • 5 Rounds",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You lift your hand, conjuring a transparent wall of force. The thin wall must be contiguous and can cover a near-sized area in width and height. You choose its shape. Nothing on the same plane can physically pass through the wall."
+      },
+      {
+        "id": "sp_wrath",
+        "name": "Wrath",
+        "level": 4,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 14 WIS Check • 10 Rounds",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "Your weapons become magical +2 and deal an additional d8 damage for the spell's duration."
+      },
+      {
+        "id": "sp_antimagic_shell",
+        "name": "Antimagic Shell",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 15 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "An invisible, antimagic aura surrounds you out to a near distance. For the duration of the spell, no spells can be cast or take effect inside the aura, and magic items become mundane."
+      },
+      {
+        "id": "sp_create_undead",
+        "name": "Create Undead",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 15 INT Check • 1 Day",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You conjure a vengeful undead creature to do your bidding. When you cast this spell, you choose to summon either a wight or wraith. It appears next to you and is under your control. The undead creature acts on your turn. After 1 day, it melts away into smoke."
+      },
+      {
+        "id": "sp_disintegrate",
+        "name": "Disintegrate",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 15 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "A green ray shoots from your finger and turns a creature or non-magical object into ash. If the target is a creature of LV 5 or less, it dies. If it is LV 6+, it takes 3d8 damage instead. A non-magical object up to the size of a large tree is destroyed."
+      },
+      {
+        "id": "sp_divine_vengeance",
+        "name": "Divine Vengeance",
+        "level": 5,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 15 WIS Check • 10 Rounds",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You become the divine avatar of your god's wrath, wreathed in holy flames or a black aura of smoldering ash. For the spell's duration, you can fly a near distance, your weapons are magical, and you deal an additional d12 damage with your attacks."
+      },
+      {
+        "id": "sp_dominion",
+        "name": "Dominion",
+        "level": 5,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 15 WIS Check • Focus",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "Mighty beings come to your aid. The beings must have a combined total of 16 levels or less. Chaotic deities send demons or devils, and lawful or neutral deities send angels. The beings act of free will to aid you on your turn. After 5 rounds, they return to their realms."
+      },
+      {
+        "id": "sp_heal",
+        "name": "Heal",
+        "level": 5,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 15 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "One creature you touch is healed to full hit points. You cannot target undead or constructs with this spell."
+      },
+      {
+        "id": "sp_hold_monster",
+        "name": "Hold Monster",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 15 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You paralyze one creature you can see within range. If the target is LV 9+, it may make a STR check vs. your last spellcasting check at the start of its turn to end the spell."
+      },
+      {
+        "id": "sp_judgment",
+        "name": "Judgment",
+        "level": 5,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 15 WIS Check • 5 Rounds",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You instantly banish a creature you touch, sending it and all possessions it carries to your deity's home plane. You can target an intelligent creature of LV 10 or less. When the spell's duration expires, the creature returns to the exact spot it left unless your deity judged it worthy of death."
+      },
+      {
+        "id": "sp_plane_shift",
+        "name": "Plane Shift",
+        "level": 5,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 15 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You fold space and time, transporting yourself and all willing creatures within close range to a location on another plane of your choice. Unless you have been to your intended destination, you appear in a random location on that plane."
+      },
+      {
+        "id": "sp_power_word_kill",
+        "name": "Power Word Kill",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 15 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You utter the Word of Doom. One creature you target of LV 9 or less dies if it hears you. Treat a failed spellcasting check for this spell as a critical failure, and roll the mishap with disadvantage."
+      },
+      {
+        "id": "sp_prismatic_orb",
+        "name": "Prismatic Orb",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 15 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You send a strobing orb of energy streaking toward a target within range. Choose an energy type from fire, cold, or electricity. The orb deals 3d8 damage and delivers a concussive blast of the chosen energy type. If the energy type is anathema to the target's existence (for example, cold energy against a fire elemental), the orb deals double damage to it, instead."
+      },
+      {
+        "id": "sp_prophecy",
+        "name": "Prophecy",
+        "level": 5,
+        "school": "Priest",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 15 WIS Check • Instant",
+        "rollFormula": "1d20+WIS_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Priest"
+            ]
+          }
+        },
+        "description": "You commune directly with your god for guidance. Ask the GM one question. The GM answers the question truthfully using the knowledge your deity possesses. Deities are not omniscient, so the GM may answer 'unclear' if the question is beyond the deity's knowledge. If you cast this spell more than once in 24 hours, treat a failed spellcasting check for it as a critical failure instead."
+      },
+      {
+        "id": "sp_scrying",
+        "name": "Scrying",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 15 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You look into a crystal ball or reflecting pool, calling up images of a distant place. For the spell's duration, you can see and hear a creature or location you choose that is on the same plane."
+      },
+      {
+        "id": "sp_shapechange",
+        "name": "Shapechange",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 15 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You transform yourself and any gear you carry into another natural creature you've seen of level 10 or less. You assume the creature's physical statistics, but you retain your non-physical statistics (such as INT, WIS, and CHA). If you go to 0 HP while under the effects of this spell, you revert to your true form at 1 HP."
+      },
+      {
+        "id": "sp_summon_extraplanar",
+        "name": "Summon Extraplanar",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Near",
+        "costText": "DC 15 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You reach into the outer planes, summoning forth a creature. You summon an elemental or outsider of LV 7 or less. The creature is under your control and acts on your turn. If you lose focus on this spell, you lose control of the creature and it becomes hostile toward you and your allies. You must pass a spellcasting check on your turn to return the creature to the outer planes."
+      },
+      {
+        "id": "sp_telepathy",
+        "name": "Telepathy",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Far",
+        "costText": "DC 15 INT Check • Focus",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You link your mind to any number of willing creatures you can see, communicating with them mentally. You can also use this spell to read the surface thoughts of an unwilling creature in range, though it may make a WIS check vs. your last spellcasting check on its turn to block you and end the spell."
+      },
+      {
+        "id": "sp_teleport",
+        "name": "Teleport",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Close",
+        "costText": "DC 15 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "You and any willing creatures you choose within close range teleport to a location you specify on the same plane. You can travel to a known location or specify coordinates relative to your current position. If you haven't visited your destination, roll a d20: 1-5 = off target (arrive 1d100 miles away in a random direction), 6-15 = similar area (arrive in a visually or thematically similar location), 16-20 = on target."
+      },
+      {
+        "id": "sp_wish",
+        "name": "Wish",
+        "level": 5,
+        "school": "Wizard",
+        "castingTime": "1 Action",
+        "range": "Self",
+        "costText": "DC 15 INT Check • Instant",
+        "rollFormula": "1d20+INT_MOD",
+        "prerequisites": {
+          "descriptors": {
+            "class": [
+              "Wizard"
+            ]
+          }
+        },
+        "description": "This mighty spell alters reality. Make a single wish, stating it as exactly as possible. Your wish occurs, as interpreted by the GM. Treat a failed spellcasting check for this spell as a critical failure, and roll the mishap with disadvantage."
+      }
+    ],
+    "conditions": [
+      {
+        "id": "cond_blinded",
+        "name": "Blinded / Total Darkness",
+        "type": "debuff",
+        "description": "You cannot see. Disadvantage on tasks requiring sight; enemies have advantage on attacks against you.",
+        "effects": [],
+        "resistances": [],
+        "immunities": []
+      },
+      {
+        "id": "cond_poisoned",
+        "name": "Poisoned",
+        "type": "debuff",
+        "description": "Suffering from venom or toxin. Often imposes disadvantage on checks or ongoing damage per round.",
+        "effects": [],
+        "resistances": [],
+        "immunities": []
+      },
+      {
+        "id": "cond_frightened",
+        "name": "Frightened",
+        "type": "debuff",
+        "description": "Disadvantage on checks and attacks while the source of fear is within sight.",
+        "effects": [],
+        "resistances": [],
+        "immunities": []
+      },
+      {
+        "id": "cond_paralyzed",
+        "name": "Paralyzed",
+        "type": "debuff",
+        "description": "Frozen in place; cannot move or act. Attacks against you have advantage and close attacks are critical hits.",
+        "effects": [],
+        "resistances": [],
+        "immunities": []
+      },
+      {
+        "id": "cond_blessed",
+        "name": "Blessed (Priest Spell)",
+        "type": "buff",
+        "description": "Empowered by divine favor. Gain a Luck Token if you do not already have one.",
+        "effects": [],
+        "resistances": [],
+        "immunities": []
+      }
+    ],
+    "weaponTraits": {
+    "Finesse": "Use your choice of Strength or Dexterity modifier for attack and damage rolls.",
+    "Versatile": "Can be wielded with one or two hands; uses the larger damage die when held in two hands.",
+    "Loading": "You must forgo moving to reload this weapon.",
+    "2H": "Requires two hands to attack with.",
+    "Thrown": "Can be thrown to make a ranged attack using the same ability modifier as a melee attack."
+  },
+    "weapons": [
+      {
+        "id": "wpn_bastard_sword",
+        "name": "Bastard sword",
+        "category": "Weapon",
+        "value": "10 gp",
+        "costCp": 1000,
+        "type": "Melee",
+        "range": "Close",
+        "damage": "1d8/1d10",
+        "damageType": "Physical",
+        "slots": 2,
+        "properties": [
+          "Versatile",
+          "2 slots"
+        ],
+        "rollFormula": "1d20+STR_MOD",
+        "description": "Melee weapon (Close). Deals 1d8 damage one-handed or 1d10 two-handed (Versatile). Occupies 2 gear slots."
+      },
+      {
+        "id": "wpn_club",
+        "name": "Club",
+        "category": "Weapon",
+        "value": "5 cp",
+        "costCp": 5,
+        "type": "Melee",
+        "range": "Close",
+        "damage": "1d4",
+        "damageType": "Physical",
+        "properties": [],
+        "rollFormula": "1d20+STR_MOD",
+        "description": "Simple melee bludgeon (Close). Deals 1d4 damage."
+      },
+      {
+        "id": "wpn_crossbow",
+        "name": "Crossbow",
+        "category": "Weapon",
+        "value": "8 gp",
+        "costCp": 800,
+        "type": "Ranged",
+        "range": "Far",
+        "damage": "1d6",
+        "damageType": "Physical",
+        "properties": [
+          "2H",
+          "Loading"
+        ],
+        "rollFormula": "1d20+DEX_MOD",
+        "description": "Ranged weapon (Far). Deals 1d6 damage. Two-handed (2H) and Loading (L: must forgo moving to reload)."
+      },
+      {
+        "id": "wpn_dagger",
+        "name": "Dagger",
+        "category": "Weapon",
+        "value": "1 gp",
+        "costCp": 100,
+        "type": "Melee/Ranged",
+        "range": "Close/Near",
+        "damage": "1d4",
+        "damageType": "Physical",
+        "properties": [
+          "Finesse",
+          "Thrown"
+        ],
+        "rollFormula": "1d20+MAX(STR_MOD,DEX_MOD)",
+        "description": "Melee or Ranged weapon (Close/Near). Deals 1d4 damage. Finesse (F: use STR or DEX) and Thrown (Th: throw to Near range)."
+      },
+      {
+        "id": "wpn_greataxe",
+        "name": "Greataxe",
+        "category": "Weapon",
+        "value": "10 gp",
+        "costCp": 1000,
+        "type": "Melee",
+        "range": "Close",
+        "damage": "1d8/1d10",
+        "damageType": "Physical",
+        "slots": 2,
+        "properties": [
+          "Versatile",
+          "2 slots"
+        ],
+        "rollFormula": "1d20+STR_MOD",
+        "description": "Melee weapon (Close). Deals 1d8 damage one-handed or 1d10 two-handed (Versatile). Occupies 2 gear slots."
+      },
+      {
+        "id": "wpn_greatsword",
+        "name": "Greatsword",
+        "category": "Weapon",
+        "value": "12 gp",
+        "costCp": 1200,
+        "type": "Melee",
+        "range": "Close",
+        "damage": "1d12",
+        "damageType": "Physical",
+        "slots": 2,
+        "properties": [
+          "2H",
+          "2 slots"
+        ],
+        "rollFormula": "1d20+STR_MOD",
+        "description": "Heavy two-handed melee blade (Close). Deals 1d12 damage. Two-handed (2H). Occupies 2 gear slots."
+      },
+      {
+        "id": "wpn_javelin",
+        "name": "Javelin",
+        "category": "Weapon",
+        "value": "5 sp",
+        "costCp": 50,
+        "type": "Melee/Ranged",
+        "range": "Close/Far",
+        "damage": "1d4",
+        "damageType": "Physical",
+        "properties": [
+          "Thrown"
+        ],
+        "rollFormula": "1d20+STR_MOD",
+        "description": "Melee or Ranged spear (Close/Far). Deals 1d4 damage. Thrown (Th: may throw to make a ranged attack using STR or DEX)."
+      },
+      {
+        "id": "wpn_longbow",
+        "name": "Longbow",
+        "category": "Weapon",
+        "value": "8 gp",
+        "costCp": 800,
+        "type": "Ranged",
+        "range": "Far",
+        "damage": "1d8",
+        "damageType": "Physical",
+        "properties": [
+          "2H"
+        ],
+        "rollFormula": "1d20+DEX_MOD",
+        "description": "Ranged bow (Far). Deals 1d8 damage. Two-handed (2H)."
+      },
+      {
+        "id": "wpn_longsword",
+        "name": "Longsword",
+        "category": "Weapon",
+        "value": "9 gp",
+        "costCp": 900,
+        "type": "Melee",
+        "range": "Close",
+        "damage": "1d8",
+        "damageType": "Physical",
+        "properties": [],
+        "rollFormula": "1d20+STR_MOD",
+        "description": "One-handed melee blade (Close). Deals 1d8 damage."
+      },
+      {
+        "id": "wpn_mace",
+        "name": "Mace",
+        "category": "Weapon",
+        "value": "5 gp",
+        "costCp": 500,
+        "type": "Melee",
+        "range": "Close",
+        "damage": "1d6",
+        "damageType": "Physical",
+        "properties": [],
+        "rollFormula": "1d20+STR_MOD",
+        "description": "One-handed flanged melee weapon (Close). Deals 1d6 damage."
+      },
+      {
+        "id": "wpn_shortbow",
+        "name": "Shortbow",
+        "category": "Weapon",
+        "value": "6 gp",
+        "costCp": 600,
+        "type": "Ranged",
+        "range": "Far",
+        "damage": "1d4",
+        "damageType": "Physical",
+        "properties": [
+          "2H"
+        ],
+        "rollFormula": "1d20+DEX_MOD",
+        "description": "Compact ranged bow (Far). Deals 1d4 damage. Two-handed (2H)."
+      },
+      {
+        "id": "wpn_shortsword",
+        "name": "Shortsword",
+        "category": "Weapon",
+        "value": "7 gp",
+        "costCp": 700,
+        "type": "Melee",
+        "range": "Close",
+        "damage": "1d6",
+        "damageType": "Physical",
+        "properties": [],
+        "rollFormula": "1d20+STR_MOD",
+        "description": "One-handed short melee blade (Close). Deals 1d6 damage."
+      },
+      {
+        "id": "wpn_spear",
+        "name": "Spear",
+        "category": "Weapon",
+        "value": "5 sp",
+        "costCp": 50,
+        "type": "Melee/Ranged",
+        "range": "Close/Near",
+        "damage": "1d6",
+        "damageType": "Physical",
+        "properties": [
+          "Thrown"
+        ],
+        "rollFormula": "1d20+STR_MOD",
+        "description": "Melee or Ranged polearm (Close/Near). Deals 1d6 damage. Thrown (Th: throw to Near range using STR or DEX)."
+      },
+      {
+        "id": "wpn_staff",
+        "name": "Staff",
+        "category": "Weapon",
+        "value": "5 sp",
+        "costCp": 50,
+        "type": "Melee",
+        "range": "Close",
+        "damage": "1d4",
+        "damageType": "Physical",
+        "properties": [
+          "2H"
+        ],
+        "rollFormula": "1d20+STR_MOD",
+        "description": "Two-handed wooden quarterstaff (Close). Deals 1d4 damage. Two-handed (2H)."
+      },
+      {
+        "id": "wpn_warhammer",
+        "name": "Warhammer",
+        "category": "Weapon",
+        "value": "10 gp",
+        "costCp": 1000,
+        "type": "Melee",
+        "range": "Close",
+        "damage": "1d10",
+        "damageType": "Physical",
+        "properties": [
+          "2H"
+        ],
+        "rollFormula": "1d20+STR_MOD",
+        "description": "Two-handed heavy hammer (Close). Deals 1d10 damage. Two-handed (2H)."
+      }
+    ],
+    "armor":[
+      {
+        "id": "arm_leather",
+        "name": "Leather armor",
+        "category": "Armor",
+        "value": "10 gp",
+        "costCp": 1000,
+        "baseAc": 11,
+        "addsDex": true,
+        "acBonus": 0,
+        "acText": "11 + DEX mod",
+        "properties": [],
+        "description": "Sets AC to 11 + DEX modifier."
+      },
+      {
+        "id": "arm_chainmail",
+        "name": "Chainmail",
+        "category": "Armor",
+        "value": "60 gp",
+        "costCp": 6000,
+        "slots": 2,
+        "baseAc": 13,
+        "addsDex": true,
+        "acBonus": 0,
+        "acText": "13 + DEX mod",
+        "properties": [
+          "Disadv on stealth",
+          "Disadv on swim"
+        ],
+        "description": "Sets AC to 13 + DEX modifier. Imposes disadvantage on stealth and swim checks. Occupies 2 gear slots."
+      },
+      {
+        "id": "arm_plate_mail",
+        "name": "Plate Mail",
+        "category": "Armor",
+        "value": "130 gp",
+        "costCp": 13000,
+        "slots": 3,
+        "baseAc": 15,
+        "addsDex": false,
+        "acBonus": 0,
+        "acText": "15",
+        "properties": [
+          "No swim",
+          "Disadv on stealth"
+        ],
+        "description": "Sets AC to 15 (no DEX modifier). Cannot swim while wearing; imposes disadvantage on stealth checks. Occupies 3 gear slots."
+      },
+      {
+        "id": "arm_chainmail_mith",
+        "name": "Mithral Chainmail",
+        "category": "Armor",
+        "value": "240 gp",
+        "costCp": 24000,
+        "slots": 1,
+        "baseAc": 13,
+        "addsDex": true,
+        "acBonus": 0,
+        "acText": "13 + DEX mod",
+        "properties": [
+          
+        ],
+        "description": "Sets AC to 13 + DEX modifier. Occupies 1 gear slot."
+      },
+      {
+        "id": "arm_plate_mail_mith",
+        "name": "Mithral Plate Mail",
+        "category": "Armor",
+        "value": "520 gp",
+        "costCp": 52000,
+        "slots": 2,
+        "baseAc": 15,
+        "addsDex": false,
+        "acBonus": 0,
+        "acText": "15",
+        "properties": [
+        ],
+        "description": "Sets AC to 15 (no DEX modifier). Occupies 2 gear slots."
+      },
+      {
+        "id": "arm_shield",
+        "name": "Shield",
+        "category": "Armor",
+        "value": "10 gp",
+        "costCp": 1000,
+        "baseAc": null,
+        "addsDex": false,
+        "acBonus": 2,
+        "acText": "+2",
+        "properties": [
+          "Occupies one hand"
+        ],
+        "description": "Grants +2 bonus to AC. Occupies one hand and 1 gear slot."
+      }
+     ],
+      "items": [
+      {
+        "id": "gear_arrows_20",
+        "name": "Arrows (20)",
+        "category": "Ammunition",
+        "value": "1 gp",
+        "costCp": 100,
+        "quantity": 20,
+        "perSlot": 20,
+        "description": "Quiver of 20 arrows. Up to 20 arrows occupy 1 gear slot."
+      },
+      {
+        "id": "gear_backpack",
+        "name": "Backpack",
+        "category": "Adventuring Gear",
+        "value": "2 gp",
+        "costCp": 200,
+        "quantity": 1,
+        "description": "Holds gear. The first backpack carried takes up 0 gear slots (subsequent backpacks take 1 slot each)."
+      },
+      {
+        "id": "gear_caltrops",
+        "name": "Caltrops (one bag)",
+        "category": "Adventuring Gear",
+        "value": "5 sp",
+        "costCp": 50,
+        "quantity": 1,
+        "description": "A bag of sharp iron spikes scattered to slow or injure pursuers."
+      },
+      {
+        "id": "gear_coin",
+        "name": "Coin (100)",
+        "category": "Currency",
+        "value": "Varies",
+        "costCp": null,
+        "quantity": 100,
+        "description": "The first 100 coins carried occupy 0 gear slots; every additional 100 coins (or fraction thereof) occupies 1 gear slot."
+      },
+      {
+        "id": "gear_crossbow_bolts_20",
+        "name": "Crossbow bolts (20)",
+        "category": "Ammunition",
+        "value": "1 gp",
+        "costCp": 100,
+        "quantity": 20,
+        "perSlot": 20,
+        "description": "Case of 20 crossbow bolts. Up to 20 bolts occupy 1 gear slot."
+      },
+      {
+        "id": "gear_crowbar",
+        "name": "Crowbar",
+        "category": "Adventuring Gear",
+        "value": "5 sp",
+        "costCp": 50,
+        "quantity": 1,
+        "description": "Iron prybar for forcing open doors, chests, and lids."
+      },
+      {
+        "id": "gear_flask_bottle",
+        "name": "Flask or bottle",
+        "category": "Adventuring Gear",
+        "value": "3 sp",
+        "costCp": 30,
+        "quantity": 1,
+        "description": "Glass or clay vessel for holding liquids."
+      },
+      {
+        "id": "gear_flint_and_steel",
+        "name": "Flint and steel",
+        "category": "Adventuring Gear",
+        "value": "5 sp",
+        "costCp": 50,
+        "quantity": 1,
+        "description": "A small fire starter. With it, routine attempts to light a fire always succeed."
+      },
+      {
+        "id": "gear_gem",
+        "name": "Gem",
+        "category": "Treasure",
+        "value": "Varies",
+        "costCp": null,
+        "quantity": 1,
+        "perSlot": 10,
+        "description": "Gems come in numerous varieties and are very valuable. Up to 10 gems occupy 1 gear slot."
+      },
+      {
+        "id": "gear_grappling_hook",
+        "name": "Grappling hook",
+        "category": "Adventuring Gear",
+        "value": "1 gp",
+        "costCp": 100,
+        "quantity": 1,
+        "description": "A rope anchor with three curved tines."
+      },
+      {
+        "id": "gear_iron_spikes_10",
+        "name": "Iron spikes (10)",
+        "category": "Adventuring Gear",
+        "value": "1 gp",
+        "costCp": 100,
+        "quantity": 10,
+        "perSlot": 10,
+        "description": "Strong spikes; each has a hole for threading rope. Can be hammered in with weapons or other iron spikes. Up to 10 spikes occupy 1 gear slot."
+      },
+      {
+        "id": "gear_lantern",
+        "name": "Lantern",
+        "category": "Light Source",
+        "value": "5 gp",
+        "costCp": 500,
+        "quantity": 1,
+        "description": "Casts light up to a double near distance. Requires oil. Has a shutter to hide the light."
+      },
+      {
+        "id": "gear_mirror",
+        "name": "Mirror",
+        "category": "Adventuring Gear",
+        "value": "10 gp",
+        "costCp": 1000,
+        "quantity": 1,
+        "description": "A small, polished mirror useful for peeking around corners or reflecting gaze attacks."
+      },
+      {
+        "id": "gear_oil_flask",
+        "name": "Oil, flask",
+        "category": "Consumable",
+        "value": "5 sp",
+        "costCp": 50,
+        "quantity": 1,
+        "description": "Fuels a lantern for one hour of real time. One flask covers a close area and burns for 4 rounds, dealing 1d4 damage each round."
+      },
+      {
+        "id": "gear_pole",
+        "name": "Pole",
+        "category": "Adventuring Gear",
+        "value": "5 sp",
+        "costCp": 50,
+        "quantity": 1,
+        "description": "Wooden pole, 10' long, for prodding floors, ceilings, and suspicious chests."
+      },
+      {
+        "id": "gear_rations_3",
+        "name": "Rations (3)",
+        "category": "Consumable",
+        "value": "5 sp",
+        "costCp": 50,
+        "quantity": 3,
+        "perSlot": 3,
+        "description": "Three days of food and water supply for one person. Up to 3 rations occupy 1 gear slot."
+      },
+      {
+        "id": "gear_rope_60",
+        "name": "Rope, 60'",
+        "category": "Adventuring Gear",
+        "value": "1 gp",
+        "costCp": 100,
+        "quantity": 1,
+        "description": "Hemp rope, 60' long."
+      },
+      {
+        "id": "gear_torch",
+        "name": "Torch",
+        "category": "Light Source",
+        "value": "5 sp",
+        "costCp": 50,
+        "quantity": 1,
+        "description": "Sheds light to a near distance. Burns for one hour of real time."
+      },
+      {
+        "id": "gear_crawling_kit",
+        "name": "Crawling Kit",
+        "category": "Equipment Pack",
+        "value": "7 gp",
+        "costCp": 700,
+        "quantity": 1,
+        "slots": 7,
+        "contents": [
+          {
+            "itemId": "gear_backpack",
+            "quantity": 1,
+            "slots": 0
+          },
+          {
+            "itemId": "gear_flint_and_steel",
+            "quantity": 1,
+            "slots": 1
+          },
+          {
+            "itemId": "gear_torch",
+            "quantity": 2,
+            "slots": 1
+          },
+          {
+            "itemId": "gear_rations_3",
+            "quantity": 3,
+            "slots": 1
+          },
+          {
+            "itemId": "gear_iron_spikes_10",
+            "quantity": 10,
+            "slots": 1
+          },
+          {
+            "itemId": "gear_grappling_hook",
+            "quantity": 1,
+            "slots": 1
+          },
+          {
+            "itemId": "gear_rope_60",
+            "quantity": 1,
+            "slots": 1
+          }
+        ],
+        "description": "Complete dungeon-delving starter pack: Backpack (free), Flint and steel, 2 Torches, 3 Rations, 10 Iron spikes, Grappling hook, and 60' Rope."
+      }
+    ],
+    "ancestries": [
+  {
+    "id": "anc_dwarf",
+    "name": "Dwarf",
+    "d12Range": "5-6",
+    "languages": ["Common", "Dwarvish"],
+    "hpBonus": 2,
+    "hpRollAdvantage": true,
+    "traits": [
+      {
+        "id": "trait_dwarf_stout",
+        "name": "Stout",
+        "category": "Ancestry Trait",
+        "description": "Start with +2 HP. Roll hit points per level with advantage."
+      }
+    ]
+  },
+  {
+    "id": "anc_elf",
+    "name": "Elf",
+    "d12Range": "7-8",
+    "languages": ["Common", "Elvish", "Sylvan"],
+    "traits": [
+      {
+        "id": "trait_elf_farsight",
+        "name": "Farsight",
+        "category": "Ancestry Trait",
+        "description": "You get a +1 bonus to attack rolls with ranged weapons or a +1 bonus to spellcasting checks.",
+        "subChoice": {
+          "prompt": "Choose Farsight Bonus (+1)",
+          "options": [
+            {
+              "id": "ranged",
+              "label": "+1 to Ranged Attack Rolls",
+              "detail": "Grants a permanent +1 bonus to all ranged weapon attack rolls."
+            },
+            {
+              "id": "spellcast",
+              "label": "+1 to Spellcasting Checks",
+              "detail": "Grants a permanent +1 bonus to all spellcasting checks."
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "anc_goblin",
+    "name": "Goblin",
+    "d12Range": "12",
+    "languages": ["Common", "Goblin"],
+    "traits": [
+      {
+        "id": "trait_goblin_keen_senses",
+        "name": "Keen Senses",
+        "category": "Ancestry Trait",
+        "description": "You can't be surprised."
+      }
+    ]
+  },
+  {
+    "id": "anc_halfling",
+    "name": "Halfling",
+    "d12Range": "9-10",
+    "languages": ["Common"],
+    "traits": [
+      {
+        "id": "trait_halfling_stealthy",
+        "name": "Stealthy",
+        "category": "Ancestry Trait",
+        "costText": "1/Day",
+        "description": "Once per day, you can become invisible for 3 rounds."
+      }
+    ]
+  },
+  {
+    "id": "anc_halforc",
+    "name": "Half-Orc",
+    "d12Range": "11",
+    "languages": ["Common", "Orcish"],
+    "traits": [
+      {
+        "id": "trait_halforc_mighty",
+        "name": "Mighty",
+        "category": "Ancestry Trait",
+        "description": "You have a +1 bonus to attack and damage rolls with melee weapons."
+      }
+    ]
+  },
+  {
+    "id": "anc_human",
+    "name": "Human",
+    "d12Range": "1-4",
+    "languages": ["Common"],
+    "extraTalentAtLevel1": true,
+    "traits": [
+      {
+        "id": "trait_human_ambitious",
+        "name": "Ambitious",
+        "category": "Ancestry Trait",
+        "description": "You gain one additional talent roll at 1st level."
+      }
+    ]
+  }
+],
+    "classes": [
+      {
+        "id": "class_fighter",
+        "name": "Fighter",
+        "d4Roll": 1,
+        "hitDie": "1d8",
+        "weaponsAllowed": [
+          "All weapons"
+        ],
+        "armorAllowed": [
+          "All armor",
+          "Shields"
+        ],
+        "features": [
+  {
+    "id": "feat_fighter_hauler",
+    "name": "Hauler",
+    "category": "Class Feature",
+    "description": "Add your Constitution modifier, if positive, to your gear slots."
+  },
+  {
+    "id": "feat_fighter_weapon_mastery",
+    "name": "Weapon Mastery",
+    "category": "Class Feature",
+    "description": "Choose one weapon type. You gain +1 to attack and damage rolls with that weapon type, plus half your level (rounded down).",
+    "subChoice": {
+      "prompt": "Choose Weapon Type for Weapon Mastery",
+      "sourcePool": "weapons"
+    }
+  },
+  {
+    "id": "feat_fighter_grit",
+    "name": "Grit",
+    "category": "Class Feature",
+    "description": "Choose Strength or Dexterity. You have advantage on checks of that type to overcome an opposing force.",
+    "subChoice": {
+      "prompt": "Choose Grit Attribute",
+      "options": [
+        { "id": "str", "label": "Strength (Grit)", "detail": "Advantage on STR checks to overcome an opposing force." },
+        { "id": "dex", "label": "Dexterity (Grit)", "detail": "Advantage on DEX checks to overcome an opposing force." }
+      ]
+    }
+  }
+],
+        "titles": {
+          "1-2": {
+            "Lawful": "Squire",
+            "Neutral": "Warrior",
+            "Chaotic": "Brigand"
+          },
+          "3-4": {
+            "Lawful": "Cavalier",
+            "Neutral": "Barbarian",
+            "Chaotic": "Cutthroat"
+          },
+          "5-6": {
+            "Lawful": "Knight",
+            "Neutral": "Battlerager",
+            "Chaotic": "Executioner"
+          },
+          "7-8": {
+            "Lawful": "Thane",
+            "Neutral": "Warchief",
+            "Chaotic": "Chieftain"
+          },
+          "9-10": {
+            "Lawful": "Lord/Lady",
+            "Neutral": "Chieftain",
+            "Chaotic": "Warlord"
+          }
+        },
+"talentTable": [
+  {
+    "roll": "2",
+    "talentId": "tal_fighter_2_weapon_mastery",
+    "name": "Extra Weapon Mastery",
+    "description": "Gain Weapon Mastery with one additional weapon type (+1 to attack and damage rolls, plus half your level rounded down).",
+    "subChoice": {
+      "prompt": "Choose Additional Weapon Type",
+      "sourcePool": "weapons"
+    }
+  },
+  {
+    "roll": "3-6",
+    "talentId": "tal_fighter_3_6_attacks",
+    "name": "Weapon Accuracy Boost",
+    "description": "Gain a permanent +1 bonus to all melee and ranged attack rolls."
+  },
+  {
+    "roll": "7-9",
+    "talentId": "tal_fighter_7_9_stat",
+    "name": "Attribute Boost",
+    "description": "Gain +2 points to distribute among Strength, Dexterity, or Constitution (maximum 18).",
+    "subChoice": {
+      "prompt": "Distribute +2 Points (STR, DEX, or CON)",
+      "options": [
+        { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+        { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+        { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } }
+           ]
+    }
+  },
+  {
+    "roll": "10-11",
+    "talentId": "tal_fighter_10_11_armor_specialization",
+    "name": "Armor Proficiency",
+    "description": "Choose one type of armor. You gain a +1 bonus to your Armor Class while wearing that armor type.",
+    "subChoice": {
+      "prompt": "Choose Armor Type (+1 AC)",
+      "options": [
+        { "id": "leather", "label": "Leather Armor (+1 AC)", "detail": "Grants +1 AC when wearing Leather armor." },
+        { "id": "chainmail", "label": "Chainmail (+1 AC)", "detail": "Grants +1 AC when wearing Chainmail." },
+        { "id": "plate", "label": "Plate Mail (+1 AC)", "detail": "Grants +1 AC when wearing Plate mail." },
+        { "id": "mithral_chainmail", "label": "Mithral Chainmail (+1 AC)", "detail": "Grants +1 AC when wearing Mithral chainmail." },
+        { "id": "mithral_plate", "label": "Mithral Plate Mail (+1 AC)", "detail": "Grants +1 AC when wearing Mithral plate mail." }
+      ]
+    }
+  },
+  {
+    "roll": "12",
+    "talentId": "tal_fighter_12_paragon",
+    "name": "Prodigy",
+    "description": "Choose any talent from the Fighter talent table, or distribute +2 points to any attributes (maximum 18).",
+    "subChoice": {
+      "prompt": "Choose Talent or +2 Stat Points",
+      "options": [
+        { "id": "choose_talent", "label": "Choose Any Fighter Talent", "detail": "Unlocks an additional Fighter talent selection.", "grantsTalentSlot": true },
+        { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+        { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+        { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+        { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+        { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+        { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+      ]
+    }
+  }
+],
+        "description": "Blood-soaked gladiators in dented armor, acrobatic duelists, and elite archers."
+      },
+      {
+        "id": "class_priest",
+        "name": "Priest",
+        "d4Roll": 2,
+        "hitDie": "1d6",
+        "castingStat": "wis",
+        "weaponsAllowed": [
+          "Club",
+          "Crossbow",
+          "Dagger",
+          "Mace",
+          "Longsword",
+          "Staff",
+          "Warhammer"
+        ],
+        "armorAllowed": [
+          "Leather armor",
+          "Chainmail",
+          "Plate mail",
+          "Shields"
+        ],
+        "features": [
+  {
+    "id": "feat_priest_turn_undead",
+    "name": "Turn Undead",
+    "category": "Class Feature",
+    "description": "You know the Turn Undead spell. It doesn't count toward your number of known spells."
+  },
+  {
+    "id": "feat_priest_deity",
+    "name": "Deity & Sacred Language",
+    "category": "Class Feature",
+    "description": "Choose a god to serve who matches your alignment. You have a holy symbol and know Celestial, Diabolic, or Primordial."
+  },
+  {
+    "id": "feat_priest_spellcasting",
+    "name": "Spellcasting",
+    "category": "Class Feature",
+    "description": "You can cast priest spells you know by making a Wisdom spellcasting check (DC 10 + spell tier)."
+  }
+],
+        "bonusLanguages": {
+          "chooseOneFrom": [
+            "Celestial",
+            "Diabolic",
+            "Primordial"
+          ]
+        },
+        "knownSpellsByLevel": {
+          "1": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "2": [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "3": [
+            3,
+            1,
+            0,
+            0,
+            0
+          ],
+          "4": [
+            3,
+            2,
+            0,
+            0,
+            0
+          ],
+          "5": [
+            3,
+            2,
+            1,
+            0,
+            0
+          ],
+          "6": [
+            3,
+            2,
+            2,
+            0,
+            0
+          ],
+          "7": [
+            3,
+            3,
+            2,
+            1,
+            0
+          ],
+          "8": [
+            3,
+            3,
+            2,
+            2,
+            0
+          ],
+          "9": [
+            3,
+            3,
+            3,
+            2,
+            1
+          ],
+          "10": [
+            3,
+            3,
+            3,
+            3,
+            2
+          ]
+        },
+        "titles": {
+          "1-2": {
+            "Lawful": "Acolyte",
+            "Neutral": "Seeker",
+            "Chaotic": "Initiate"
+          },
+          "3-4": {
+            "Lawful": "Crusader",
+            "Neutral": "Invoker",
+            "Chaotic": "Zealot"
+          },
+          "5-6": {
+            "Lawful": "Templar",
+            "Neutral": "Haruspex",
+            "Chaotic": "Cultist"
+          },
+          "7-8": {
+            "Lawful": "Champion",
+            "Neutral": "Mystic",
+            "Chaotic": "Scourge"
+          },
+          "9-10": {
+            "Lawful": "Paladin",
+            "Neutral": "High Priest/ess",
+            "Chaotic": "Chaos Knight"
+          }
+        },
+        "talentTable": [
+  {
+    "roll": "2",
+    "talentId": "tal_priest_2_blessing",
+    "name": "Deity Blessing",
+    "description": "Gain advantage on casting one spell you know.",
+    "subChoice": {
+      "prompt": "Choose Spell for Advantage on Casting",
+      "sourcePool": "knownSpells"
+    }
+  },
+  {
+    "roll": "3-6",
+    "talentId": "tal_priest_3_6_melee_ranged",
+    "name": "Weapon Proficiency",
+    "description": "Gain a permanent +1 bonus to either melee attacks or ranged attacks.",
+    "subChoice": {
+      "prompt": "Choose Attack Bonus (+1)",
+      "options": [
+        { "id": "melee", "label": "+1 to Melee Attacks", "detail": "Applies +1 to all melee weapon attack rolls." },
+        { "id": "ranged", "label": "+1 to Ranged Attacks", "detail": "Applies +1 to all ranged weapon attack rolls." }
+      ]
+    }
+  },
+  {
+    "roll": "7-9",
+    "talentId": "tal_priest_7_9_spellcasting",
+    "name": "Spellcasting Proficiency",
+    "description": "Gain a permanent +1 bonus to all Priest spellcasting checks."
+  },
+  {
+    "roll": "10-11",
+    "talentId": "tal_priest_10_11_stat",
+    "name": "Attribute Boost",
+    "description": "Gain +2 to Strength or +2 to Wisdom (maximum 18).",
+    "subChoice": {
+      "prompt": "Choose Stat Increase (+2 STR or +2 WIS)",
+      "options": [
+        { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+        { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } }
+      ]
+    }
+  },
+  {
+    "roll": "12",
+    "talentId": "tal_priest_12_paragon",
+    "name": "Prodigy",
+    "description": "Choose any talent from the Priest talent table, or distribute +2 points to any attributes (maximum 18).",
+    "subChoice": {
+      "prompt": "Choose Talent or +2 Stat Points",
+      "options": [
+        { "id": "choose_talent", "label": "Choose Any Priest Talent", "detail": "Unlocks an additional Priest talent selection.", "grantsTalentSlot": true },
+        { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+        { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+        { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+        { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+        { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+        { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+      ]
+    }
+  }
+],
+        "description": "Crusading templars, prophetic shamans, or mad-eyed zealots who wield the power of their gods."
+      },
+      {
+        "id": "class_thief",
+        "name": "Thief",
+        "d4Roll": 3,
+        "hitDie": "1d6",
+        "weaponsAllowed": [
+          "Club",
+          "Crossbow",
+          "Dagger",
+          "Shortbow",
+          "Shortsword"
+        ],
+        "armorAllowed": [
+          "Leather armor",
+          "Mithral chainmail"
+        ],
+        "features": [
+  {
+    "id": "feat_thief_backstab",
+    "name": "Backstab",
+    "category": "Class Feature",
+    "description": "If you hit a creature who is unaware of your attack, you deal an extra weapon die of damage. Add additional weapon damage dice equal to half your level (rounded down)."
+  },
+  {
+    "id": "feat_thief_thievery",
+    "name": "Thievery",
+    "category": "Class Feature",
+    "description": "You are adept at thieving skills and have the necessary tools of the trade secreted on your person (they take up no gear slots). You have advantage on checks to climb, sneak and hide, apply disguises, find and disable traps, and pick pockets and open locks."
+  }
+],
+        "titles": {
+          "1-2": {
+            "Lawful": "Footpad",
+            "Neutral": "Robber",
+            "Chaotic": "Thug"
+          },
+          "3-4": {
+            "Lawful": "Burglar",
+            "Neutral": "Outlaw",
+            "Chaotic": "Cutpurse"
+          },
+          "5-6": {
+            "Lawful": "Rook",
+            "Neutral": "Rogue",
+            "Chaotic": "Shadow"
+          },
+          "7-8": {
+            "Lawful": "Underboss",
+            "Neutral": "Renegade",
+            "Chaotic": "Assassin"
+          },
+          "9-10": {
+            "Lawful": "Boss",
+            "Neutral": "Bandit King/Queen",
+            "Chaotic": "Wraith"
+          }
+        },
+        "talentTable": [
+  {
+    "roll": "2",
+    "talentId": "tal_thief_2_reflexes",
+    "name": "Ready for Action",
+    "description": "Gain advantage on initiative rolls (reroll if duplicate)."
+  },
+  {
+    "roll": "3-5",
+    "talentId": "tal_thief_3_5_backstab",
+    "name": "Deadly Backstab",
+    "description": "Your Backstab deals +1 additional die of weapon damage."
+  },
+  {
+    "roll": "6-9",
+    "talentId": "tal_thief_6_9_stat",
+    "name": "Attribute Boost",
+    "description": "Gain +2 points to distribute among Strength, Dexterity, or Charisma (maximum 18).",
+    "subChoice": {
+      "prompt": "Distribute +2 Points (STR, DEX, or CHA)",
+      "options": [
+        { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+        { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+        { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } },
+        { "id": "dex_1_str_1", "label": "+1 Dexterity, +1 Strength", "detail": "Increases Dexterity by 1 and Strength by 1 (max 18).", "statBonus": { "dex": 1, "str": 1 } },
+        { "id": "dex_1_cha_1", "label": "+1 Dexterity, +1 Charisma", "detail": "Increases Dexterity by 1 and Charisma by 1 (max 18).", "statBonus": { "dex": 1, "cha": 1 } },
+        { "id": "str_1_cha_1", "label": "+1 Strength, +1 Charisma", "detail": "Increases Strength by 1 and Charisma by 1 (max 18).", "statBonus": { "str": 1, "cha": 1 } }
+      ]
+    }
+  },
+  {
+    "roll": "10-11",
+    "talentId": "tal_thief_10_11_attacks",
+    "name": "Combat Prowess",
+    "description": "Gain a permanent +1 bonus to all melee and ranged attack rolls."
+  },
+  {
+    "roll": "12",
+    "talentId": "tal_thief_12_paragon",
+    "name": "Prodigy",
+    "description": "Choose any talent from the Thief talent table, or distribute +2 points to any attributes (maximum 18).",
+    "subChoice": {
+      "prompt": "Choose Talent or +2 Stat Points",
+      "options": [
+        { "id": "choose_talent", "label": "Choose Any Thief Talent", "detail": "Unlocks an additional Thief talent selection.", "grantsTalentSlot": true },
+        { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+        { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+        { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } },
+        { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+        { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+        { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } }
+      ]
+    }
+  }
+],
+        "description": "Rooftop assassins, grinning con artists, or cloaked cat burglars who can pluck a gem from the claws of a sleeping demon."
+      },
+      {
+        "id": "class_wizard",
+        "name": "Wizard",
+        "d4Roll": 4,
+        "hitDie": "1d4",
+        "castingStat": "int",
+        "weaponsAllowed": [
+          "Dagger",
+          "Staff"
+        ],
+        "armorAllowed": [],
+        "features": [
+  {
+    "id": "feat_wizard_languages",
+    "name": "Languages",
+    "category": "Class Feature",
+    "description": "You know two additional common languages and two rare languages."
+  },
+  {
+    "id": "feat_wizard_learning_spells",
+    "name": "Learning Spells",
+    "category": "Class Feature",
+    "description": "You can permanently learn a wizard spell from a spell scroll by studying it for a day and succeeding on a DC 15 Intelligence check. Whether you succeed or fail, the spell scroll is expended. Spells you learn in this way don't count toward your known spells."
+  },
+  {
+    "id": "feat_wizard_spellcasting",
+    "name": "Spellcasting",
+    "category": "Class Feature",
+    "description": "You can cast wizard spells you know by making an Intelligence spellcasting check (DC 10 + spell tier)."
+  }
+],
+        "bonusLanguages": {
+          "common": 2,
+          "rare": 2
+        },
+        "knownSpellsByLevel": {
+          "1": [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "2": [
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          "3": [
+            4,
+            1,
+            0,
+            0,
+            0
+          ],
+          "4": [
+            4,
+            2,
+            0,
+            0,
+            0
+          ],
+          "5": [
+            4,
+            2,
+            1,
+            0,
+            0
+          ],
+          "6": [
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "7": [
+            4,
+            3,
+            2,
+            1,
+            0
+          ],
+          "8": [
+            4,
+            4,
+            2,
+            2,
+            0
+          ],
+          "9": [
+            4,
+            4,
+            3,
+            2,
+            1
+          ],
+          "10": [
+            4,
+            4,
+            4,
+            3,
+            2
+          ]
+        },
+        "titles": {
+          "1-2": {
+            "Lawful": "Apprentice",
+            "Neutral": "Shaman",
+            "Chaotic": "Adept"
+          },
+          "3-4": {
+            "Lawful": "Conjurer",
+            "Neutral": "Seer",
+            "Chaotic": "Channeler"
+          },
+          "5-6": {
+            "Lawful": "Arcanist",
+            "Neutral": "Warden",
+            "Chaotic": "Witch/Warlock"
+          },
+          "7-8": {
+            "Lawful": "Mage",
+            "Neutral": "Sage",
+            "Chaotic": "Diabolist"
+          },
+          "9-10": {
+            "Lawful": "Archmage",
+            "Neutral": "Druid",
+            "Chaotic": "Sorcerer"
+          }
+        },
+        "talentTable": [
+  {
+    "roll": "2",
+    "talentId": "tal_wizard_2_make_magic_item",
+    "name": "Artificer",
+    "description": "Make 1 random magic item of a chosen type (armor, potion, scroll, wand, utility item, or weapon).",
+    "subChoice": {
+      "prompt": "Choose Magic Item Type",
+      "options": [
+        { "id": "armor", "label": "Armor", "detail": "Craft 1 random magic armor." },
+        { "id": "potion", "label": "Potion", "detail": "Craft 1 random magic potion." },
+        { "id": "scroll", "label": "Scroll", "detail": "Craft 1 random magic scroll." },
+        { "id": "wand", "label": "Wand", "detail": "Craft 1 random magic wand." },
+        { "id": "utility", "label": "Utility Item", "detail": "Craft 1 random magic utility item." },
+        { "id": "weapon", "label": "Weapon", "detail": "Craft 1 random magic weapon." }
+      ]
+    }
+  },
+  {
+    "roll": "3-7",
+    "talentId": "tal_wizard_3_7_stat_or_cast",
+    "name": "Quick Learner",
+    "description": "Gain +2 to Intelligence (maximum 18) or +1 to all Wizard spellcasting checks.",
+    "subChoice": {
+      "prompt": "Choose Stat or Spellcasting Bonus",
+      "options": [
+        { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases base Intelligence score by 2 (max 18).", "statBonus": { "int": 2 } },
+        { "id": "cast_1", "label": "+1 to Wizard Spellcasting Checks", "detail": "Adds +1 to all Wizard spellcasting checks." }
+      ]
+    }
+  },
+  {
+    "roll": "8-9",
+    "talentId": "tal_wizard_8_9_signature_spell",
+    "name": "Studied Scholar",
+    "description": "Gain advantage on casting one spell you know.",
+    "subChoice": {
+      "prompt": "Choose Signature Spell (Advantage on Casting)",
+      "sourcePool": "knownSpells"
+    }
+  },
+  {
+    "roll": "10-11",
+    "talentId": "tal_wizard_10_11_extra_spell",
+    "name": "Extra Spell",
+    "description": "Learn one additional Wizard spell of any tier you know.",
+    "subChoice": {
+      "prompt": "Choose Additional Wizard Spell (Any Known Tier)",
+      "sourcePool": "availableClassSpells"
+    }
+  },
+  {
+    "roll": "12",
+    "talentId": "tal_wizard_12_paragon",
+    "name": "Nerd",
+    "description": "Choose any talent from the Wizard talent table, or distribute +2 points to any attributes (maximum 18).",
+    "subChoice": {
+      "prompt": "Choose Paragon Benefit",
+      "options": [
+        { "id": "choose_talent", "label": "Choose Any Class Talent", "detail": "Unlocks an additional Wizard talent selection.", "grantsTalentSlot": true },
+        { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases base Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+        { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases base Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+        { "id": "con_2", "label": "+2 Constitution", "detail": "Increases base Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+        { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases base Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+        { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases base Charisma by 2 (max 18).", "statBonus": { "cha": 2 } },
+        { "id": "str_2", "label": "+2 Strength", "detail": "Increases base Strength by 2 (max 18).", "statBonus": { "str": 2 } }
+      ]
+    }
+  }
+],
+        "description": "Rune-tattooed adepts, bespectacled magi, and flame-conjuring witches who dare to manipulate the fell forces of magic."
+      }
+    ],
+    "backgrounds": [
+      {
+        "id": "bg_urchin",
+        "d20": 1,
+        "name": "Urchin",
+        "description": "You grew up in the merciless streets of a large city"
+      },
+      {
+        "id": "bg_wanted",
+        "d20": 2,
+        "name": "Wanted",
+        "description": "There's a price on your head, but you have allies"
+      },
+      {
+        "id": "bg_cult_initiate",
+        "d20": 3,
+        "name": "Cult Initiate",
+        "description": "You know blasphemous secrets and rituals"
+      },
+      {
+        "id": "bg_thieves_guild",
+        "d20": 4,
+        "name": "Thieves' Guild",
+        "description": "You have connections, contacts, and debts"
+      },
+      {
+        "id": "bg_banished",
+        "d20": 5,
+        "name": "Banished",
+        "description": "Your people cast you out for supposed crimes"
+      },
+      {
+        "id": "bg_orphaned",
+        "d20": 6,
+        "name": "Orphaned",
+        "description": "An unusual guardian rescued and raised you"
+      },
+      {
+        "id": "bg_wizards_apprentice",
+        "d20": 7,
+        "name": "Wizard's Apprentice",
+        "description": "You have a knack and eye for magic"
+      },
+      {
+        "id": "bg_jeweler",
+        "d20": 8,
+        "name": "Jeweler",
+        "description": "You can easily appraise value and authenticity"
+      },
+      {
+        "id": "bg_herbalist",
+        "d20": 9,
+        "name": "Herbalist",
+        "description": "You know plants, medicines, and poisons"
+      },
+      {
+        "id": "bg_barbarian",
+        "d20": 10,
+        "name": "Barbarian",
+        "description": "You left the horde, but it never quite left you"
+      },
+      {
+        "id": "bg_mercenary",
+        "d20": 11,
+        "name": "Mercenary",
+        "description": "You fought friend and foe alike for your coin"
+      },
+      {
+        "id": "bg_sailor",
+        "d20": 12,
+        "name": "Sailor",
+        "description": "Pirate, privateer, or merchant — the seas are yours"
+      },
+      {
+        "id": "bg_acolyte",
+        "d20": 13,
+        "name": "Acolyte",
+        "description": "You're well trained in religious rites and doctrines"
+      },
+      {
+        "id": "bg_soldier",
+        "d20": 14,
+        "name": "Soldier",
+        "description": "You served as a fighter in an organized army"
+      },
+      {
+        "id": "bg_ranger",
+        "d20": 15,
+        "name": "Ranger",
+        "description": "The woods and wilds are your true home"
+      },
+      {
+        "id": "bg_scout",
+        "d20": 16,
+        "name": "Scout",
+        "description": "You survived on stealth, observation, and speed"
+      },
+      {
+        "id": "bg_minstrel",
+        "d20": 17,
+        "name": "Minstrel",
+        "description": "You've traveled far with your charm and talent"
+      },
+      {
+        "id": "bg_scholar",
+        "d20": 18,
+        "name": "Scholar",
+        "description": "You know much about ancient history and lore"
+      },
+      {
+        "id": "bg_noble",
+        "d20": 19,
+        "name": "Noble",
+        "description": "A famous name has opened many doors for you"
+      },
+      {
+        "id": "bg_chirurgeon",
+        "d20": 20,
+        "name": "Chirurgeon",
+        "description": "You know anatomy, surgery, and first aid"
+      }
+    ],
+    "alignments": [
+      {
+        "id": "align_lawful",
+        "name": "Lawful",
+        "d6Range": [
+          1,
+          3
+        ],
+        "description": "Lawful characters align themselves with fairness, order, and virtue. Lawful characters operate from a 'good of the whole' mentality."
+      },
+      {
+        "id": "align_neutral",
+        "name": "Neutral",
+        "d6Range": [
+          4,
+          5
+        ],
+        "description": "Neutral characters find balance between Law and Chaos. They align with the cycle of growth and decline, adopting a 'nature must take its course' mentality."
+      },
+      {
+        "id": "align_chaotic",
+        "name": "Chaotic",
+        "d6Range": [
+          6,
+          6
+        ],
+        "description": "Chaotic characters align themselves with destruction, ambition, and wickedness. Chaotic characters adopt a 'survival of the fittest' mentality."
+      }
+    ],
+    "deities": [
+      {
+        "id": "deity_saint_terragnis",
+        "name": "Saint Terragnis",
+        "alignment": "Lawful",
+        "pantheon": "The Four Lords",
+        "d8Range": [
+          1,
+          2
+        ],
+        "description": "A legendary knight who is the patron of most lawful humans. She ascended to godhood long ago and is the embodiment of righteousness and justice."
+      },
+      {
+        "id": "deity_gede",
+        "name": "Gede",
+        "alignment": "Neutral",
+        "pantheon": "The Four Lords",
+        "d8Range": [
+          3,
+          3
+        ],
+        "description": "The god of feasts, mirth, and the wilds. Gede is usually represented as a reveling woman with antlers and a goblet of wine. Patron of many elves and halflings."
+      },
+      {
+        "id": "deity_madeera",
+        "name": "Madeera the Covenant",
+        "alignment": "Lawful",
+        "pantheon": "The Four Lords",
+        "d8Range": [
+          4,
+          4
+        ],
+        "description": "Madeera was the first manifestation of Law. She carries every law of reality, a dictate called the Covenant, written on her skin in precise symbols."
+      },
+      {
+        "id": "deity_ord",
+        "name": "Ord",
+        "alignment": "Neutral",
+        "pantheon": "The Four Lords",
+        "d8Range": [
+          5,
+          5
+        ],
+        "description": "The Unblinking One. Ord is the god of magic, knowledge, secrets, and equilibrium. He is the patron of many wizards."
+      },
+      {
+        "id": "deity_memnon",
+        "name": "Memnon",
+        "alignment": "Chaotic",
+        "pantheon": "The Dark Trio",
+        "d8Range": [
+          6,
+          6
+        ],
+        "description": "Memnon was the first manifestation of Chaos. He is Madeera's twin, a red-maned, leonine being whose ultimate ambition is to rend the cosmic laws of the Covenant from his sister's skin."
+      },
+      {
+        "id": "deity_ramlaat",
+        "name": "Ramlaat",
+        "alignment": "Chaotic",
+        "pantheon": "The Dark Trio",
+        "d8Range": [
+         8,8
+        ],
+        "description": "Ramlaat is the Pillager, the Barbaric, the Horde. Many orcs worship him and live by the Blood Rite, a prophecy that says only the strongest will survive a coming doom."
+      },
+      {
+        "id": "deity_shune",
+        "name": "Shune the Vile",
+        "alignment": "Chaotic",
+        "pantheon": "The Dark Trio",
+        "d8Range": [
+          7,7
+        ],
+        "description": "Shune whispers arcane secrets to sorcerers and witches who call to her in the dark hours. She schemes to displace Ord so she can control the vast flow of magic herself."
+      },
+      {
+        "id": "deity_the_lost",
+        "name": "The Lost (Two Forbidden Gods)",
+        "alignment": "Unknown",
+        "pantheon": "The Lost",
+        "d8Range": null,
+        "description": "Two primary gods of The Nine who were cast down, forgotten, or forbidden long ago."
+      }
+    ],
+    "languages": {
+      "common": [
+        {
+          "id": "lang_common",
+          "name": "Common",
+          "speakers": "Most humanoids"
+        },
+        {
+          "id": "lang_dwarvish",
+          "name": "Dwarvish",
+          "speakers": "Dwarves"
+        },
+        {
+          "id": "lang_elvish",
+          "name": "Elvish",
+          "speakers": "Elves"
+        },
+        {
+          "id": "lang_giant",
+          "name": "Giant",
+          "speakers": "Giants, ogres, trolls"
+        },
+        {
+          "id": "lang_goblin",
+          "name": "Goblin",
+          "speakers": "Bugbears, goblins, hobgoblins"
+        },
+        {
+          "id": "lang_merran",
+          "name": "Merran",
+          "speakers": "Merfolk, sahuagin, sirens"
+        },
+        {
+          "id": "lang_orcish",
+          "name": "Orcish",
+          "speakers": "Orcs"
+        },
+        {
+          "id": "lang_reptilian",
+          "name": "Reptilian",
+          "speakers": "Lizardfolk, dragonborn"
+        },
+        {
+          "id": "lang_sylvan",
+          "name": "Sylvan",
+          "speakers": "Centaurs, dryads, faeries"
+        },
+        {
+          "id": "lang_thanian",
+          "name": "Thanian",
+          "speakers": "Minotaurs, beastmen, manticores"
+        }
+      ],
+      "rare": [
+        {
+          "id": "lang_celestial",
+          "name": "Celestial",
+          "speakers": "Angels"
+        },
+        {
+          "id": "lang_diabolic",
+          "name": "Diabolic",
+          "speakers": "Demons, devils"
+        },
+        {
+          "id": "lang_draconic",
+          "name": "Draconic",
+          "speakers": "Dragons"
+        },
+        {
+          "id": "lang_primordial",
+          "name": "Primordial",
+          "speakers": "Elder things, elementals"
+        }
+      ]
+    },
+    "startingGear0Level": [
+      {
+        "d12": 1,
+        "itemId": "gear_torch",
+        "name": "Torch"
+      },
+      {
+        "d12": 2,
+        "itemId": "wpn_dagger",
+        "name": "Dagger"
+      },
+      {
+        "d12": 3,
+        "itemId": "gear_pole",
+        "name": "Pole"
+      },
+      {
+        "d12": 4,
+        "itemId": "gear_rations_3",
+        "name": "Rations (3)",
+        "quantity": 1
+      },
+      {
+        "d12": 5,
+        "itemId": "gear_rope_60",
+        "name": "Rope, 60'"
+      },
+      {
+        "d12": 6,
+        "itemId": "gear_oil_flask",
+        "name": "Oil, flask"
+      },
+      {
+        "d12": 7,
+        "itemId": "gear_flint_and_steel",
+        "name": "Flint and steel"
+      },
+      {
+        "d12": 8,
+        "itemId": "gear_iron_spikes_10",
+        "name": "Iron spikes (10)"
+      },
+      {
+        "d12": 9,
+        "itemId": "gear_crowbar",
+        "name": "Crowbar"
+      },
+      {
+        "d12": 10,
+        "itemId": "gear_grappling_hook",
+        "name": "Grappling hook"
+      },
+      {
+        "d12": 11,
+        "itemId": "wpn_club",
+        "name": "Club"
+      },
+      {
+        "d12": 12,
+        "itemId": "gear_caltrops",
+        "name": "Caltrops (one bag)"
+      }
+    ],
+    "statModifiers": [
+      {
+        "min": 1,
+        "max": 3,
+        "mod": -4
+      },
+      {
+        "min": 4,
+        "max": 5,
+        "mod": -3
+      },
+      {
+        "min": 6,
+        "max": 7,
+        "mod": -2
+      },
+      {
+        "min": 8,
+        "max": 9,
+        "mod": -1
+      },
+      {
+        "min": 10,
+        "max": 11,
+        "mod": 0
+      },
+      {
+        "min": 12,
+        "max": 13,
+        "mod": 1
+      },
+      {
+        "min": 14,
+        "max": 15,
+        "mod": 2
+      },
+      {
+        "min": 16,
+        "max": 17,
+        "mod": 3
+      },
+      {
+        "min": 18,
+        "max": 99,
+        "mod": 4
+      }
+    ], "names": {
+  "byAncestry": {
+    "Dwarf": [
+      "Hera", "Torin", "Ginny", "Gant", "Olga",
+      "Dendor", "Ygrid", "Pike", "Sarda", "Brigg",
+      "Zorli", "Yorin", "Jorgena", "Trogin", "Riga",
+      "Barton", "Katrina", "Egrim", "Elsa", "Orgo"
+    ],
+    "Elf": [
+      "Sarenia", "Ravos", "Imeria", "Farond", "Isolden",
+      "Kieren", "Mirenel", "Riarden", "Allindra", "Arlomas",
+      "Sylara", "Tyr", "Rinariel", "Saramir", "Vedana",
+      "Elindos", "Ophelia", "Cydaros", "Tiramel", "Varond"
+    ],
+    "Goblin": [
+      "Kog", "Dibbs", "Fronk", "Irv", "Squag",
+      "Mort", "Vig", "Sticks", "Gorb", "Yogg",
+      "Plok", "Zrak", "Dent", "Krik", "Mizzo",
+      "Bort", "Nabo", "Hink", "Bree", "Kreeb"
+    ],
+    "Halfling": [
+      "Myrtle", "Robby", "Nora", "Percy", "Daisy",
+      "Jolly", "Evelyn", "Horace", "Willie", "Gertie",
+      "Peri", "Carlsby", "Nyx", "Kellan", "Fern",
+      "Harlow", "Moira", "Sage", "Reenie", "Wendry"
+    ],
+    "Half-Orc": [
+      "Troga", "Boraal", "Urgana", "Zoraal", "Scalga",
+      "Krell", "Voraga", "Morak", "Draga", "Sorak",
+      "Varga", "Ulgar", "Jala", "Kresh", "Zana",
+      "Torvash", "Rokara", "Gartak", "Iskana", "Ziraak"
+    ],
+    "Human": [
+      "Hesta", "Matteo", "Rosalin", "Endric", "Kiara",
+      "Yao", "Corina", "Rowan", "Hariko", "Ikam",
+      "Mariel", "Jin", "Hana", "Lios", "Indra",
+      "Remy", "Nura", "Vakesh", "Una", "Nabilo"
+    ]
+  },
+  "bySyllable": {
+    "prefixes": [
+      "Ir-", "Van-", "Cyr-", "Den-", "Cor-",
+      "Hil-", "Sal-", "Bri-", "Mar-", "Gar-",
+      "Tin-", "Vor-", "Nel-", "Ri-", "Quor-",
+      "Bal-", "Mur-", "Par-", "Tor-", "Lem-"
+    ],
+    "syllable2": [
+      "an", "ish", "tos", "zar", "ven",
+      "sen", "win", "on", "en", "lin",
+      "sor", "oc", "vyn", "al", "osh",
+      "er", "in", "el", "un", "nar"
+    ],
+    "syllable3": [
+      "l", "n", "pil", "g", "z",
+      "bor", "t", "c", "ar", "q",
+      "v", "iv", "ov", "b", "den",
+      "k", "s", "r", "jen", "w"
+    ],
+    "suffixes": [
+      "-int", "-us", "-ios", "-el", "-inne",
+      "-os", "-ian", "-ius", "-iol", "-an",
+      "-isk", "-erg", "-ent", "-ial", "-ant",
+      "-iel", "-onne", "-org", "-enne", "-ynne"
+    ],
+    "identifiers": [
+      "The Gray", "One-Eye", "The Lesser", "The Cunning",
+      "Silvertongue", "The Outcast", "Fasthands", "The Bold",
+      "The Elder", "The Charmer", "The Exiled", "The Wise",
+      "Tree-Speaker", "The Craven", "The Red", "Six-Finger"
+    ]
+  }
+}
+  }
+}
