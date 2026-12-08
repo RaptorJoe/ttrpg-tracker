@@ -35,7 +35,10 @@ export const useCharacterEngine = (systemConfig, rawData) => {
   const [processedData, setProcessedData] = useState(null);
 
   useEffect(() => {
-    if (!systemConfig || !rawData) return;
+    if (!systemConfig || !rawData) {
+      setProcessedData(null);
+      return;
+    }
 
     const mdReferenceDocs = loadSystemMarkdownReferences(systemConfig.referenceFiles);
     const combinedReferenceDocs = [...mdReferenceDocs, ...(systemConfig.referenceDocs || [])];
@@ -76,27 +79,26 @@ export const useCharacterEngine = (systemConfig, rawData) => {
 
       const aug = getTargetAugment(activeModifiers, 'attribute', attr.id);
       const override = rawData.overrides?.[attr.id];
+      const isOverridden = override !== undefined && override !== null && override !== '';
 
       const uncappedScore = baseScore + abilityBonusTotal + aug.totalDelta;
-      const finalScore =
-        override !== undefined
-          ? Number(override.value ?? override)
-          : Math.min(maxAttrCap, uncappedScore);
+      const finalScore = isOverridden
+        ? Number(override.value ?? override)
+        : Math.min(maxAttrCap, uncappedScore);
 
       const modNum = engine.calcModifier(finalScore, systemConfig);
 
       scoresMap[attr.id] = finalScore;
       modsMap[attr.id] = modNum;
 
-      const ledger =
-        override !== undefined
-          ? [
-              {
-                source: `Override (${override.source || 'Manual'})`,
-                value: finalScore,
-              },
-            ]
-          : [{ source: 'Base Score', value: baseScore }, ...abilityBonuses, ...aug.ledgerEntries];
+      const ledger = isOverridden
+        ? [
+            {
+              source: `Override (${override.source || 'Manual'})`,
+              value: finalScore,
+            },
+          ]
+        : [{ source: 'Base Score', value: baseScore }, ...abilityBonuses, ...aug.ledgerEntries];
 
       return {
         id: attr.id,
@@ -104,6 +106,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
         abbreviation: attr.abbreviation,
         colorTheme: attr.color,
         score: systemConfig.systemMetadata?.usesScores ? finalScore : null,
+        baseScore,
         modifier: systemConfig.systemMetadata?.usesModifiers
           ? modNum >= 0
             ? `+${modNum}`
@@ -111,6 +114,9 @@ export const useCharacterEngine = (systemConfig, rawData) => {
           : null,
         augmentValue: aug.augmentValue,
         augmentType: aug.augmentType,
+        rollMode: aug.rollMode,
+        activeEffects: aug.entries,
+        isOverridden,
         ledger,
       };
     });
@@ -260,7 +266,11 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     });
 
     // 6. Process Pip Trackers (Luck Token, Death Timer, etc.)
-    const pipTrackers = (systemConfig.pipTrackers || []).map((tracker) => {
+    const hydratedAbilities = engine.buildAbilitiesList
+      ? engine.buildAbilitiesList(rawData, engineContext)
+      : rawData.abilities || [];
+
+    const systemPipTrackers = (systemConfig.pipTrackers || []).map((tracker) => {
       const resData = rawData.resources?.[tracker.id] || {};
       return {
         id: tracker.id,
@@ -270,6 +280,24 @@ export const useCharacterEngine = (systemConfig, rawData) => {
         maxValue: tracker.maxPips ?? resData.max ?? 1,
       };
     });
+
+    const abilityPipTrackers = hydratedAbilities
+      .filter((ab) => {
+        const hasUses = Boolean(ab?.uses && Number(ab.uses.max) > 0);
+        if (!hasUses) return false;
+        const isPermanent = Boolean(ab.isForced) || Boolean(ab.slotKey);
+        return isPermanent || ab.isActive !== false;
+      })
+      .map((ab) => ({
+        id: `ability_use_${ab.id}`,
+        abilityId: ab.id,
+        label: ab.name,
+        colorTheme: systemConfig.systemMetadata?.themeColor || 'var(--accent)',
+        currentValue: Math.max(0, Number(ab.uses.current) || 0),
+        maxValue: Math.max(1, Number(ab.uses.max) || 1),
+      }));
+
+    const pipTrackers = [...systemPipTrackers, ...abilityPipTrackers];
 
     // 7. Widget Lookup Dictionary for Tab Header Widgets
     const widgetData = {};
@@ -296,9 +324,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
 
     const computedData = {
       advancement: advancementSummary,
-      abilities: engine.buildAbilitiesList
-        ? engine.buildAbilitiesList(rawData, engineContext)
-        : rawData.abilities || [],
+      abilities: hydratedAbilities,
       weapons: engine.buildCombatWeapons
         ? engine.buildCombatWeapons(rawData, engineContext)
         : (rawData.inventory || []).filter((i) => (i.category || '').toLowerCase() === 'weapon'),
@@ -329,7 +355,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     );
 
     // 10. Build Character Header Descriptors (delegates field resolution to system engine)
-    const descriptorFields = (systemConfig.descriptorFields || []).map((field) => {
+    const allDescriptorFields = (systemConfig.descriptorFields || []).map((field) => {
       const resolvedVal = engine.resolveDescriptor
         ? engine.resolveDescriptor(field.id, rawData, systemConfig, engineContext)
         : rawData.descriptors?.[field.id];
@@ -339,16 +365,22 @@ export const useCharacterEngine = (systemConfig, rawData) => {
         label: field.label,
         value: resolvedVal !== undefined && resolvedVal !== '' ? resolvedVal : '—',
         inputType: field.inputType || field.type || 'text',
+        showInHeader: Boolean(field.showInHeader),
         ...(field.min !== undefined ? { min: field.min } : {}),
         ...(field.fullWidth ? { fullWidth: true } : {}),
         ...(field.placeholder ? { placeholder: field.placeholder } : {}),
       };
     });
 
+    const hasExplicitHeaderFlags = allDescriptorFields.some((f) => f.showInHeader);
+    const headerDescriptorFields = hasExplicitHeaderFlags
+      ? allDescriptorFields.filter((f) => f.showInHeader)
+      : allDescriptorFields.slice(0, 3);
+
     const characterHeader = {
       characterName: rawData.identity?.characterName || rawData.characterName || 'Unnamed',
       portraitUrl: rawData.identity?.portraitUrl || rawData.portraitUrl || null,
-      descriptorFields,
+      descriptorFields: headerDescriptorFields,
     };
 
     // 11. Quick Actions
@@ -366,6 +398,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     setProcessedData({
       metadata: systemConfig.systemMetadata,
       characterHeader,
+      allDescriptorFields,
       attributes,
       saves,
       derivedStats,

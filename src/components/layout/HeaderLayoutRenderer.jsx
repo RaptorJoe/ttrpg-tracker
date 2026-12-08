@@ -46,6 +46,7 @@ export const HeaderLayoutRenderer = ({
         return (
           <CharacterHeader
             {...uiData.characterHeader}
+            characterId={characterData?.characterId}
             rawDescriptors={characterData?.descriptors}
             systemConfig={systemConfig}
             onUpdateHeader={onUpdateHeader}
@@ -73,7 +74,12 @@ export const HeaderLayoutRenderer = ({
             <div className='attribute-grid'>
               {uiData.attributes.map((attr) => (
                 <div className='attribute-card-container' key={attr.id}>
-                  <AttributeCard {...attr} />
+                  <AttributeCard
+                    {...attr}
+                    onAddAttributeEffect={widgetCallbacks?.onAddAttributeEffect}
+                    onRemoveAttributeEffect={widgetCallbacks?.onRemoveAttributeEffect}
+                    onResetAttributeEffects={widgetCallbacks?.onResetAttributeEffects}
+                  />
                 </div>
               ))}
             </div>
@@ -131,10 +137,13 @@ export const HeaderLayoutRenderer = ({
                   currentValue={tracker.currentValue}
                   maxValue={tracker.maxValue}
                   colorTheme={tracker.colorTheme}
-                  onValueChange={(_, exactValue) =>
-                    onResourceChange &&
-                    onResourceChange(tracker.id, exactValue - tracker.currentValue)
-                  }
+                  onValueChange={(_, exactValue) => {
+                    if (tracker.abilityId) {
+                      widgetCallbacks?.onUpdateAbilityUses?.(tracker.abilityId, exactValue);
+                    } else if (onResourceChange) {
+                      onResourceChange(tracker.id, exactValue - tracker.currentValue);
+                    }
+                  }}
                 />,
               );
             });

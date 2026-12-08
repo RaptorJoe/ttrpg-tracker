@@ -126,7 +126,7 @@ export const useCharacterStorage = (currentUser, systemRegistry = {}) => {
   const previousUidRef = useRef(currentUser?.uid || null);
 
   const [legacyCharacters, setLegacyCharacters] = useState([]);
-
+  const getActiveIdStorageKey = (uid) => (uid ? `ttrpg_active_id_${uid}` : LOCAL_ACTIVE_ID_KEY);
   // 1. Handle Sign-In Migration, Firestore Subscription, and Sign-Out Reset
   useEffect(() => {
     const uid = currentUser?.uid || null;
@@ -247,12 +247,14 @@ export const useCharacterStorage = (currentUser, systemRegistry = {}) => {
           setIsStorageReady(true);
 
           setActiveCharacterId((currentActiveId) => {
-            const candidateId = preferredActiveId || currentActiveId;
-            preferredActiveId = null; // Consume migration preference once
+            const storedUserActiveId = localStorage.getItem(getActiveIdStorageKey(uid));
+            const candidateId = preferredActiveId || currentActiveId || storedUserActiveId;
+            preferredActiveId = null;
 
             const exists = activeDocs.some((c) => c.characterId === candidateId);
             const nextId = exists ? candidateId : activeDocs[0].characterId;
             const nextDoc = activeDocs.find((c) => c.characterId === nextId);
+            localStorage.setItem(getActiveIdStorageKey(uid), nextId);
 
             if (nextDoc) {
               isRemoteSyncRef.current = true;
@@ -347,6 +349,8 @@ export const useCharacterStorage = (currentUser, systemRegistry = {}) => {
       setActiveCharacterId(charId);
       setCharacterDataState(found);
 
+      localStorage.setItem(getActiveIdStorageKey(currentUser?.uid), charId);
+
       if (!currentUser?.uid) {
         writeGuestCharacters(characters, charId);
       }
@@ -379,6 +383,7 @@ export const useCharacterStorage = (currentUser, systemRegistry = {}) => {
       isRemoteSyncRef.current = true;
       setActiveCharacterId(newChar.characterId);
       setCharacterDataState(newChar);
+      localStorage.setItem(getActiveIdStorageKey(currentUser?.uid), newChar.characterId);
       return newChar;
     },
     [currentUser?.uid, systemRegistry, defaultSystemId, characters],

@@ -5,8 +5,11 @@ import {
   simplifyWealth,
   parseCostToBase,
   formatBaseToCoins,
+  normalizeWealthMap,
+  calculateTotalBaseValue,
 } from '../utils/currencyUtils';
 import { normalizeConditionsList } from '../utils/effectUtils';
+import { applyDependentDescriptorRerolls } from '../utils/descriptorUtils';
 
 const buildInventoryItemRecord = (itemData, count) => ({
   id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -118,22 +121,17 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       const engine = getSystemEngine(systemConfig);
 
       setCharacterData((prev) => {
-        const prevClass = (prev.descriptors?.class || '').trim().toLowerCase();
-        const prevTitle = (prev.descriptors?.title || '').trim();
-        const nextDescriptors = {
-          ...(prev.descriptors || {}),
+        const prevDescriptors = prev.descriptors || {};
+        const prevClass = (prevDescriptors.class || '').trim().toLowerCase();
+        const mergedDescriptors = {
+          ...prevDescriptors,
           ...(descriptors || {}),
         };
+        const nextDescriptors = descriptors
+          ? applyDependentDescriptorRerolls(prevDescriptors, mergedDescriptors, systemConfig)
+          : mergedDescriptors;
         const nextClass = (nextDescriptors.class || '').trim().toLowerCase();
         const didClassChange = descriptors?.class !== undefined && prevClass !== nextClass;
-
-        // Clear stale manual/saved title when class changes unless a new custom title was entered
-        if (didClassChange) {
-          const incomingTitle = (descriptors?.title ?? '').trim();
-          if (!incomingTitle || incomingTitle === prevTitle) {
-            nextDescriptors.title = '';
-          }
-        }
 
         // Parse comma-separated languages string and sync custom entries
         let nextLanguages = prev.languages || {};
@@ -233,6 +231,60 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       });
     },
     [setCharacterData, systemConfig, syncLevelAndHp],
+  );
+
+  // --- ATTRIBUTES ---
+  const handleAddAttributeEffect = useCallback(
+    ({ attributeId, delta = 0, rollMode = null, reason = '', duration = '' }) => {
+      const numericDelta = Number(delta) || 0;
+      if (numericDelta === 0 && !rollMode) return;
+
+      setCharacterData((prev) => ({
+        ...prev,
+        activeBuffs: [
+          ...(prev.activeBuffs || []),
+          {
+            id: `attr_mod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            targetType: 'attribute',
+            targetId: attributeId,
+            value: numericDelta,
+            rollMode: rollMode || null,
+            source:
+              reason.trim() || (numericDelta >= 0 ? 'Temporary Boost' : 'Temporary Reduction'),
+            duration: duration.trim(),
+          },
+        ],
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleRemoveAttributeEffect = useCallback(
+    (effectId) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        activeBuffs: (prev.activeBuffs || []).filter((b) => b.id !== effectId),
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleResetAttributeEffects = useCallback(
+    (attributeId) => {
+      setCharacterData((prev) => {
+        const nextOverrides = { ...(prev.overrides || {}) };
+        delete nextOverrides[attributeId];
+
+        return {
+          ...prev,
+          overrides: nextOverrides,
+          activeBuffs: (prev.activeBuffs || []).filter(
+            (b) => !(b.targetType === 'attribute' && b.targetId === attributeId),
+          ),
+        };
+      });
+    },
+    [setCharacterData],
   );
 
   // --- RESOURCES & PIPS ---
@@ -410,43 +462,97 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       const baseCurrency = currencies.find((c) => c.isBase) ||
         currencies[currencies.length - 1] || { id: 'cp' };
 
+      let didSucceed = true;
+
       setCharacterData((prev) => {
         let nextWealth = prev.wealth;
+        let nextBankWealth = prev.bankWealth;
+
         if (totalBase > 0 && currencies.length > 0) {
-          const adjusted = adjustCharacterWealth(
-            prev.wealth,
-            { [baseCurrency.id]: totalBase },
-            'lose',
-            currencies,
+          const carriedMap = normalizeWealthMap(prev.wealth, currencies);
+          const stashMap = normalizeWealthMap(prev.bankWealth, currencies);
+          const carriedTotal = calculateTotalBaseValue(carriedMap, currencies);
+          const stashTotal = calculateTotalBaseValue(stashMap, currencies);
+
+          if (carriedTotal >= totalBase) {
+            nextWealth = adjustCharacterWealth(
+              prev.wealth,
+              { [baseCurrency.id]: totalBase },
+              'lose',
+              currencies,
+            );
+          } else if (carriedTotal + stashTotal >= totalBase) {
+            const remainderFromStash = totalBase - carriedTotal;
+            nextWealth = adjustCharacterWealth(
+              prev.wealth,
+              { [baseCurrency.id]: carriedTotal },
+              'lose',
+              currencies,
+            );
+            nextBankWealth = adjustCharacterWealth(
+              prev.bankWealth,
+              { [baseCurrency.id]: remainderFromStash },
+              'lose',
+              currencies,
+            );
+          } else {
+            didSucceed = false;
+            return prev;
+          }
+        }
+
+        // Unpack bundles/packs (e.g., Crawling Kit) or apply bundle multiples (e.g., Rations (3))
+        const ref = systemConfig?.referenceData || {};
+        const allCatalog = [
+          ...(ref.items || []),
+          ...(ref.gear || []),
+          ...(ref.weapons || []),
+          ...(ref.armor || []),
+        ];
+
+        const grants =
+          Array.isArray(itemData.contents) && itemData.contents.length > 0
+            ? itemData.contents
+                .map((entry) => {
+                  const child = allCatalog.find((c) => c.id === entry.itemId);
+                  if (!child) return null;
+                  const { slots: _ignoreSlots, ...cleanChild } = child;
+                  return { item: cleanChild, addQty: (Number(entry.quantity) || 1) * count };
+                })
+                .filter(Boolean)
+            : [
+                {
+                  item: itemData,
+                  addQty: count * Math.max(1, Number(itemData.quantity) || 1),
+                },
+              ];
+
+        let nextInventory = [...(prev.inventory || [])];
+        grants.forEach(({ item, addQty }) => {
+          const existingIdx = nextInventory.findIndex(
+            (i) => i.name?.toLowerCase() === item.name?.toLowerCase(),
           );
-          if (!adjusted) return prev;
-          nextWealth = adjusted;
-        }
-
-        const list = prev.inventory || [];
-        const existingIdx = list.findIndex(
-          (i) => i.name?.toLowerCase() === itemData.name?.toLowerCase(),
-        );
-
-        let nextInventory;
-        if (existingIdx > -1) {
-          nextInventory = [...list];
-          nextInventory[existingIdx] = {
-            ...nextInventory[existingIdx],
-            quantity: (nextInventory[existingIdx].quantity || 1) + count,
-          };
-        } else {
-          nextInventory = [...list, buildInventoryItemRecord(itemData, count)];
-        }
+          if (existingIdx > -1) {
+            nextInventory[existingIdx] = {
+              ...nextInventory[existingIdx],
+              quantity: (Number(nextInventory[existingIdx].quantity) || 1) + addQty,
+            };
+          } else {
+            nextInventory.push(buildInventoryItemRecord(item, addQty));
+          }
+        });
 
         return {
           ...prev,
           wealth: nextWealth,
+          bankWealth: nextBankWealth,
           inventory: nextInventory,
         };
       });
+
+      return didSucceed;
     },
-    [setCharacterData, currencies],
+    [setCharacterData, currencies, systemConfig],
   );
 
   const handleSellItem = useCallback(
@@ -993,17 +1099,22 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
     (abilityData) => {
       setCharacterData((prev) => {
         const list = prev.abilities || [];
+        const maxUses = Math.max(
+          0,
+          Math.floor(Number(abilityData.maxUses ?? abilityData.uses?.max) || 0),
+        );
         const newAbility = {
           id: `ab_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           catalogId: abilityData.id || null,
           name: abilityData.name || 'Unnamed Ability',
           category: abilityData.category || 'Feature',
           source: abilityData.source || '',
-          costText: abilityData.costText || '',
+          costText: abilityData.costText || (maxUses > 0 ? `${maxUses}/Day` : ''),
           rollFormula: abilityData.rollFormula || '',
           description: abilityData.description || '',
           isActive: abilityData.isActive ?? true,
           isForced: false,
+          ...(maxUses > 0 ? { uses: { current: maxUses, max: maxUses } } : {}),
         };
 
         return {
@@ -1011,6 +1122,28 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
           abilities: [newAbility, ...list],
         };
       });
+    },
+    [setCharacterData],
+  );
+
+  const handleUpdateAbilityUses = useCallback(
+    (abilityId, nextCurrent) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        abilities: (prev.abilities || []).map((ab, idx) => {
+          if ((ab.id ?? ab.name ?? idx) !== abilityId) return ab;
+          const prevMax = Math.max(1, Number(ab.uses?.max) || 1);
+          const clamped = Math.min(prevMax, Math.max(0, Number(nextCurrent) || 0));
+          return {
+            ...ab,
+            uses: {
+              ...(ab.uses || {}),
+              current: clamped,
+              max: prevMax,
+            },
+          };
+        }),
+      }));
     },
     [setCharacterData],
   );
@@ -1280,49 +1413,60 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
   );
 
   // --- NOTES ---
-  const handleAddNote = useCallback(
-    ({ title, content }) => {
-      setCharacterData((prev) => {
-        const existing = Array.isArray(prev.notes)
-          ? prev.notes
-          : Object.entries(prev.notes || {}).map(([k, v]) => ({
-              id: k,
-              title: k,
-              content: v,
-            }));
+  const handleAddNote = useCallback(() => {
+    const newId = `note_${Date.now()}`;
+    const newEntry = {
+      id: newId,
+      title: 'New Note',
+      content: '',
+      isNew: true,
+    };
 
-        return {
-          ...prev,
-          notes: [
-            {
-              id: `note_${Date.now()}`,
-              title: title || 'New Note',
-              content: content || '',
-            },
-            ...existing,
-          ],
-        };
-      });
-    },
-    [setCharacterData],
-  );
+    setCharacterData((prev) => {
+      const existing = Array.isArray(prev.notes)
+        ? prev.notes
+        : Object.entries(prev.notes || {}).map(([k, v]) =>
+            typeof v === 'string' ? { id: k, title: k, content: v } : { id: k, ...v },
+          );
 
-  const handleUpdateNote = useCallback(
-    (noteId, { title, content }) => {
+      return {
+        ...prev,
+        notes: [newEntry, ...existing],
+      };
+    });
+  }, [setCharacterData]);
+
+  const handleSaveNote = useCallback(
+    (noteId, updates) => {
+      const patch =
+        typeof updates === 'string'
+          ? { content: updates, isNew: false }
+          : { ...updates, isNew: false };
+
       setCharacterData((prev) => {
         if (Array.isArray(prev.notes)) {
           return {
             ...prev,
             notes: prev.notes.map((n, idx) =>
-              (n.id ?? n.title ?? idx) === noteId ? { ...n, title, content } : n,
+              (n.id ?? n.title ?? idx) === noteId ? { ...n, ...patch } : n,
             ),
           };
         }
+
+        const existingObj = prev.notes?.[noteId];
+        const baseObj =
+          typeof existingObj === 'string'
+            ? { id: noteId, title: noteId, content: existingObj }
+            : existingObj || { id: noteId };
+
         return {
           ...prev,
           notes: {
             ...(prev.notes || {}),
-            [noteId]: content,
+            [noteId]: {
+              ...baseObj,
+              ...patch,
+            },
           },
         };
       });
@@ -1361,6 +1505,10 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
   // --- CALLBACKS ---
   const widgetCallbacks = useMemo(
     () => ({
+      onUpdateHeader: handleUpdateHeader,
+      onAddAttributeEffect: handleAddAttributeEffect,
+      onRemoveAttributeEffect: handleRemoveAttributeEffect,
+      onResetAttributeEffects: handleResetAttributeEffects,
       onSkillToggle: handleSkillToggle,
       onQuantityChange: handleQuantityChange,
       onEquipToggle: handleEquipToggle,
@@ -1382,6 +1530,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       onAddAbility: handleAddAbility,
       onToggleAbility: handleToggleAbility,
       onRemoveAbility: handleRemoveAbility,
+      onUpdateAbilityUses: handleUpdateAbilityUses,
       onAddSpell: handleAddSpell,
       onToggleSpellPrepared: handleToggleSpellPrepared,
       onRemoveSpell: handleRemoveSpell,
@@ -1395,7 +1544,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       onLevelUp: handleLevelUp,
       onAddAdvancementLog: handleAddAdvancementLog,
       onAddNote: handleAddNote,
-      onUpdateNote: handleUpdateNote,
+      onSaveNote: handleSaveNote,
       onDeleteNote: handleDeleteNote,
       onResolveAdvancement: handleResolveAdvancement,
       formatCoinValue: (baseAmount) => formatBaseToCoins(baseAmount, currencies),
@@ -1412,6 +1561,10 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       onResetSessionLoot: handleResetSessionLoot,
     }),
     [
+      handleUpdateHeader,
+      handleAddAttributeEffect,
+      handleRemoveAttributeEffect,
+      handleResetAttributeEffects,
       handleSkillToggle,
       handleQuantityChange,
       handleEquipToggle,
@@ -1430,6 +1583,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       handleAddAbility,
       handleToggleAbility,
       handleRemoveAbility,
+      handleUpdateAbilityUses,
       handleAddSpell,
       handleToggleSpellPrepared,
       handleRemoveSpell,
@@ -1443,7 +1597,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       handleLevelUp,
       handleAddAdvancementLog,
       handleAddNote,
-      handleUpdateNote,
+      handleSaveNote,
       handleDeleteNote,
       handleResolveAdvancement,
       handleSetLootCurrency,

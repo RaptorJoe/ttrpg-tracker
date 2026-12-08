@@ -38,12 +38,13 @@ export const collectActiveModifiers = (characterData = {}) => {
 
     (cond.effects || []).forEach((eff) => {
       const numericVal = (Number(eff.value) || 0) * mult;
-      if (numericVal !== 0) {
+      if (numericVal !== 0 || eff.rollMode) {
         modifiers.push({
           source: sourceLabel,
           targetType: eff.targetType,
           targetId: eff.targetId,
           value: numericVal,
+          rollMode: eff.rollMode || null,
         });
       }
     });
@@ -51,12 +52,15 @@ export const collectActiveModifiers = (characterData = {}) => {
 
   (characterData.activeBuffs || []).forEach((buff) => {
     const numericVal = Number(buff.value) || 0;
-    if (numericVal !== 0) {
+    if (numericVal !== 0 || buff.rollMode) {
       modifiers.push({
+        id: buff.id,
         source: buff.source || 'Active Effect',
         targetType: buff.targetType || 'derivedStat',
         targetId: buff.targetId,
         value: numericVal,
+        rollMode: buff.rollMode || null,
+        duration: buff.duration || '',
       });
     }
   });
@@ -86,27 +90,48 @@ export const getTargetAugment = (allModifiers = [], targetType, targetId) => {
   );
 
   if (matching.length === 0) {
-    return { totalDelta: 0, augmentValue: null, augmentType: null, ledgerEntries: [] };
+    return {
+      totalDelta: 0,
+      augmentValue: null,
+      augmentType: null,
+      rollMode: null,
+      ledgerEntries: [],
+      entries: [],
+    };
   }
 
-  const totalDelta = matching.reduce((sum, m) => sum + m.value, 0);
-  const ledgerEntries = matching.map((m) => ({
-    source: m.source,
-    value: m.value >= 0 ? `+${m.value}` : `${m.value}`,
-  }));
+  const hasAdv = matching.some((m) => m.rollMode === 'advantage');
+  const hasDis = matching.some((m) => m.rollMode === 'disadvantage');
+  const rollMode = hasAdv && !hasDis ? 'advantage' : hasDis && !hasAdv ? 'disadvantage' : null;
+
+  const totalDelta = matching.reduce((sum, m) => sum + (Number(m.value) || 0), 0);
+  const ledgerEntries = matching
+    .filter((m) => (Number(m.value) || 0) !== 0)
+    .map((m) => ({
+      source: m.source,
+      value: m.value >= 0 ? `+${m.value}` : `${m.value}`,
+    }));
 
   if (totalDelta === 0) {
-    return { totalDelta: 0, augmentValue: null, augmentType: null, ledgerEntries };
+    return {
+      totalDelta: 0,
+      augmentValue: null,
+      augmentType: null,
+      rollMode,
+      ledgerEntries,
+      entries: matching,
+    };
   }
 
   return {
     totalDelta,
     augmentValue: totalDelta > 0 ? `+${totalDelta}` : `${totalDelta}`,
     augmentType: totalDelta > 0 ? 'buff' : 'debuff',
+    rollMode,
     ledgerEntries,
+    entries: matching,
   };
 };
-
 /**
  * Merges standalone granted resistances/immunities with those granted by active conditions.
  */

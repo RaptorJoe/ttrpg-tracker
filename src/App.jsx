@@ -273,14 +273,19 @@ function AppContent() {
   );
 
   // --- LOADING AND OUTPUT ---
-  if (!uiData) return <div style={{ padding: '20px' }}>Loading TTRPG Engine...</div>;
+  if (!isStorageReady || (characterData && !uiData)) {
+    return <div style={{ padding: '20px' }}>Loading TTRPG Engine...</div>;
+  }
 
   const systemAccentColor =
-    uiData.metadata?.themeColor || uiData.metadata?.primaryColor || 'var(--accent)';
+    uiData?.metadata?.themeColor ||
+    uiData?.metadata?.primaryColor ||
+    activeSystemConfig?.systemMetadata?.themeColor ||
+    'var(--accent)';
 
   return (
     <ModalProvider
-      globalToggles={uiData.metadata.globalRollToggles || []}
+      globalToggles={uiData?.metadata?.globalRollToggles || []}
       colorTheme={systemAccentColor}
     >
       <div className='app-layout' style={{ '--theme-color': systemAccentColor }}>
@@ -348,47 +353,50 @@ function AppContent() {
               onClearTimer={() => setActiveTimer(null)}
             />
           </header>
+          {uiData && (
+            <>
+              <HeaderLayoutRenderer
+                sections={uiData?.headerSections || {}}
+                uiData={uiData}
+                characterData={characterData}
+                systemConfig={activeSystemConfig}
+                colorTheme={systemAccentColor}
+                onUpdateHeader={onUpdateHeader}
+                onResourceChange={onResourceChange}
+                onTempChange={onTempChange}
+                onSaveProficiencyToggle={onSaveProficiencyToggle}
+                widgetCallbacks={widgetCallbacks}
+              />
 
-          <HeaderLayoutRenderer
-            sections={uiData.headerSections}
-            uiData={uiData}
-            characterData={characterData}
-            systemConfig={activeSystemConfig}
-            colorTheme={systemAccentColor}
-            onUpdateHeader={onUpdateHeader}
-            onResourceChange={onResourceChange}
-            onTempChange={onTempChange}
-            onSaveProficiencyToggle={onSaveProficiencyToggle}
-            widgetCallbacks={widgetCallbacks}
-          />
-
-          <TabNavigator
-            tabs={visibleTabs}
-            activeTabId={activeTab?.id || activeTabId}
-            onTabChange={setActiveTabId}
-            widgetData={uiData.widgetData}
-            colorTheme={systemAccentColor}
-          >
-            <div className='tab-content-grid'>
-              {(activeTab?.widgets || []).map((widget) => (
-                <WidgetRouter
-                  key={widget.id}
-                  widget={widget}
-                  uiData={uiData}
-                  characterData={characterData}
-                  systemConfig={activeSystemConfig}
-                  colorTheme={systemAccentColor}
-                  widgetCallbacks={widgetCallbacks}
-                />
-              ))}
-            </div>
-          </TabNavigator>
-          <GlobalActionBar
-            actions={boundQuickActions}
-            isCompactMode={isCompactMode}
-            colorTheme={systemAccentColor}
-            onToggleCompact={setIsCompactMode}
-          />
+              <TabNavigator
+                tabs={visibleTabs}
+                activeTabId={activeTab?.id || activeTabId}
+                onTabChange={setActiveTabId}
+                widgetData={uiData?.widgetData || {}}
+                colorTheme={systemAccentColor}
+              >
+                <div className='tab-content-grid'>
+                  {(activeTab?.widgets || []).map((widget) => (
+                    <WidgetRouter
+                      key={widget.id}
+                      widget={widget}
+                      uiData={uiData}
+                      characterData={characterData}
+                      systemConfig={activeSystemConfig}
+                      colorTheme={systemAccentColor}
+                      widgetCallbacks={widgetCallbacks}
+                    />
+                  ))}
+                </div>
+              </TabNavigator>
+              <GlobalActionBar
+                actions={boundQuickActions}
+                isCompactMode={isCompactMode}
+                colorTheme={systemAccentColor}
+                onToggleCompact={setIsCompactMode}
+              />
+            </>
+          )}
         </div>
         {/* Auth Modal */}
         {showAuthModal && (

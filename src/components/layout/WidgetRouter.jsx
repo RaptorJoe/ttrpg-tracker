@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
 import {
   SectionWrapper,
+  CharacterTraits,
   SkillGrid,
   Inventory,
   Actions,
@@ -17,6 +18,7 @@ import { ModalContext } from '../../contexts/ModalContext';
 
 const COMPONENT_REGISTRY = {
   SkillGrid,
+  CharacterTraits,
   Inventory,
   Actions,
   Abilities,

@@ -10,6 +10,7 @@ import {
   FiAlertCircle,
 } from 'react-icons/fi';
 import { ThemeContext } from '../contexts/ThemeContext';
+import { PipTracker } from './PipTracker';
 
 const formatOriginBadge = (ability) => {
   const parts = [];
@@ -39,6 +40,7 @@ const AbilityCard = ({
   colorTheme = 'var(--theme-color)',
   onToggleAbility,
   onDeleteAbility,
+  onUpdateAbilityUses,
   onTrigger,
 }) => {
   const [isExpanded, setIsExpanded] = useState(!isCompactMode);
@@ -48,7 +50,11 @@ const AbilityCard = ({
     Boolean(ability.slotKey) ||
     ['Class Talent', 'Class Feature', 'Ancestry Trait'].includes(ability.category);
 
-  const isActive = isPermanent || ability.isActive !== false;
+  const hasDailyUses = Boolean(ability.uses && Number(ability.uses.max) > 0);
+  const currentUses = hasDailyUses ? Math.max(0, Number(ability.uses.current) || 0) : 0;
+  const maxUses = hasDailyUses ? Math.max(1, Number(ability.uses.max) || 1) : 0;
+
+  const isActive = hasDailyUses ? currentUses > 0 : isPermanent || ability.isActive !== false;
   const originLabel = formatOriginBadge(ability);
   const alertColor = 'var(--color-debuff, #e53935)';
 
@@ -230,7 +236,26 @@ const AbilityCard = ({
               <span>{ability.rollFormula}</span>
             </button>
           )}
-
+          {hasDailyUses && (
+            <div
+              title={`${currentUses} of ${maxUses} uses remaining (restores on rest)`}
+              style={{
+                border: '1px solid var(--border-color)',
+                borderRadius: 'var(--radius-sm)',
+                overflow: 'hidden',
+              }}
+            >
+              <PipTracker
+                label={`Uses (${currentUses}/${maxUses})`}
+                currentValue={currentUses}
+                maxValue={maxUses}
+                colorTheme={colorTheme}
+                onValueChange={(_, nextVal) =>
+                  onUpdateAbilityUses && onUpdateAbilityUses(abilityId, nextVal)
+                }
+              />
+            </div>
+          )}
           {!isPermanent && onToggleAbility && (
             <label
               title={isActive ? 'Active' : 'Inactive'}
@@ -304,6 +329,7 @@ export const Abilities = ({
   onAddAbility,
   onToggleAbility,
   onDeleteAbility,
+  onUpdateAbilityUses,
   onTrigger,
 }) => {
   const { isCompactMode } = useContext(ThemeContext) || {};
@@ -450,6 +476,7 @@ export const Abilities = ({
               colorTheme={colorTheme}
               onToggleAbility={onToggleAbility}
               onDeleteAbility={onDeleteAbility}
+              onUpdateAbilityUses={onUpdateAbilityUses}
               onTrigger={onTrigger}
             />
           );

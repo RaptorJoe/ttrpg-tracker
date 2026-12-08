@@ -1,4 +1,5 @@
-import { rollDie, rollDice, lookupRangeTable } from '../utils/diceRoller';
+import { rollDie, rollDice } from '../utils/diceRoller';
+import { pickWeightedOption } from '../utils/descriptorUtils';
 import {
   normalizeWealthMap,
   calculateTotalBaseValue,
@@ -8,32 +9,19 @@ import {
   adjustCharacterWealth,
 } from '../utils/currencyUtils';
 
-const DEFAULT_STAT_MODIFIERS = [
-  { min: 1, max: 3, mod: -4 },
-  { min: 4, max: 5, mod: -3 },
-  { min: 6, max: 7, mod: -2 },
-  { min: 8, max: 9, mod: -1 },
-  { min: 10, max: 11, mod: 0 },
-  { min: 12, max: 13, mod: 1 },
-  { min: 14, max: 15, mod: 2 },
-  { min: 16, max: 17, mod: 3 },
-  { min: 18, max: 99, mod: 4 },
-];
-
-const COMMON_LANGUAGES = [
-  'Common',
-  'Dwarvish',
-  'Elvish',
-  'Giant',
-  'Goblin',
-  'Merran',
-  'Orcish',
-  'Reptilian',
-  'Sylvan',
-  'Thanian',
-];
-
-const RARE_LANGUAGES = ['Celestial', 'Diabolic', 'Draconic', 'Primordial'];
+const DAILY_BONUS_TALENT_MAP = {
+  tal_duelist_3_6_blade_or_parry: {
+    targetId: 'feat_duelist_parry',
+    requiredSubChoice: 'parry_1',
+    add: 1,
+  },
+  tal_dr_10_11_charge: { targetId: 'feat_desert_rider_charge', add: 1 },
+  tal_ka_10_11_hawk_eye: { targetId: 'feat_ka_hawk_eye', add: 1 },
+  tal_rg_10_11_smoke_step: { targetId: 'feat_rg_smoke_step', add: 1 },
+  tal_seer_3_6_omen: { targetId: 'feat_seer_omen', add: 1 },
+  tal_bw_10_11_gaze: { targetId: 'feat_bw_petrifying_gaze', add: 1 },
+  tal_myk_10_11_reflect: { targetId: 'feat_myk_sun_on_water', add: 1 },
+};
 
 const formatSigned = (num) => {
   const n = Number(num) || 0;
@@ -83,12 +71,98 @@ export const generateRandomName = (systemConfig, descriptors = {}) => {
   return `${firstName} ${lastName}`.trim();
 };
 
+export const onDescriptorChange = (changedFieldId, _newValue, nextDescriptors, systemConfig) => {
+  if (changedFieldId === 'ancestry' || changedFieldId === 'race') {
+    return {
+      ...nextDescriptors,
+      trinket: rollRandomTrinket(systemConfig, nextDescriptors?.ancestry),
+    };
+  }
+  return nextDescriptors;
+};
+
+const getAvailableEntries = (items = [], allowedNames) => {
+  const list = Array.isArray(items) ? items : [];
+  if (allowedNames === null || allowedNames === undefined) {
+    return list;
+  }
+  if (!Array.isArray(allowedNames) || allowedNames.length === 0) {
+    return list;
+  }
+  const allowedSet = new Set(
+    allowedNames
+      .map((n) =>
+        String(n || '')
+          .trim()
+          .toLowerCase(),
+      )
+      .filter(Boolean),
+  );
+  const filtered = list.filter((item) =>
+    allowedSet.has(
+      String(item?.name || '')
+        .trim()
+        .toLowerCase(),
+    ),
+  );
+  return filtered.length > 0 ? filtered : list;
+};
+
+const pickWeightedEntry = (entries = []) => {
+  const list = Array.isArray(entries) ? entries : [];
+  if (list.length === 0) return null;
+  const pickedName = pickWeightedOption(list);
+  if (!pickedName) return list[0];
+  return (
+    list.find(
+      (item) =>
+        String(item?.name || item?.text || item?.label || item)
+          .trim()
+          .toLowerCase() === pickedName.trim().toLowerCase(),
+    ) || list[0]
+  );
+};
+
+export const rollRandomTrinket = (systemConfig, ancestryName = '') => {
+  const trinketsRef = systemConfig?.referenceData?.trinkets;
+  if (!trinketsRef) return '';
+
+  if (Array.isArray(trinketsRef)) {
+    return pickWeightedOption(trinketsRef);
+  }
+
+  const normalized = String(ancestryName || '')
+    .trim()
+    .toLowerCase();
+  const matchedKey = normalized
+    ? Object.keys(trinketsRef).find((k) => k.toLowerCase() === normalized)
+    : null;
+  const pool = matchedKey ? trinketsRef[matchedKey] : Object.values(trinketsRef).flat();
+
+  return pickWeightedOption(pool);
+};
+
+const findClassDef = (ref = {}, className = '') => {
+  const normalized = String(className || '')
+    .trim()
+    .toLowerCase();
+  if (!normalized) return null;
+  return (
+    (ref.classes || []).find(
+      (c) =>
+        String(c?.name || '')
+          .trim()
+          .toLowerCase() === normalized,
+    ) || null
+  );
+};
+
 /**
  * Looks up the Shadowdark modifier (-4 to +4) from a 3–18+ stat score.
  */
 export const calcModifier = (score, systemConfig) => {
   const numericScore = Number(score) || 10;
-  const table = systemConfig?.referenceData?.statModifiers || DEFAULT_STAT_MODIFIERS;
+  const table = systemConfig?.referenceData?.statModifiers;
 
   const bracket = table.find((row) => numericScore >= row.min && numericScore <= row.max);
 
@@ -656,8 +730,31 @@ export const calcSave = (saveId, rawData, context) => {
  * Resolves automatic languages (Ancestry + Class) and open language slots
  * (Human +1 Common, Wizard +2 Common & +2 Rare, +1 per positive INT modifier).
  */
+const extractLanguageNames = (list = []) => {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((entry) => (typeof entry === 'string' ? entry : entry?.name || entry?.label || ''))
+    .map((s) => String(s).trim())
+    .filter(Boolean);
+};
+
+const getLanguagePools = (systemConfig = {}) => {
+  const langRef = systemConfig?.referenceData?.languages;
+  if (Array.isArray(langRef)) {
+    return {
+      common: extractLanguageNames(langRef),
+      rare: [],
+    };
+  }
+  return {
+    common: extractLanguageNames(langRef?.common),
+    rare: extractLanguageNames(langRef?.rare),
+  };
+};
 export const calcLanguageSummary = (rawData, systemConfig) => {
   const ref = systemConfig?.referenceData || {};
+  const { common: commonPool, rare: rarePool } = getLanguagePools(systemConfig);
+
   const ancestryName = (rawData?.descriptors?.ancestry || '').trim().toLowerCase();
   const className = (rawData?.descriptors?.class || '').trim().toLowerCase();
 
@@ -667,7 +764,8 @@ export const calcLanguageSummary = (rawData, systemConfig) => {
   const intScore = Number(rawData?.baseStats?.int ?? 10);
   const intMod = calcModifier(intScore, systemConfig);
 
-  const automatic = new Set(['Common']);
+  const defaultLang = commonPool.includes('Common') ? 'Common' : commonPool[0] || '';
+  const automatic = new Set(defaultLang ? [defaultLang] : []);
   (ancestryDef?.languages || []).forEach((lang) => automatic.add(lang));
   (classDef?.languages || []).forEach((lang) => automatic.add(lang));
 
@@ -682,17 +780,28 @@ export const calcLanguageSummary = (rawData, systemConfig) => {
           .filter(Boolean)
       : [];
 
-  let bonusCommonSlots = Math.max(0, intMod);
-  let bonusRareSlots = 0;
+  const allFeatureTemplates = [...(ancestryDef?.traits || []), ...(classDef?.features || [])];
 
-  if (ancestryName === 'human') bonusCommonSlots += 1;
-  if (className === 'wizard') {
-    bonusCommonSlots += 2;
-    bonusRareSlots += 2;
-  }
-  if (className === 'priest') {
-    bonusRareSlots += 1;
-  }
+  let bonusCommonSlots =
+    Math.max(0, intMod) +
+    Number(ancestryDef?.bonusLanguages?.common || 0) +
+    Number(classDef?.bonusLanguages?.common || 0);
+  let bonusRareSlots =
+    Number(ancestryDef?.bonusLanguages?.rare || 0) + Number(classDef?.bonusLanguages?.rare || 0);
+  const excludedRare = new Set();
+
+  allFeatureTemplates.forEach((tpl) => {
+    if (tpl?.bonusLanguageSlots?.common) {
+      bonusCommonSlots += Number(tpl.bonusLanguageSlots.common) || 0;
+    }
+    if (tpl?.bonusLanguageSlots?.rare) {
+      bonusRareSlots += Number(tpl.bonusLanguageSlots.rare) || 0;
+    }
+    const subCfg = tpl?.subChoice;
+    if (subCfg?.languagePool === 'rare' && Array.isArray(subCfg.excludeLanguages)) {
+      subCfg.excludeLanguages.forEach((l) => excludedRare.add(String(l).toLowerCase()));
+    }
+  });
 
   const allKnown = Array.from(
     new Set([
@@ -704,8 +813,10 @@ export const calcLanguageSummary = (rawData, systemConfig) => {
     ]),
   ).sort((a, b) => a.localeCompare(b));
 
-  const rarePoolForClass =
-    className === 'priest' ? ['Celestial', 'Diabolic', 'Primordial'] : RARE_LANGUAGES;
+  const filteredRarePool = rarePool.filter(
+    (l) => !excludedRare.has(String(l).toLowerCase()) && !allKnown.includes(l),
+  );
+  const filteredCommonPool = commonPool.filter((l) => !allKnown.includes(l));
 
   return {
     automatic: Array.from(automatic).sort((a, b) => a.localeCompare(b)),
@@ -716,8 +827,8 @@ export const calcLanguageSummary = (rawData, systemConfig) => {
     bonusRareSlots,
     missingCommonSlots: Math.max(0, bonusCommonSlots - chosenCommon.length),
     missingRareSlots: Math.max(0, bonusRareSlots - chosenRare.length),
-    availableCommonOptions: COMMON_LANGUAGES.filter((l) => !allKnown.includes(l)),
-    availableRareOptions: rarePoolForClass.filter((l) => !allKnown.includes(l)),
+    availableCommonOptions: filteredCommonPool,
+    availableRareOptions: filteredRarePool,
   };
 };
 
@@ -913,6 +1024,29 @@ export const buildCombatWeapons = (rawData, context) => {
  * Enriches known spells with resolved Shadowdark spellcasting bonuses,
  * itemized Calculation Ledgers, Advantage flags, and structured metadata chips.
  */
+const getClassCastingStat = (classDef, mods = {}) => {
+  const explicitStat = String(classDef?.castingStat || classDef?.spellcastingStat || '')
+    .trim()
+    .toLowerCase();
+  if (explicitStat && mods[explicitStat] !== undefined) {
+    return {
+      statKey: explicitStat,
+      label: explicitStat.toUpperCase(),
+      mod: Number(mods[explicitStat]) || 0,
+    };
+  }
+  const intMod = Number(mods.int) || 0;
+  const wisMod = Number(mods.wis) || 0;
+  const chaMod = Number(mods.cha) || 0;
+  const candidates = [
+    { statKey: 'int', label: 'INT', mod: intMod },
+    { statKey: 'wis', label: 'WIS', mod: wisMod },
+    { statKey: 'cha', label: 'CHA', mod: chaMod },
+  ];
+  candidates.sort((a, b) => b.mod - a.mod);
+  return candidates[0];
+};
+
 const extractSpellEffect = (spell, catalogMatch, level) => {
   const explicitFormula = spell.effectFormula || catalogMatch?.effectFormula || '';
   const explicitLabel = spell.effectLabel || catalogMatch?.effectLabel || '';
@@ -965,9 +1099,10 @@ export const buildCombatSpells = (rawData, context) => {
   const bonuses = calcCombatBonuses(rawData);
 
   const charLevel = Math.max(1, Number(rawData?.descriptors?.level) || 1);
-  const className = (rawData?.descriptors?.class || '').trim().toLowerCase();
+  const classDef = findClassDef(ref, rawData?.descriptors?.class);
   const intMod = mods.int ?? 0;
   const wisMod = mods.wis ?? 0;
+  const chaMod = mods.cha ?? 0;
 
   return spells.map((sp) => {
     const catalogMatch = (ref.spells || []).find(
@@ -993,23 +1128,16 @@ export const buildCombatSpells = (rawData, context) => {
         : '';
     const parsedDuration = sp.duration || costParts.find((p) => !/^DC\s*\d+/i.test(p)) || '';
 
-    let statLabel = 'INT';
-    let statMod = intMod;
+    let { label: statLabel, mod: statMod } = getClassCastingStat(classDef, mods);
     if (rawFormula.includes('WIS_MOD')) {
       statLabel = 'WIS';
       statMod = wisMod;
     } else if (rawFormula.includes('INT_MOD')) {
       statLabel = 'INT';
       statMod = intMod;
-    } else if (className === 'priest') {
-      statLabel = 'WIS';
-      statMod = wisMod;
-    } else if (className === 'wizard') {
-      statLabel = 'INT';
-      statMod = intMod;
-    } else if (wisMod > intMod) {
-      statLabel = 'WIS';
-      statMod = wisMod;
+    } else if (rawFormula.includes('CHA_MOD')) {
+      statLabel = 'CHA';
+      statMod = chaMod;
     }
 
     const totalCastMod = statMod + bonuses.spellcastBonus;
@@ -1050,20 +1178,15 @@ export const buildCombatSpells = (rawData, context) => {
  * Replaces Shadowdark tokens (STR_MOD, CAST_MOD, MAX(STR_MOD,DEX_MOD), etc.)
  * with live numeric modifiers for DiceTray rolls.
  */
-export const resolveRollFormula = (formula, rawData, context) => {
+export const resolveRollFormula = (formula, rawData, context = {}) => {
   if (!formula || typeof formula !== 'string') return formula;
-
-  const { mods } = context;
-  const className = rawData?.descriptors?.class?.toLowerCase() || '';
-  const castMod =
-    className === 'priest'
-      ? mods.wis || 0
-      : className === 'wizard'
-        ? mods.int || 0
-        : Math.max(mods.int || 0, mods.wis || 0);
+  const { mods = {}, systemConfig = {} } = context;
+  const ref = systemConfig?.referenceData || {};
+  const classDef = findClassDef(ref, rawData?.descriptors?.class);
+  const { mod: castMod } = getClassCastingStat(classDef, mods);
 
   let resolved = formula
-    .replace(/MAX\(STR_MOD\s*,\s*DEX_MOD\)/gi, String(Math.max(mods.str || 0, mods.dex || 0)))
+    .replace(/MAX\(\s*STR_MOD\s*,\s*DEX_MOD\s*\)/gi, String(Math.max(mods.str || 0, mods.dex || 0)))
     .replace(/\bCAST_MOD\b/g, String(castMod))
     .replace(/\bSTR_MOD\b/g, String(mods.str || 0))
     .replace(/\bDEX_MOD\b/g, String(mods.dex || 0))
@@ -1079,13 +1202,124 @@ export const resolveRollFormula = (formula, rawData, context) => {
 /**
  * Evaluates optional tab/section visibility conditions.
  */
-export const checkVisibility = (condition, rawData) => {
+export const checkVisibility = (condition, rawData, context = {}) => {
   if (!condition) return true;
   if (condition === 'hasSpellcasting') {
-    const cls = rawData?.descriptors?.class?.toLowerCase();
-    return cls === 'priest' || cls === 'wizard' || (rawData?.spells || []).length > 0;
+    const ref = context?.systemConfig?.referenceData || {};
+    const classDef = findClassDef(ref, rawData?.descriptors?.class);
+    const hasCasterClass = Boolean(classDef?.castingStat || classDef?.spellcastingStat);
+    return hasCasterClass || (rawData?.spells || []).length > 0;
   }
   return true;
+};
+
+const parseDailyUsesFromText = (text = '') => {
+  const match = String(text || '').match(/(\d+)\s*\/\s*day/i);
+  return match ? Number(match[1]) : 0;
+};
+
+const resolveAbilityMaxUses = (
+  ability,
+  template,
+  allAbilities = [],
+  rawData = {},
+  context = {},
+) => {
+  // 1. Explicit numeric override stored directly on the character's ability
+  if (
+    ability?.uses &&
+    typeof ability.uses === 'object' &&
+    Number(ability.uses.max) > 0 &&
+    !ability.catalogId
+  ) {
+    return Math.max(1, Math.floor(Number(ability.uses.max)));
+  }
+
+  let baseMax = 0;
+
+  if (typeof template?.usesPerDay === 'number' && template.usesPerDay > 0) {
+    baseMax = template.usesPerDay;
+  } else if (template?.usesFormula) {
+    const formulaStr = String(template.usesFormula);
+    const maxMatch = formulaStr.match(/^MAX\(\s*(\d+)\s*,\s*([A-Z_]+)\s*\)$/i);
+    if (maxMatch) {
+      const floorVal = Number(maxMatch[1]) || 1;
+      const resolvedToken = Number(resolveRollFormula(maxMatch[2], rawData, context)) || 0;
+      baseMax = Math.max(floorVal, resolvedToken);
+    } else {
+      baseMax = Math.max(1, Number(resolveRollFormula(formulaStr, rawData, context)) || 0);
+    }
+  } else {
+    baseMax =
+      parseDailyUsesFromText(ability?.costText || template?.costText) ||
+      parseDailyUsesFromText(ability?.description || template?.description);
+  }
+
+  if (baseMax <= 0) return 0;
+
+  // 2. Add +1/day bonuses from owned class talents (e.g., +1 Parry/day, +1 Charge/day)
+  const targetCatId = ability?.catalogId || ability?.id?.replace(/^ab_/, '');
+  let bonusUses = 0;
+
+  allAbilities.forEach((other) => {
+    if (other.isActive === false) return;
+    const otherCatId = other.catalogId || other.id?.replace(/^ab_/, '');
+    const rule = DAILY_BONUS_TALENT_MAP[otherCatId];
+    if (!rule || rule.targetId !== targetCatId) return;
+    if (rule.requiredSubChoice && other.subChoice !== rule.requiredSubChoice) return;
+    bonusUses += Number(rule.add) || 1;
+  });
+
+  return Math.max(1, baseMax + bonusUses);
+};
+
+export const buildAbilitiesList = (rawData, context = {}) => {
+  const { systemConfig = {} } = context;
+  const ref = systemConfig?.referenceData || {};
+  const existingAbilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
+
+  const templateMap = new Map();
+  (ref.abilities || []).forEach((a) => templateMap.set(a.id, a));
+  (ref.ancestries || []).forEach((anc) => {
+    (anc.traits || []).forEach((tr) => templateMap.set(tr.id, tr));
+  });
+  (ref.classes || []).forEach((cls) => {
+    (cls.features || []).forEach((ft) => templateMap.set(ft.id, ft));
+    (cls.talentTable || []).forEach((tl) => {
+      const id = tl.talentId || tl.id;
+      if (id) templateMap.set(id, tl);
+    });
+  });
+  (ref.corruptionTable || []).forEach((c) => templateMap.set(c.id, c));
+  (ref.blackLotusTable || []).forEach((b) => templateMap.set(b.id, b));
+  (ref.patrons || []).forEach((p) => {
+    (p.boonTable || []).forEach((bn) => templateMap.set(bn.id, bn));
+  });
+
+  return existingAbilities.map((ab) => {
+    const catId = ab.catalogId || ab.id?.replace(/^ab_/, '');
+    const tpl = templateMap.get(catId) || null;
+    const maxUses = resolveAbilityMaxUses(ab, tpl, existingAbilities, rawData, context);
+
+    if (maxUses <= 0) return ab;
+
+    const rawCurrent =
+      ab.uses && typeof ab.uses === 'object' && ab.uses.current !== undefined
+        ? Number(ab.uses.current)
+        : ab.isActive === false
+          ? 0
+          : maxUses;
+
+    const clampedCurrent = Math.min(maxUses, Math.max(0, rawCurrent));
+
+    return {
+      ...ab,
+      uses: {
+        current: clampedCurrent,
+        max: maxUses,
+      },
+    };
+  });
 };
 
 /**
@@ -1165,37 +1399,43 @@ export const syncForcedSpells = (rawData, systemConfig, { clearClassSpells = fal
   const className = (rawData?.descriptors?.class || '').trim().toLowerCase();
   const level = Math.max(0, Number(rawData?.descriptors?.level ?? 1));
 
-  // Always strip innate forced spells; when class changes, also strip learned catalog & talent-granted spells
+  const allForcedIds = new Set();
+  (ref.classes || []).forEach((c) => {
+    (c.forcedSpells || []).forEach((id) => allForcedIds.add(id));
+  });
+
   const preservedSpells = existingSpells.filter((sp) => {
-    if (sp.isForced || sp.catalogId === 'sp_turn_undead') return false;
+    if (sp.isForced || allForcedIds.has(sp.catalogId)) return false;
     if (!clearClassSpells) return true;
     if (sp.grantedByTalent) return false;
     return !sp.catalogId;
   });
 
-  const isPriest = className === 'priest' && level >= 1;
-  if (!isPriest) return preservedSpells;
+  const classDef = findClassDef(ref, className);
+  const forcedIds =
+    level >= 1 && Array.isArray(classDef?.forcedSpells) ? classDef.forcedSpells : [];
+  if (forcedIds.length === 0) return preservedSpells;
 
-  const turnUndead = (ref.spells || []).find((s) => s.id === 'sp_turn_undead');
-  if (!turnUndead) return preservedSpells;
-
-  return [
-    {
-      id: 'sp_turn_undead_innate',
-      catalogId: turnUndead.id,
-      name: turnUndead.name,
-      level: turnUndead.level ?? 1,
-      school: turnUndead.school || 'Priest',
-      castingTime: turnUndead.castingTime || '1 Action',
-      range: turnUndead.range || 'Near',
-      costText: turnUndead.costText || 'DC 11 WIS Check',
-      rollFormula: turnUndead.rollFormula || '1d20+WIS_MOD',
-      description: turnUndead.description || '',
+  const spellCatalog = ref.spells || [];
+  const grantedSpells = forcedIds
+    .map((spellId) => spellCatalog.find((s) => s.id === spellId))
+    .filter(Boolean)
+    .map((tpl) => ({
+      id: `sp_${tpl.id}_innate`,
+      catalogId: tpl.id,
+      name: tpl.name,
+      level: tpl.level ?? 1,
+      school: tpl.school || classDef?.name || '',
+      castingTime: tpl.castingTime || '1 Action',
+      range: tpl.range || 'Near',
+      costText: tpl.costText || '',
+      rollFormula: tpl.rollFormula || '1d20+CAST_MOD',
+      description: tpl.description || '',
       isPrepared: true,
       isForced: true,
-    },
-    ...preservedSpells,
-  ];
+    }));
+
+  return [...grantedSpells, ...preservedSpells];
 };
 
 const matchesRollRange = (rangeExpr, rollTotal) => {
@@ -1336,6 +1576,17 @@ const resolveConfigSubChoice = (ability, ancestryDef, classDef, rawData, systemC
         id: w.id,
         label: w.name,
         detail: `${w.damage || ''} ${w.damageType || ''} (${w.range || 'Close'})`.trim(),
+      })),
+    };
+  }
+
+  if (subCfg.sourcePool === 'patrons') {
+    return {
+      prompt: subCfg.prompt,
+      options: (ref.patrons || []).map((p) => ({
+        id: p.id,
+        label: p.name,
+        detail: p.description || '',
       })),
     };
   }
@@ -1556,10 +1807,16 @@ export const resolveRest = (rawData, { actionConfig = {}, systemConfig = {} } = 
   const newLuck = Math.min(maxLuck, Math.max(0, luckRoll));
 
   // 3. Recover all expended ability uses (e.g., Halfling Stealthy / Invisibility)
-  const existingAbilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
+
+  const conScore = Number(rawData?.baseStats?.con ?? rawData?.baseAttributes?.con ?? 10);
+  const conMod = calcModifier(conScore, systemConfig);
+  const hydratedAbilities = buildAbilitiesList(rawData, {
+    mods: { con: conMod },
+    systemConfig,
+  });
   const recoveredAbilityNames = [];
 
-  const nextAbilities = existingAbilities.map((ab) => {
+  const nextAbilities = hydratedAbilities.map((ab) => {
     const wasInactive = ab.isActive === false;
     const hasDepletedUses =
       ab.uses &&
@@ -1587,9 +1844,6 @@ export const resolveRest = (rawData, { actionConfig = {}, systemConfig = {} } = 
   const ancestryName = (rawData?.descriptors?.ancestry || '').trim().toLowerCase();
   const classDef = (ref.classes || []).find((c) => c.name.toLowerCase() === className);
   const ancestryDef = (ref.ancestries || []).find((a) => a.name.toLowerCase() === ancestryName);
-
-  const conScore = Number(rawData?.baseStats?.con ?? rawData?.baseAttributes?.con ?? 10);
-  const conMod = calcModifier(conScore, systemConfig);
 
   const prevHpObj = rawData?.resources?.hp || { current: 1, max: 1 };
   const previousHp = Number(prevHpObj.current) || 0;
@@ -1702,6 +1956,44 @@ export const resolveRest = (rawData, { actionConfig = {}, systemConfig = {} } = 
   };
 };
 
+// Warlock Advancement BS
+const getSelectedPatron = (rawData, ref = {}) => {
+  const patronAbility = (rawData?.abilities || []).find(
+    (ab) => (ab.catalogId || ab.id?.replace(/^ab_/, '')) === 'feat_warlock_patron',
+  );
+  if (!patronAbility?.subChoice) return null;
+  return (ref.patrons || []).find((p) => p.id === patronAbility.subChoice) || null;
+};
+
+const getSubTableEntries = (subTableType, rawData, ref = {}) => {
+  if (subTableType === 'corruption') return ref.corruptionTable || [];
+  if (subTableType === 'blackLotus') return ref.blackLotusTable || [];
+  if (subTableType === 'patronBoon') {
+    const patron = getSelectedPatron(rawData, ref);
+    return patron?.boonTable || [];
+  }
+  return [];
+};
+
+const rollSubTableEntry = (entries = []) => {
+  if (!Array.isArray(entries) || entries.length === 0) return null;
+  const totalWeight = entries.reduce((sum, e) => sum + (Number(e.weighting) || 1), 0);
+  let cursor = Math.random() * totalWeight;
+  for (const entry of entries) {
+    cursor -= Number(entry.weighting) || 1;
+    if (cursor <= 0) return entry;
+  }
+  return entries[entries.length - 1];
+};
+
+const SUBTABLE_TALENT_GRANTS = {
+  tal_wyrd_7_9_corruption: { subTable: 'corruption', count: 1, badge: 'Corruption' },
+  tal_wyrd_2_corruption_2: { subTable: 'corruption', count: 2, badge: 'Corruption' },
+  tal_rg_3_6_lotus: { subTable: 'blackLotus', count: 1, badge: 'Black Lotus' },
+  tal_warlock_2_any_boon: { subTable: 'patronBoon', count: 1, badge: 'Patron Boon' },
+  tal_warlock_10_11_dual_boon: { subTable: 'patronBoon', count: 1, badge: 'Patron Boon' },
+};
+
 export const buildAdvancementSummary = (rawData, systemConfig) => {
   const ref = systemConfig?.referenceData || {};
 
@@ -1723,6 +2015,11 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
   const classDef = (ref.classes || []).find(
     (c) => c.name.toLowerCase() === className.toLowerCase(),
   );
+
+  const allForcedSpellIds = new Set();
+  (ref.classes || []).forEach((c) => {
+    (c.forcedSpells || []).forEach((id) => allForcedSpellIds.add(id));
+  });
 
   const ownedAbilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
   const ownedSpells = Array.isArray(rawData?.spells) ? rawData.spells : [];
@@ -1766,6 +2063,58 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
   };
 
   let pendingCount = 0;
+
+  const appendSubTableSlot = ({ items, slotKey, subTable, label, badgeLabel }) => {
+    const claimed = ownedAbilities.find((ab) => ab.slotKey === slotKey);
+    if (claimed) {
+      items.push(...buildAbilityCards(claimed, badgeLabel, 'Boon'));
+      return;
+    }
+
+    const pool = getSubTableEntries(subTable, rawData, ref);
+    if (subTable === 'patronBoon' && pool.length === 0) {
+      pendingCount += 1;
+      items.push({
+        isPending: true,
+        label: `${label} (Select Patron First)`,
+        detail: 'Choose your Warlock Patron above to unlock your Patron Boon table.',
+        badge: 'Action Needed',
+      });
+      return;
+    }
+
+    pendingCount += 1;
+    items.push({
+      isPending: true,
+      label,
+      detail: 'Roll randomly on the table or inspect & choose below.',
+      badge: 'Action Needed',
+      controls: {
+        buttons: [
+          {
+            label: `🎲 Roll ${badgeLabel}`,
+            payload: { type: 'roll_subtable', slotKey, subTable, badgeLabel },
+          },
+        ],
+        selector: {
+          placeholder: `Or choose ${badgeLabel} to preview...`,
+          options: pool.map((entry) => ({
+            id: entry.id,
+            name: `[${entry.roll}] ${entry.name}`,
+            description: entry.description || '',
+            meta: `Roll: ${entry.roll}`,
+            payload: {
+              type: 'pick_subtable',
+              slotKey,
+              subTable,
+              entryId: entry.id,
+              badgeLabel,
+            },
+          })),
+        },
+      },
+    });
+  };
 
   const buildAbilityCards = (ability, badgeLabel, prefix = 'Talent') => {
     const cards = [
@@ -1826,6 +2175,23 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
               options: buildTalentSelectorOptions(bonusSlotKey),
             },
           },
+        });
+      }
+    }
+
+    const catId = ability.catalogId || ability.id?.replace(/^ab_/, '');
+    const subTableGrant = SUBTABLE_TALENT_GRANTS[catId];
+    if (subTableGrant) {
+      for (let g = 0; g < subTableGrant.count; g += 1) {
+        appendSubTableSlot({
+          items: cards,
+          slotKey: `${ability.id}_sub_${g}`,
+          subTable: subTableGrant.subTable,
+          label:
+            subTableGrant.count > 1
+              ? `${ability.name}: Roll or Select ${subTableGrant.badge} (${g + 1} of ${subTableGrant.count})`
+              : `${ability.name}: Roll or Select ${subTableGrant.badge}`,
+          badgeLabel: subTableGrant.badge,
         });
       }
     }
@@ -1925,7 +2291,7 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
     originItems.push({
       isPending: true,
       label: `Choose Bonus Rare Language (${langSummary.chosenRare.length + i + 1} of ${langSummary.bonusRareSlots})`,
-      detail: 'Granted by Class training (such as Priest or Wizard).',
+      detail: 'Granted by Class training.',
       badge: 'Language Needed',
       controls: {
         selector: {
@@ -1991,6 +2357,35 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
             });
           }
         });
+
+        // Level 1 class-specific sub-table rolls
+        if (classDef.id === 'class_wyrdling') {
+          appendSubTableSlot({
+            items,
+            slotKey: 'lvl_1_corruption_0',
+            subTable: 'corruption',
+            label: 'Select or Roll Level 1 Corruption (1d10)',
+            badgeLabel: 'Corruption',
+          });
+        }
+        if (classDef.id === 'class_ras_godai') {
+          appendSubTableSlot({
+            items,
+            slotKey: 'lvl_1_lotus_0',
+            subTable: 'blackLotus',
+            label: 'Select or Roll Level 1 Black Lotus Talent (1d12)',
+            badgeLabel: 'Black Lotus',
+          });
+        }
+        if (classDef.id === 'class_warlock') {
+          appendSubTableSlot({
+            items,
+            slotKey: 'lvl_1_patron_boon',
+            subTable: 'patronBoon',
+            label: 'Select or Roll Level 1 Patron Boon (2d6)',
+            badgeLabel: 'Patron Boon',
+          });
+        }
       }
 
       const slotCount = ancestryDef?.extraTalentAtLevel1 ? 2 : 1;
@@ -2086,6 +2481,17 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
           });
         }
       }
+
+      // Even-level Warlock Patron Boon (Levels 2, 4, 6, 8, 10)
+      if (lvl % 2 === 0 && classDef?.id === 'class_warlock') {
+        appendSubTableSlot({
+          items,
+          slotKey: `lvl_${lvl}_patron_boon`,
+          subTable: 'patronBoon',
+          label: `Select or Roll Level ${lvl} Patron Boon (2d6)`,
+          badgeLabel: 'Patron Boon',
+        });
+      }
     }
 
     // Spellcasting progression
@@ -2104,7 +2510,7 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
           (sp) =>
             Number(sp.level) === tierNum &&
             !sp.isForced &&
-            sp.catalogId !== 'sp_turn_undead' &&
+            !allForcedSpellIds.has(sp.catalogId) &&
             !sp.grantedByTalent,
         );
 
@@ -2130,7 +2536,7 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
             .filter(
               (sp) =>
                 Number(sp.level) === tierNum &&
-                sp.id !== 'sp_turn_undead' &&
+                !allForcedSpellIds.has(sp.id) &&
                 (sp.prerequisites?.descriptors?.class || [])
                   .map((c) => c.toLowerCase())
                   .includes(classLower) &&
@@ -2217,6 +2623,7 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
       })),
     });
   });
+
   const maxLevel = systemConfig.systemMetadata.maxLevel;
   const canLevelUp = level >= 1 && level < maxLevel && nextLevelXp > 0 && xp >= nextLevelXp;
   const totalPendingCount = pendingCount + (canLevelUp ? 1 : 0);
@@ -2312,7 +2719,7 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
       rolled2d6: rolledNumber,
       name: talentTemplate.name,
       category: talentTemplate.category || 'Class Talent',
-      source: talentTemplate.source || 'Shadowdark Core',
+      source: talentTemplate.source || classDef?.name || 'Shadowdark',
       rollFormula: talentTemplate.rollFormula || '',
       description: talentTemplate.description || '',
       isActive: true,
@@ -2325,9 +2732,14 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
     };
   }
 
-  // 3. Resolve Config-Defined Sub-Choice for Multi-Option Talents
+  // 3. Resolve Config-Defined Sub-Choice for Multi-Option Talents & Features
   if (action.type === 'talent_subchoice' && action.abilityId && action.choiceId) {
     let nextSpells = [...(prevData.spells || [])];
+    let nextLanguages = { ...(prevData.languages || {}) };
+    const commonLangs = (ref.languages?.common || []).map((l) =>
+      typeof l === 'string' ? l : l.name,
+    );
+    const rareLangs = (ref.languages?.rare || []).map((l) => (typeof l === 'string' ? l : l.name));
 
     const nextAbilities = (prevData.abilities || []).map((ab) => {
       if (ab.id !== action.abilityId) return ab;
@@ -2341,7 +2753,26 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
       );
       const chosenOpt = (resolvedSubCfg?.options || []).find((o) => o.id === action.choiceId);
 
-      // If the sub-choice grants an extra spell (e.g., Wizard "Learn one additional spell"), add it to Grimoire
+      // Sync language sub-choices (e.g., Warlock Patron Tongue) into prevData.languages
+      const candidateLang = String(chosenOpt?.language || chosenOpt?.id || '').trim();
+      if (candidateLang) {
+        const matchedCommon = commonLangs.find(
+          (l) => l.toLowerCase() === candidateLang.toLowerCase(),
+        );
+        const matchedRare = rareLangs.find((l) => l.toLowerCase() === candidateLang.toLowerCase());
+        if (matchedCommon || matchedRare) {
+          const poolKey = matchedRare ? 'rare' : 'common';
+          const resolvedLangName = matchedRare || matchedCommon;
+          const prevPool = Array.isArray(nextLanguages[poolKey]) ? nextLanguages[poolKey] : [];
+          if (!prevPool.includes(resolvedLangName)) {
+            nextLanguages = {
+              ...nextLanguages,
+              [poolKey]: [...prevPool, resolvedLangName],
+            };
+          }
+        }
+      }
+
       if (chosenOpt?.spellId) {
         const spellTemplate = (ref.spells || []).find((sp) => sp.id === chosenOpt.spellId);
         if (spellTemplate) {
@@ -2375,6 +2806,7 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
       ...prevData,
       abilities: nextAbilities,
       spells: nextSpells,
+      languages: nextLanguages,
     };
   }
 
@@ -2421,42 +2853,77 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
     };
   }
 
+  // 6. Roll or Pick from Sub-Tables (Corruption, Black Lotus, Warlock Patron Boons)
+  if ((action.type === 'roll_subtable' || action.type === 'pick_subtable') && action.slotKey) {
+    const pool = getSubTableEntries(action.subTable, prevData, ref);
+    if (pool.length === 0) return prevData;
+
+    const chosenEntry =
+      action.type === 'pick_subtable'
+        ? pool.find((e) => e.id === action.entryId)
+        : rollSubTableEntry(pool);
+
+    if (!chosenEntry) return prevData;
+
+    const patron = action.subTable === 'patronBoon' ? getSelectedPatron(prevData, ref) : null;
+    const categoryLabel =
+      action.subTable === 'corruption'
+        ? 'Corruption'
+        : action.subTable === 'blackLotus'
+          ? 'Black Lotus'
+          : patron
+            ? `${patron.name} Boon`
+            : 'Patron Boon';
+
+    const newAbility = {
+      id: `ab_${chosenEntry.id}_${Date.now()}`,
+      catalogId: chosenEntry.id,
+      slotKey: action.slotKey,
+      name: chosenEntry.name,
+      category: categoryLabel,
+      source: categoryLabel,
+      rolledTable: chosenEntry.roll,
+      description: chosenEntry.description || '',
+      isActive: true,
+      isForced: false,
+    };
+
+    const filteredAbilities = (prevData.abilities || []).filter(
+      (ab) => ab.slotKey !== action.slotKey,
+    );
+
+    return {
+      ...prevData,
+      abilities: [...filteredAbilities, newAbility],
+    };
+  }
+
   return prevData;
 };
 
 /**
  * Generates a complete randomized 1st-level (or 0-level) Shadowdark character
- * using the core rulebook tables (3d6 stats with <14 reroll, d12 ancestry, d4 class,
- * d20 background, d6 alignment, d8 deity, 2d6 talents, starting spells, and starter gear).
+ * using the core rulebook tables (3d6 stats with <14 reroll, ancestry, class,
+ * background, alignment, deity, talents, starting spells).
  */
 export const randomizeNewCharacter = (systemConfig, options = {}) => {
-  const level = options.level === 0 ? 0 : Math.max(1, Number(options.level) || 1);
+  const meta = systemConfig?.systemMetadata || {};
   const ref = systemConfig?.referenceData || {};
+  const availableAncestries = getAvailableEntries(ref.ancestries, meta.availableAncestries);
+  const availableClasses = getAvailableEntries(ref.classes, meta.availableClasses);
+  const level = options.level === 0 ? 0 : Math.max(1, Number(options.level) || 1);
 
-  // 1. Roll 3d6 in order (rerolls automatically until at least one stat is 14+)
+  // Roll 3d6 in order (rerolls automatically until at least one stat is 14+)
   const baseStats = rollAbilityScores(systemConfig);
   const conMod = calcModifier(baseStats.con, systemConfig);
 
-  // 2. Roll Ancestry (1d12)
-  const ancestryRoll = rollDie(12);
-  const ancestryDef =
-    lookupRangeTable(ref.ancestries || [], ancestryRoll, 'd12Range') || ref.ancestries?.[0];
-
-  // 3. Roll Background (1d20), Alignment (1d6), and Deity (1d8)
-  const bgRoll = rollDie(20);
-  const bgDef = (ref.backgrounds || []).find((b) => b.d20 === bgRoll) || ref.backgrounds?.[0];
-
-  const alignRoll = rollDie(6);
-  const alignDef =
-    lookupRangeTable(ref.alignments || [], alignRoll, 'd6Range') || ref.alignments?.[0];
-
-  const deityRoll = rollDie(8);
-  const deityDef = lookupRangeTable(ref.deities || [], deityRoll, 'd8Range') || ref.deities?.[0];
-
-  // 4. Roll Class (1d4) for 1st-level+ characters (0-level peasants have no class)
-  const classRoll = rollDie(4);
-  const classDef =
-    level >= 1 ? (ref.classes || []).find((c) => c.d4Roll === classRoll) || ref.classes?.[0] : null;
+  //
+  const ancestryDef = pickWeightedEntry(availableAncestries) || ref.ancestries?.[0];
+  const bgDef = pickWeightedEntry(ref.backgrounds) || ref.backgrounds?.[0];
+  const alignDef = pickWeightedEntry(ref.alignments) || ref.alignments?.[0];
+  const deityDef = pickWeightedEntry(ref.deities) || ref.deities?.[0];
+  const secretDef = pickWeightedEntry(ref.secrets) || ref.secrets?.[0];
+  const classDef = level >= 1 ? pickWeightedEntry(availableClasses) : null;
 
   const descriptors = {
     ancestry: ancestryDef?.name || '',
@@ -2467,43 +2934,45 @@ export const randomizeNewCharacter = (systemConfig, options = {}) => {
     alignment: alignDef?.name || '',
     background: bgDef?.name || '',
     deity: deityDef?.name || '',
+    secret: secretDef?.name || '',
+    trinket: rollRandomTrinket(systemConfig, ancestryDef?.name),
   };
 
-  // 5. Auto-grant forced Ancestry Trait + Class Features
+  // Auto-grant forced Ancestry Trait + Class Features
   const abilities = syncForcedAbilities({ descriptors, abilities: [] }, systemConfig);
 
-  // 6. Roll Class Talents (2d6 at Lv 1, 3, 5, 7, 9; Humans get +1 roll at Lv 1)
-  if (level >= 1 && Array.isArray(classDef?.talentTable)) {
-    const oddLevels = [1, 3, 5, 7, 9].filter((l) => l <= level);
+  // Roll Class Talents (2d6 at Lv 1, 3, 5, 7, 9; Humans get +1 roll at Lv 1)
+  // if (level >= 1 && Array.isArray(classDef?.talentTable)) {
+  //   const oddLevels = [1, 3, 5, 7, 9].filter((l) => l <= level);
 
-    oddLevels.forEach((lvl) => {
-      const rollsThisLevel = lvl === 1 && ancestryDef?.extraTalentAtLevel1 ? 2 : 1;
+  //   oddLevels.forEach((lvl) => {
+  //     const rollsThisLevel = lvl === 1 && ancestryDef?.extraTalentAtLevel1 ? 2 : 1;
 
-      for (let s = 0; s < rollsThisLevel; s += 1) {
-        const tRoll = rollDice(2, 6).total;
-        const matchedRow = classDef.talentTable.find((row) => matchesRollRange(row.roll, tRoll));
-        const talentTemplate = resolveTalentEntry(matchedRow, classDef, ref);
+  //     for (let s = 0; s < rollsThisLevel; s += 1) {
+  //       const tRoll = rollDice(2, 6).total;
+  //       const matchedRow = classDef.talentTable.find((row) => matchesRollRange(row.roll, tRoll));
+  //       const talentTemplate = resolveTalentEntry(matchedRow, classDef, ref);
 
-        if (talentTemplate) {
-          abilities.push({
-            id: `ab_${talentTemplate.id}_lvl${lvl}_${s}_${Date.now()}`,
-            catalogId: talentTemplate.id,
-            slotKey: `lvl_${lvl}_talent_${s}`,
-            rolled2d6: tRoll,
-            name: talentTemplate.name,
-            category: talentTemplate.category || 'Class Talent',
-            source: talentTemplate.source || classDef.name,
-            rollFormula: talentTemplate.rollFormula || '',
-            description: talentTemplate.description || '',
-            isActive: true,
-            isForced: false,
-          });
-        }
-      }
-    });
-  }
+  //       if (talentTemplate) {
+  //         abilities.push({
+  //           id: `ab_${talentTemplate.id}_lvl${lvl}_${s}_${Date.now()}`,
+  //           catalogId: talentTemplate.id,
+  //           slotKey: `lvl_${lvl}_talent_${s}`,
+  //           rolled2d6: tRoll,
+  //           name: talentTemplate.name,
+  //           category: talentTemplate.category || 'Class Talent',
+  //           source: talentTemplate.source || classDef.name,
+  //           rollFormula: talentTemplate.rollFormula || '',
+  //           description: talentTemplate.description || '',
+  //           isActive: true,
+  //           isForced: false,
+  //         });
+  //       }
+  //     }
+  //   });
+  // }
 
-  // 7. Calculate Starting Hit Points (Max Hit Die at Lv 1 + CON + Ancestry bonuses; rolled Lv 2+)
+  // Calculate Starting Hit Points (Max Hit Die at Lv 1 + CON + Ancestry bonuses; rolled Lv 2+)
   const hpRolls = {};
   if (level >= 2 && classDef) {
     for (let lvl = 2; lvl <= level; lvl += 1) {
@@ -2516,20 +2985,22 @@ export const randomizeNewCharacter = (systemConfig, options = {}) => {
     { mods: { con: conMod }, systemConfig },
   );
 
-  // 8. Starting Spells (Priests get 2 Tier-1 spells + Turn Undead; Wizards get 3 Tier-1 spells)
+  // Starting Spells (Priests get 2 Tier-1 spells + Turn Undead; Wizards get 3 Tier-1 spells)
   let spells = syncForcedSpells({ descriptors, spells: [] }, systemConfig);
   if (level >= 1 && classDef) {
     const classLower = classDef.name.toLowerCase();
+    const forcedSet = new Set(classDef.forcedSpells || []);
     const tier1Pool = (ref.spells || []).filter(
       (sp) =>
         Number(sp.level) === 1 &&
-        sp.id !== 'sp_turn_undead' &&
+        !forcedSet.has(sp.id) &&
         (sp.prerequisites?.descriptors?.class || [])
           .map((c) => c.toLowerCase())
           .includes(classLower),
     );
 
-    const spellCount = classLower === 'priest' ? 2 : classLower === 'wizard' ? 3 : 0;
+    const spellCount =
+      Number(classDef.startingSpellCount ?? classDef.knownSpellsByLevel?.['1']?.[0] ?? 0) || 0;
     const shuffledPool = [...tier1Pool].sort(() => Math.random() - 0.5);
 
     shuffledPool.slice(0, spellCount).forEach((sp) => {
@@ -2549,78 +3020,6 @@ export const randomizeNewCharacter = (systemConfig, options = {}) => {
     });
   }
 
-  // 9. Starting Gear & Gold
-  const catalogById = new Map(
-    [...(ref.gear || []), ...(ref.weapons || []), ...(ref.armor || [])].map((item) => [
-      item.id,
-      item,
-    ]),
-  );
-
-  const toInvItem = (template, qty = 1) => ({
-    id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    name: template.name,
-    category: template.category || 'Gear',
-    type: template.type || '',
-    quantity: qty,
-    slots: template.slots !== undefined ? Number(template.slots) : 1,
-    perSlot: template.perSlot ? Number(template.perSlot) : undefined,
-    weight: template.slots ?? 1,
-    value: template.value || template.cost || '',
-    description: template.description || '',
-    equipped: false,
-    attackFormula: template.rollFormula || '',
-    damage: template.damage || '',
-    versatileDamage: template.versatileDamage || '',
-    damageType: template.damageType || '',
-    range: template.range || '',
-    hands: template.hands || '',
-    properties: Array.isArray(template.properties) ? template.properties : [],
-  });
-
-  const inventory = [];
-  let startingGp = 0;
-
-  if (level === 0) {
-    const gearRoll = rollDie(12);
-    const gearEntry = (ref.startingGear0Level || []).find((g) => g.d12 === gearRoll);
-    const template = gearEntry ? catalogById.get(gearEntry.itemId) : null;
-    if (template) {
-      inventory.push(toInvItem(template, gearEntry.quantity || template.quantity || 1));
-    }
-  } else {
-    startingGp = 5;
-    const crawlingKit = catalogById.get('gear_crawling_kit');
-    if (Array.isArray(crawlingKit?.contents)) {
-      crawlingKit.contents.forEach((entry) => {
-        const childTemplate = catalogById.get(entry.itemId);
-        if (childTemplate) {
-          inventory.push(toInvItem(childTemplate, entry.quantity || 1));
-        }
-      });
-    }
-
-    const classWeaponDefaults = {
-      fighter: ['wpn_longsword', 'wpn_greataxe', 'wpn_longbow'],
-      priest: ['wpn_mace', 'wpn_warhammer', 'wpn_staff'],
-      thief: ['wpn_shortsword', 'wpn_dagger', 'wpn_shortbow'],
-      wizard: ['wpn_staff', 'wpn_dagger'],
-    };
-    const weaponPool = classWeaponDefaults[classDef?.name?.toLowerCase()] || ['wpn_dagger'];
-    const chosenWeaponId = weaponPool[Math.floor(Math.random() * weaponPool.length)];
-    const weaponTemplate = catalogById.get(chosenWeaponId);
-    if (weaponTemplate) {
-      inventory.push(toInvItem(weaponTemplate, 1));
-    }
-
-    if (classDef?.armorAllowed?.includes('Leather armor')) {
-      const leatherTemplate = catalogById.get('arm_leather');
-      if (leatherTemplate) {
-        inventory.push(toInvItem(leatherTemplate, 1));
-      }
-    }
-  }
-
   return {
     characterName: generateRandomName(systemConfig, descriptors),
     descriptors,
@@ -2628,13 +3027,12 @@ export const randomizeNewCharacter = (systemConfig, options = {}) => {
     hpRolls,
     resources: {
       hp: { current: maxHp, max: maxHp, temp: null },
-      luck_token: { current: 1, max: 1 },
+      luck_token: { current: 1, max: 4 },
       death_timer: { current: 0, max: 5 },
     },
-    wealth: { gp: startingGp, sp: 0, cp: 0 },
+    wealth: { gp: 0, sp: 0, cp: 0 },
     abilities,
     spells,
-    inventory,
   };
 };
 
@@ -2653,6 +3051,7 @@ export const shadowDarkEngine = {
   checkVisibility,
   generateRandomName,
   rollAbilityScores,
+  buildAbilitiesList,
   syncForcedAbilities,
   syncForcedSpells,
   rerollClassTalents,

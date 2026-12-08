@@ -2,6 +2,7 @@ export { AttributeCard } from './AttributeCard';
 export { ResourceTracker } from './ResourceTracker';
 export { SkillGrid } from './Skills';
 export { CharacterHeader } from './CharacterHeader';
+export { CharacterTraits } from './CharacterTraits';
 export { Inventory } from './Inventory';
 export { Actions } from './Actions';
 export { Conditions } from './Conditions';

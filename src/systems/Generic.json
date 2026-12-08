@@ -182,11 +182,33 @@
       "description": "Level 1: Disadvantage on Ability Checks.\nLevel 2: Speed halved."
     }
   ],
-  "descriptorFields": [
-    { "id": "class", "label": "Class" },
-    { "id": "level", "label": "Level", "inputType": "number", "min": 1 },
-    { "id": "race", "label": "Race" },
-    { "id": "background", "label": "Background" }
+ "descriptorFields": [
+    { "id": "class", "label": "Class", "showInHeader": true },
+    { "id": "level", "label": "Level", "inputType": "number", "min": 1, "showInHeader": true },
+    { "id": "race", "label": "Race", "showInHeader": true },
+    { "id": "background", "label": "Background" },
+    { "id": "alignment", "label": "Alignment" },
+    {
+      "id": "motivations",
+      "label": "Motivations",
+      "inputType": "textarea",
+      "fullWidth": true,
+      "placeholder": "Goals, ambitions, what drives you..."
+    },
+    {
+      "id": "vices",
+      "label": "Vices & Flaws",
+      "inputType": "textarea",
+      "fullWidth": true,
+      "placeholder": "Weaknesses, temptations, habits..."
+    },
+    {
+      "id": "bonds",
+      "label": "Bonds & Ideals",
+      "inputType": "textarea",
+      "fullWidth": true,
+      "placeholder": "Allies, oaths, principles..."
+    }
   ],
   "attributes": [
     { "id": "str", "name": "Strength", "abbreviation": "STR", "color": "#e53935" },

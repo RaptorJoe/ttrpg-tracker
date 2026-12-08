@@ -16,12 +16,13 @@ import {
   FiChevronUp,
   FiAlertCircle,
 } from 'react-icons/fi';
+import { calculateItemEncumbrance, calculateCoinEncumbrance } from '../utils/encumbranceUtils';
 import {
-  calculateItemEncumbrance,
-  calculateTotalEncumbrance,
-  calculateCoinEncumbrance,
-} from '../utils/encumbranceUtils';
-import { parseCostToBase, formatBaseToCoins, normalizeWealthMap } from '../utils/currencyUtils';
+  parseCostToBase,
+  formatBaseToCoins,
+  normalizeWealthMap,
+  calculateTotalBaseValue,
+} from '../utils/currencyUtils';
 import { ModalContext } from '../contexts/ModalContext';
 
 const RESALE_TIERS = [
@@ -30,6 +31,20 @@ const RESALE_TIERS = [
   { label: '50% (Standard)', mult: 0.5 },
   { label: '25%', mult: 0.25 },
 ];
+
+const isBackpackItem = (item) =>
+  item?.id === 'gear_backpack' || item?.name?.trim().toLowerCase() === 'backpack';
+
+const getEffectiveItemSlots = (item, encumbranceMode, isFirstBackpack = false) => {
+  if (encumbranceMode === 'weight') {
+    return calculateItemEncumbrance(item, 'weight');
+  }
+  if (isBackpackItem(item)) {
+    const qty = Math.max(0, Number(item.quantity) || 1);
+    return isFirstBackpack ? Math.max(0, qty - 1) : qty;
+  }
+  return calculateItemEncumbrance(item, 'slots');
+};
 
 // --- INLINE EDITABLE MAX ENCUMBRANCE INPUT ---
 const MaxEncumbranceInput = ({ value, isOverridden, onCommit }) => {
@@ -79,6 +94,7 @@ const MaxEncumbranceInput = ({ value, isOverridden, onCommit }) => {
 const InventoryRow = ({
   item,
   itemId,
+  isFirstBackpack = false,
   encumbranceMode,
   trackEncumbrance,
   trackWealth,
@@ -100,18 +116,21 @@ const InventoryRow = ({
 
   const hasQuantity = item.quantity !== null && item.quantity !== undefined;
   const isEquipped = allowEquip && Boolean(item.equipped ?? item.isEquipped);
-  const footprint = calculateItemEncumbrance(item, encumbranceMode);
+  const footprint = getEffectiveItemSlots(item, encumbranceMode, isFirstBackpack);
 
   const encumbranceBadgeText = useMemo(() => {
     if (!trackEncumbrance) return null;
     if (encumbranceMode === 'weight') {
       return `${footprint % 1 === 0 ? footprint : footprint.toFixed(1)} wt`;
     }
+    if (isFirstBackpack && isBackpackItem(item)) {
+      return `${footprint} ${footprint === 1 ? 'slot' : 'slots'} (1st free)`;
+    }
     if (item.perSlot && Number(item.perSlot) > 1) {
       return `${footprint} ${footprint === 1 ? 'slot' : 'slots'} (${item.perSlot}/slot)`;
     }
     return `${footprint} ${footprint === 1 ? 'slot' : 'slots'}`;
-  }, [trackEncumbrance, encumbranceMode, footprint, item.perSlot]);
+  }, [trackEncumbrance, encumbranceMode, footprint, item, isFirstBackpack]);
 
   const handleDecrement = () => {
     const currentQty = Number(item.quantity) || 0;
@@ -409,7 +428,7 @@ export const Inventory = ({
   const [filterLogic, setFilterLogic] = useState('OR');
   const [costRange, setCostRange] = useState({ min: '', max: '' });
   const [selectedCatalogItem, setSelectedCatalogItem] = useState(null);
-  const [actionQty, setActionQty] = useState(1);
+  const [actionQtyInput, setActionQtyInput] = useState('1');
   const [feedbackMsg, setFeedbackMsg] = useState(null);
   const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
 
@@ -417,27 +436,29 @@ export const Inventory = ({
   const [isVaultModalOpen, setIsVaultModalOpen] = useState(false);
 
   // "Use your last [Item]?" confirmation modal state
-  const [lastItemTarget, setLastItemTarget] = useState(null); // { item, itemId }
+  const [lastItemTarget, setLastItemTarget] = useState(null);
 
   // Custom item form state
   const [customForm, setCustomForm] = useState({
     name: '',
     category: 'gear',
-    quantity: 1,
-    slots: 1,
+    quantity: '1',
+    slots: '1',
     perSlot: '',
-    weight: 0,
+    weight: '0',
     value: '',
     description: '',
   });
 
   // Resale / Trash Modal state
   const [itemActionTarget, setItemActionTarget] = useState(null);
-  const [actionTargetQty, setActionTargetQty] = useState(1);
+  const [actionTargetQtyInput, setActionTargetQtyInput] = useState('1');
 
   // Drag-and-drop reorder state
   const [draggedItemId, setDraggedItemId] = useState(null);
   const [dragOverItemId, setDragOverItemId] = useState(null);
+
+  const parsedActionQty = Math.max(1, parseInt(actionQtyInput, 10) || 1);
 
   const handleDragStart = (e, itemId) => {
     setDraggedItemId(itemId);
@@ -473,6 +494,12 @@ export const Inventory = ({
     : Object.entries(data || {}).map(([id, item]) => ({ id, ...item }));
 
   const vaultList = Array.isArray(vaultItems) ? vaultItems : [];
+
+  // Track which item index is the first carried backpack (0 slots)
+  const firstBackpackIndex = useMemo(
+    () => items.findIndex((item) => isBackpackItem(item)),
+    [items],
+  );
 
   // System inventory configuration
   const invConfig = useMemo(() => systemConfig?.inventory || {}, [systemConfig]);
@@ -538,9 +565,13 @@ export const Inventory = ({
 
   const usedEncumbrance = useMemo(() => {
     if (!trackEncumbrance) return 0;
-    const gearTotal = calculateTotalEncumbrance(items, encumbranceMode);
+    const gearTotal = items.reduce(
+      (sum, item, idx) =>
+        sum + getEffectiveItemSlots(item, encumbranceMode, idx === firstBackpackIndex),
+      0,
+    );
     return gearTotal + (encumbranceMode === 'slots' ? coinFootprint.slots : 0);
-  }, [items, trackEncumbrance, encumbranceMode, coinFootprint.slots]);
+  }, [items, trackEncumbrance, encumbranceMode, firstBackpackIndex, coinFootprint.slots]);
 
   const isOverEncumbered = trackEncumbrance && usedEncumbrance > effectiveMaxEncumbrance;
 
@@ -558,6 +589,11 @@ export const Inventory = ({
       ...(systemConfig?.catalog?.items || []),
     ];
   }, [systemConfig]);
+
+  const catalogById = useMemo(
+    () => new Map(catalogItems.filter((i) => i.id).map((i) => [i.id, i])),
+    [catalogItems],
+  );
 
   const availableCategories = useMemo(() => {
     const set = new Set();
@@ -615,56 +651,118 @@ export const Inventory = ({
     setModalMode(catalogItems.length > 0 ? 'catalog' : 'custom');
     setSearchTerm('');
     setSelectedCatalogItem(null);
-    setActionQty(1);
+    setActionQtyInput('1');
     setFeedbackMsg(null);
     setIsAddModalOpen(true);
   };
 
+  // Expands equipment packs (e.g., Crawling Kit) or applies bundle multiples (e.g., Rations (3), Arrows (20))
+  const resolvePurchaseGrant = (catalogItem, bundleCount) => {
+    if (Array.isArray(catalogItem.contents) && catalogItem.contents.length > 0) {
+      return catalogItem.contents
+        .map((entry) => {
+          const childTemplate = catalogById.get(entry.itemId);
+          if (!childTemplate) return null;
+          const { slots: _ignoredPackSlots, ...cleanTemplate } = childTemplate;
+          return {
+            item: cleanTemplate,
+            totalQty: (Number(entry.quantity) || 1) * bundleCount,
+          };
+        })
+        .filter(Boolean);
+    }
+
+    const packMultiplier = Math.max(1, Number(catalogItem.quantity) || 1);
+    return [
+      {
+        item: catalogItem,
+        totalQty: bundleCount * packMultiplier,
+      },
+    ];
+  };
+
   const handleConfirmLoot = () => {
     if (!selectedCatalogItem || !onLootItem) return;
-    onLootItem(selectedCatalogItem, actionQty);
+    const qty = parsedActionQty;
+    setActionQtyInput(String(qty));
+
+    const grants = resolvePurchaseGrant(selectedCatalogItem, qty);
+    grants.forEach(({ item, totalQty }) => {
+      onLootItem(item, totalQty);
+    });
+
+    const totalAdded = grants.reduce((sum, g) => sum + g.totalQty, 0);
     setFeedbackMsg({
       type: 'success',
-      text: `Looted ${actionQty}x ${selectedCatalogItem.name}`,
+      text:
+        grants.length > 1
+          ? `Looted ${qty}x ${selectedCatalogItem.name} (${totalAdded} items added)`
+          : totalAdded !== qty
+            ? `Looted ${qty}x ${selectedCatalogItem.name} (+${totalAdded})`
+            : `Looted ${qty}x ${selectedCatalogItem.name}`,
     });
   };
 
   const handleConfirmBuy = () => {
     if (!selectedCatalogItem || !onBuyItem) return;
-    const ok = onBuyItem(selectedCatalogItem, actionQty);
-    if (!ok) {
+    const qty = parsedActionQty;
+    setActionQtyInput(String(qty));
+
+    const totalCostBase = parseCostToBase(selectedCatalogItem.value, currencies) * qty;
+    const carriedBase = calculateTotalBaseValue(heldWealthMap, currencies);
+    const stashBase = calculateTotalBaseValue(storedWealthMap, currencies);
+
+    if (totalCostBase > 0 && carriedBase + stashBase < totalCostBase) {
+      setFeedbackMsg({
+        type: 'error',
+        text: 'Insufficient funds across carried wealth and stash.',
+      });
+      return;
+    }
+
+    const usedStash = totalCostBase > carriedBase;
+    const ok = onBuyItem(selectedCatalogItem, qty);
+    if (ok === false) {
       setFeedbackMsg({
         type: 'error',
         text: 'Insufficient funds for that purchase.',
       });
       return;
     }
+
+    const grants = resolvePurchaseGrant(selectedCatalogItem, qty);
+    const totalAdded = grants.reduce((sum, g) => sum + g.totalQty, 0);
+    const detailSuffix =
+      grants.length > 1 ? ` (${totalAdded} items)` : totalAdded !== qty ? ` (+${totalAdded})` : '';
+
     setFeedbackMsg({
       type: 'success',
-      text: `Purchased ${actionQty}x ${selectedCatalogItem.name}`,
+      text: `Purchased ${qty}x ${selectedCatalogItem.name}${detailSuffix}${usedStash ? ' — pulled remainder from Stash' : ''}`,
     });
   };
 
   const handleCreateCustomItem = (e) => {
     e.preventDefault();
     if (!customForm.name.trim() || !onLootItem) return;
+    const cleanQty = Math.max(1, parseInt(customForm.quantity, 10) || 1);
     onLootItem(
       {
         ...customForm,
+        quantity: cleanQty,
         slots: customForm.perSlot ? 1 : Number(customForm.slots) || 0,
         perSlot: customForm.perSlot ? Math.max(2, parseInt(customForm.perSlot, 10)) : undefined,
         weight: parseFloat(customForm.weight) || 0,
         isCustom: true,
       },
-      customForm.quantity,
+      cleanQty,
     );
     setCustomForm({
       name: '',
       category: 'gear',
-      quantity: 1,
-      slots: 1,
+      quantity: '1',
+      slots: '1',
       perSlot: '',
-      weight: 0,
+      weight: '0',
       value: '',
       description: '',
     });
@@ -681,12 +779,19 @@ export const Inventory = ({
 
   const openActionModal = (item, itemId, mode) => {
     setItemActionTarget({ item, itemId, mode });
-    setActionTargetQty(1);
+    setActionTargetQtyInput('1');
   };
+
+  const parsedActionTargetQty = itemActionTarget
+    ? Math.min(
+        Number(itemActionTarget.item.quantity) || 1,
+        Math.max(1, parseInt(actionTargetQtyInput, 10) || 1),
+      )
+    : 1;
 
   const handleConfirmItemAction = (multiplier) => {
     if (!itemActionTarget || !onSellItem) return;
-    onSellItem(itemActionTarget.itemId, actionTargetQty, multiplier);
+    onSellItem(itemActionTarget.itemId, parsedActionTargetQty, multiplier);
     setItemActionTarget(null);
   };
 
@@ -739,6 +844,19 @@ export const Inventory = ({
       fontWeight: 'bold',
       cursor: 'pointer',
       fontSize: '0.9rem',
+    },
+    qtyStepperBtn: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: '32px',
+      height: '36px',
+      borderRadius: 'var(--radius-sm)',
+      border: '1px solid var(--border-color)',
+      backgroundColor: 'var(--bg-surface)',
+      color: 'var(--text-primary)',
+      cursor: 'pointer',
+      flexShrink: 0,
     },
     overlay: {
       position: 'fixed',
@@ -955,6 +1073,7 @@ export const Inventory = ({
           </button>
         </div>
       </div>
+
       {/* Carried Coins Encumbrance Row */}
       {trackEncumbrance && invConfig.trackCoinEncumbrance && coinFootprint.totalCoins > 0 && (
         <div
@@ -1030,6 +1149,7 @@ export const Inventory = ({
           )}
         </div>
       )}
+
       {/* Carried Backpack List */}
       {items.length === 0 ? (
         <div style={{ color: 'var(--text-secondary)', padding: 'var(--spacing-md)' }}>
@@ -1043,6 +1163,7 @@ export const Inventory = ({
               key={itemId}
               item={item}
               itemId={itemId}
+              isFirstBackpack={index === firstBackpackIndex}
               allowEquip={allowEquip}
               encumbranceMode={encumbranceMode}
               trackEncumbrance={trackEncumbrance}
@@ -1246,7 +1367,6 @@ export const Inventory = ({
                           flexWrap: 'wrap',
                         }}
                       >
-                        {/* Left: Held + Deposit Buttons */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <span
                             style={{
@@ -1286,7 +1406,6 @@ export const Inventory = ({
                           )}
                         </div>
 
-                        {/* Right: Withdraw Buttons + Stored Balance */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           {stored > 0 && onWithdrawWealth && (
                             <>
@@ -1334,6 +1453,7 @@ export const Inventory = ({
                   })}
                 </div>
               )}
+
               <div style={styles.vaultGrid}>
                 {/* Left Column: Carried Backpack */}
                 <div style={styles.vaultColumn}>
@@ -1363,6 +1483,11 @@ export const Inventory = ({
                     items.map((item, idx) => {
                       const itemId = item.id ?? item.name ?? idx;
                       const qty = Number(item.quantity) || 1;
+                      const slotCount = getEffectiveItemSlots(
+                        item,
+                        'slots',
+                        idx === firstBackpackIndex,
+                      );
                       return (
                         <div key={itemId} style={styles.vaultRow}>
                           <div style={{ minWidth: 0 }}>
@@ -1372,7 +1497,7 @@ export const Inventory = ({
                             <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                               Qty: {qty} •{' '}
                               {encumbranceMode === 'slots'
-                                ? `${calculateItemEncumbrance(item, 'slots')} slots`
+                                ? `${slotCount} ${slotCount === 1 ? 'slot' : 'slots'}`
                                 : `${calculateItemEncumbrance(item, 'weight')} wt`}
                             </div>
                           </div>
@@ -1664,9 +1789,11 @@ export const Inventory = ({
                         const isSelected = selectedCatalogItem === item;
                         const sizeLabel =
                           encumbranceMode === 'slots'
-                            ? item.perSlot
-                              ? `1 slot per ${item.perSlot}`
-                              : `${item.slots ?? 1} ${(item.slots ?? 1) === 1 ? 'slot' : 'slots'}`
+                            ? isBackpackItem(item)
+                              ? '0 slots (1st)'
+                              : item.perSlot
+                                ? `1 slot per ${item.perSlot}`
+                                : `${item.slots ?? 1} ${(item.slots ?? 1) === 1 ? 'slot' : 'slots'}`
                             : `${item.weight ?? 0} wt`;
 
                         return (
@@ -1720,13 +1847,32 @@ export const Inventory = ({
                     >
                       Qty:
                     </label>
-                    <input
-                      type='number'
-                      min='1'
-                      value={actionQty}
-                      onChange={(e) => setActionQty(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                      style={{ ...styles.input, width: '64px', textAlign: 'center' }}
-                    />
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <button
+                        type='button'
+                        onClick={() => setActionQtyInput(String(Math.max(1, parsedActionQty - 1)))}
+                        aria-label='Decrease purchase quantity'
+                        style={styles.qtyStepperBtn}
+                      >
+                        <FiMinus size={14} />
+                      </button>
+                      <input
+                        type='number'
+                        min='1'
+                        value={actionQtyInput}
+                        onChange={(e) => setActionQtyInput(e.target.value)}
+                        onBlur={() => setActionQtyInput(String(parsedActionQty))}
+                        style={{ ...styles.input, width: '64px', textAlign: 'center' }}
+                      />
+                      <button
+                        type='button'
+                        onClick={() => setActionQtyInput(String(parsedActionQty + 1))}
+                        aria-label='Increase purchase quantity'
+                        style={styles.qtyStepperBtn}
+                      >
+                        <FiPlus size={14} />
+                      </button>
+                    </div>
 
                     <button
                       type='button'
@@ -1777,7 +1923,8 @@ export const Inventory = ({
                         Buy{' '}
                         {selectedCatalogItem?.value
                           ? `(${formatBaseToCoins(
-                              parseCostToBase(selectedCatalogItem.value, currencies) * actionQty,
+                              parseCostToBase(selectedCatalogItem.value, currencies) *
+                                parsedActionQty,
                               currencies,
                             )})`
                           : ''}
@@ -1811,10 +1958,11 @@ export const Inventory = ({
                       min='1'
                       placeholder='Qty'
                       value={customForm.quantity}
-                      onChange={(e) =>
+                      onChange={(e) => setCustomForm((p) => ({ ...p, quantity: e.target.value }))}
+                      onBlur={() =>
                         setCustomForm((p) => ({
                           ...p,
-                          quantity: Math.max(1, parseInt(e.target.value, 10) || 1),
+                          quantity: String(Math.max(1, parseInt(p.quantity, 10) || 1)),
                         }))
                       }
                       style={styles.input}
@@ -1943,21 +2091,44 @@ export const Inventory = ({
                   <label style={{ fontWeight: 'bold', color: 'var(--text-secondary)' }}>
                     Quantity (Max {itemActionTarget.item.quantity}):
                   </label>
-                  <input
-                    type='number'
-                    min='1'
-                    max={itemActionTarget.item.quantity}
-                    value={actionTargetQty}
-                    onChange={(e) =>
-                      setActionTargetQty(
-                        Math.min(
-                          Number(itemActionTarget.item.quantity) || 1,
-                          Math.max(1, parseInt(e.target.value, 10) || 1),
-                        ),
-                      )
-                    }
-                    style={{ ...styles.input, width: '72px', textAlign: 'center' }}
-                  />
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <button
+                      type='button'
+                      onClick={() =>
+                        setActionTargetQtyInput(String(Math.max(1, parsedActionTargetQty - 1)))
+                      }
+                      aria-label='Decrease quantity'
+                      style={styles.qtyStepperBtn}
+                    >
+                      <FiMinus size={14} />
+                    </button>
+                    <input
+                      type='number'
+                      min='1'
+                      max={itemActionTarget.item.quantity}
+                      value={actionTargetQtyInput}
+                      onChange={(e) => setActionTargetQtyInput(e.target.value)}
+                      onBlur={() => setActionTargetQtyInput(String(parsedActionTargetQty))}
+                      style={{ ...styles.input, width: '72px', textAlign: 'center' }}
+                    />
+                    <button
+                      type='button'
+                      onClick={() =>
+                        setActionTargetQtyInput(
+                          String(
+                            Math.min(
+                              Number(itemActionTarget.item.quantity) || 1,
+                              parsedActionTargetQty + 1,
+                            ),
+                          ),
+                        )
+                      }
+                      aria-label='Increase quantity'
+                      style={styles.qtyStepperBtn}
+                    >
+                      <FiPlus size={14} />
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1965,7 +2136,8 @@ export const Inventory = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-xs)' }}>
                   {RESALE_TIERS.map((tier) => {
                     const totalBase =
-                      parseCostToBase(itemActionTarget.item.value, currencies) * actionTargetQty;
+                      parseCostToBase(itemActionTarget.item.value, currencies) *
+                      parsedActionTargetQty;
                     const returnBase = Math.floor(totalBase * tier.mult);
                     const returnLabel = formatBaseToCoins(returnBase, currencies);
 
