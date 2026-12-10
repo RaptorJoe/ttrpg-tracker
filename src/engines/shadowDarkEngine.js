@@ -221,6 +221,24 @@ export const rollLevelHitDie = (classDef, ancestryDef) => {
   };
 };
 
+const rollBonusHpDie = (dieSpec, classDef, ancestryDef) => {
+  const sides =
+    dieSpec === 'class'
+      ? parseHitDieSides(classDef?.hitDie || '1d6')
+      : parseHitDieSides(dieSpec || '1d6');
+  const hasAdvantage = Boolean(ancestryDef?.hpRollAdvantage);
+  const roll1 = rollDie(sides);
+  const roll2 = hasAdvantage ? rollDie(sides) : null;
+  const total = hasAdvantage ? Math.max(roll1, roll2) : roll1;
+
+  return {
+    sides,
+    rolls: hasAdvantage ? [roll1, roll2] : [roll1],
+    advantage: hasAdvantage,
+    total,
+  };
+};
+
 /**
  * Calculates Shadowdark Max HP and its full line-by-line Calculation Ledger:
  * - Level 0: CON modifier (minimum 1)
@@ -230,17 +248,30 @@ export const rollLevelHitDie = (classDef, ancestryDef) => {
 export const calcHitPoints = (rawData, context) => {
   const { mods, systemConfig } = context;
   const ref = systemConfig?.referenceData || {};
+  const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
 
   const rawLevel = rawData?.descriptors?.level;
   const parsedLevel = rawLevel !== undefined && rawLevel !== '' ? Number(rawLevel) : 1;
   const level = Number.isFinite(parsedLevel) ? Math.max(0, parsedLevel) : 1;
 
-  const conMod = mods?.con ?? 0;
   const className = (rawData?.descriptors?.class || '').trim().toLowerCase();
   const ancestryName = (rawData?.descriptors?.ancestry || '').trim().toLowerCase();
 
   const classDef = (ref.classes || []).find((c) => c.name.toLowerCase() === className);
   const ancestryDef = (ref.ancestries || []).find((a) => a.name.toLowerCase() === ancestryName);
+
+  let conMod = mods?.con;
+  if (typeof conMod !== 'number') {
+    const baseCon = Number(rawData?.baseStats?.con ?? rawData?.baseAttributes?.con ?? 10);
+    const abilityConBonus = (rawData?.abilities || [])
+      .filter((ab) => ab.isActive !== false)
+      .reduce((sum, ab) => sum + (Number(ab.statBonus?.con) || 0), 0);
+    const effectiveCon =
+      rawData?.overrides?.con !== undefined && rawData?.overrides?.con !== null
+        ? Number(rawData.overrides.con)
+        : baseCon + abilityConBonus;
+    conMod = calcModifier(effectiveCon, systemConfig);
+  }
 
   // Level 0 Gauntlet Commoner
   if (level === 0) {
@@ -264,10 +295,7 @@ export const calcHitPoints = (rawData, context) => {
   });
 
   if (conMod !== 0) {
-    ledger.push({
-      source: 'CON Modifier (Level 1)',
-      value: conMod,
-    });
+    ledger.push({ source: 'CON Modifier (Level 1)', value: conMod });
   }
 
   if (level1DieMax + conMod < 1) {
@@ -308,6 +336,69 @@ export const calcHitPoints = (rawData, context) => {
       });
     }
   }
+
+  // 4. Bonus HP Dice from Boons, Mutations & Talents (e.g., Iron Vitality, Dorsal Hump)
+  const abilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
+  abilities.forEach((ab) => {
+    if (ab.isActive === false) return;
+    const label = ab.subChoiceLabel ? `${ab.name} (${ab.subChoiceLabel})` : ab.name;
+
+    if (ab.extraHpDie) {
+      const boonRollKey = `boon_${ab.id}`;
+      const entry = storedRolls[boonRollKey];
+      const dieSides = ab.extraHpDie === 'class' ? sides : parseHitDieSides(ab.extraHpDie);
+      if (entry && typeof entry.total === 'number') {
+        totalMaxHp += entry.total;
+        const rollDetail = entry.advantage
+          ? `d${entry.sides || dieSides} adv: [${(entry.rolls || []).join(', ')}]`
+          : `d${entry.sides || dieSides}: [${entry.total}]`;
+        ledger.push({
+          source: `${label} (${rollDetail})`,
+          value: entry.total,
+        });
+      } else {
+        ledger.push({
+          source: `${label} (d${dieSides})`,
+          value: 0,
+        });
+      }
+    }
+
+    (ab.effects || []).forEach((eff) => {
+      if (eff.targetType === 'resource' && eff.targetId === 'hp') {
+        const val = Number(eff.value) || 0;
+        if (val !== 0) {
+          totalMaxHp += val;
+          ledger.push({ source: label, value: val });
+        }
+      }
+    });
+  });
+
+  // 5. Flat Max HP Effects from Equipped / Carried Items
+  (rawData?.inventory || []).forEach((item) => {
+    if (allowEquip && !item.equipped) return;
+    (item.effects || []).forEach((eff) => {
+      if (eff.targetType === 'resource' && eff.targetId === 'hp') {
+        const val = Number(eff.value) || 0;
+        if (val !== 0) {
+          totalMaxHp += val;
+          ledger.push({ source: item.name, value: val });
+        }
+      }
+    });
+  });
+
+  // 6. Active Buffs / Conditions targeting Max HP
+  (rawData?.activeBuffs || []).forEach((buff) => {
+    if (buff.targetType === 'resource' && buff.targetId === 'hp') {
+      const val = Number(buff.value) || 0;
+      if (val !== 0) {
+        totalMaxHp += val;
+        ledger.push({ source: buff.source || 'Active Effect', value: val });
+      }
+    }
+  });
 
   return {
     maxHp: Math.max(1, totalMaxHp),
@@ -394,73 +485,86 @@ const calcArmorClass = (rawData, mods, systemConfig) => {
   const dexMod = mods.dex || 0;
   const inventory = Array.isArray(rawData?.inventory) ? rawData.inventory : [];
   const armorCatalog = systemConfig?.referenceData?.armor || [];
+  const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
 
-  const carriedArmorDefs = inventory
-    .map((invItem) =>
-      armorCatalog.find((cat) => cat.name.toLowerCase() === invItem.name?.toLowerCase()),
-    )
-    .filter(Boolean);
+  const activeArmorItems = inventory
+    .filter((invItem) => {
+      if (allowEquip && invItem.equipped === false) return false;
+      const cat = (invItem.category || '').toLowerCase();
+      return (
+        cat === 'armor' ||
+        armorCatalog.some((c) => c.name.toLowerCase() === invItem.name?.toLowerCase())
+      );
+    })
+    .map((invItem) => {
+      const catMatch = armorCatalog.find(
+        (cat) => cat.name.toLowerCase() === invItem.name?.toLowerCase(),
+      );
+      return {
+        name: invItem.name,
+        category:
+          invItem.baseAc !== undefined && invItem.baseAc !== null
+            ? 'Armor'
+            : catMatch?.category || (Number(invItem.acBonus) > 0 ? 'Shield' : 'Armor'),
+        baseAc: invItem.baseAc ?? catMatch?.baseAc ?? null,
+        addsDex: invItem.addsDex ?? catMatch?.addsDex ?? true,
+        acBonus: Number(invItem.acBonus ?? catMatch?.acBonus ?? 0),
+        magicBonus: Number(invItem.magicBonus) || 0,
+      };
+    });
 
-  const bodyArmors = carriedArmorDefs.filter((a) => a.category === 'Armor' && a.baseAc !== null);
-  const hasShield = carriedArmorDefs.some((a) => a.category === 'Shield');
+  const bodyArmors = activeArmorItems.filter((a) => a.category === 'Armor' && a.baseAc !== null);
+  const shields = activeArmorItems.filter((a) => a.category === 'Shield' || a.baseAc === null);
 
   let baseAc = 10;
   let addsDex = true;
   let armorSource = 'Unarmored Base';
+  let bodyMagicBonus = 0;
 
   if (bodyArmors.length > 0) {
     const bestArmor = [...bodyArmors].sort((a, b) => {
-      const aTotal = a.baseAc + (a.addsDex ? dexMod : 0);
-      const bTotal = b.baseAc + (b.addsDex ? dexMod : 0);
+      const aTotal = Number(a.baseAc) + (a.addsDex ? dexMod : 0) + a.magicBonus;
+      const bTotal = Number(b.baseAc) + (b.addsDex ? dexMod : 0) + b.magicBonus;
       return bTotal - aTotal;
     })[0];
 
-    baseAc = bestArmor.baseAc;
+    baseAc = Number(bestArmor.baseAc);
     addsDex = Boolean(bestArmor.addsDex);
     armorSource = bestArmor.name;
+    bodyMagicBonus = bestArmor.magicBonus;
   }
 
   let totalAc = baseAc;
   const ledger = [{ source: armorSource, value: baseAc }];
+
+  if (bodyMagicBonus !== 0) {
+    totalAc += bodyMagicBonus;
+    ledger.push({ source: `${armorSource} (Magic)`, value: bodyMagicBonus });
+  }
 
   if (addsDex && dexMod !== 0) {
     totalAc += dexMod;
     ledger.push({ source: 'DEX Modifier', value: dexMod });
   }
 
-  if (hasShield) {
-    totalAc += 2;
-    ledger.push({ source: 'Shield', value: 2 });
-  }
+  shields.forEach((sh) => {
+    const shieldBonus = (sh.acBonus || 2) + sh.magicBonus;
+    if (shieldBonus !== 0) {
+      totalAc += shieldBonus;
+      ledger.push({ source: sh.name, value: shieldBonus });
+    }
+  });
 
   const abilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
   const armorSpecTalents = abilities.filter(
     (ab) =>
+      ab.isActive !== false &&
       (ab.catalogId || ab.id?.replace(/^ab_/, '')) === 'tal_fighter_10_11_armor_specialization',
   );
-
-  if (armorSpecTalents.length > 0 && bodyArmors.length > 0) {
-    const wornNameLower = armorSource.toLowerCase();
-    armorSpecTalents.forEach((tal) => {
-      const choice = (tal.subChoice || '').toLowerCase();
-      const matchesArmor =
-        !choice ||
-        wornNameLower.includes(choice.replace('_', ' ')) ||
-        (choice === 'mithral_chainmail' &&
-          wornNameLower.includes('mithral') &&
-          wornNameLower.includes('chain')) ||
-        (choice === 'mithral_plate' &&
-          wornNameLower.includes('mithral') &&
-          wornNameLower.includes('plate'));
-
-      if (matchesArmor) {
-        totalAc += 1;
-        ledger.push({
-          source: `Armor Specialization (${tal.subChoiceLabel || armorSource})`,
-          value: 1,
-        });
-      }
-    });
+  if (armorSpecTalents.length > 0 && (bodyArmors.length > 0 || shields.length > 0)) {
+    const bonus = armorSpecTalents.length;
+    totalAc += bonus;
+    ledger.push({ source: 'Armor Specialization', value: bonus });
   }
 
   return { value: totalAc, ledger };
@@ -489,8 +593,10 @@ const formatLedgerSource = (ab, detailOverride = '') => {
  * Computes active talent bonuses for weapons (attack/damage) and spells
  * (spellcasting check bonus & per-spell advantage).
  */
-export const calcCombatBonuses = (rawData) => {
+export const calcCombatBonuses = (rawData, systemConfig = {}) => {
   const abilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
+  const inventory = Array.isArray(rawData?.inventory) ? rawData.inventory : [];
+  const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
   const level = Math.max(1, Number(rawData?.descriptors?.level) || 1);
   const halfLevel = Math.floor(level / 2);
 
@@ -509,38 +615,63 @@ export const calcCombatBonuses = (rawData) => {
   const weaponMasteries = [];
   const advantagedSpellIds = new Set();
 
+  const applyCombatEffect = (eff, sourceLabel) => {
+    if (!eff || eff.targetType !== 'combat') return;
+    const val = Number(eff.value) || 0;
+    if (val === 0) return;
+
+    if (eff.targetId === 'allAttack') {
+      meleeAttackBonus += val;
+      rangedAttackBonus += val;
+      meleeAttackEntries.push({ source: sourceLabel, value: val });
+      rangedAttackEntries.push({ source: sourceLabel, value: val });
+    } else if (eff.targetId === 'allDamage') {
+      meleeDamageBonus += val;
+      rangedDamageBonus += val;
+      meleeDamageEntries.push({ source: sourceLabel, value: val });
+      rangedDamageEntries.push({ source: sourceLabel, value: val });
+    } else if (eff.targetId === 'meleeAttack') {
+      meleeAttackBonus += val;
+      meleeAttackEntries.push({ source: sourceLabel, value: val });
+    } else if (eff.targetId === 'meleeDamage') {
+      meleeDamageBonus += val;
+      meleeDamageEntries.push({ source: sourceLabel, value: val });
+    } else if (eff.targetId === 'rangedAttack') {
+      rangedAttackBonus += val;
+      rangedAttackEntries.push({ source: sourceLabel, value: val });
+    } else if (eff.targetId === 'rangedDamage') {
+      rangedDamageBonus += val;
+      rangedDamageEntries.push({ source: sourceLabel, value: val });
+    } else if (eff.targetId === 'spellcast') {
+      spellcastBonus += val;
+      spellcastEntries.push({ source: sourceLabel, value: val });
+    }
+  };
+
   abilities.forEach((ab) => {
     if (ab.isActive === false) return;
     const catId = ab.catalogId || ab.id?.replace(/^ab_/, '');
+    const sourceLabel = ab.source ? `${ab.name} [${ab.source}]` : ab.name;
 
-    // Half-Orc Mighty (+1 melee attack & damage)
+    (ab.effects || []).forEach((eff) => applyCombatEffect(eff, sourceLabel));
+
+    // Keep existing hardcoded Shadowdark class/ancestry combat rules:
     if (catId === 'trait_halforc_mighty') {
       meleeAttackBonus += 1;
       meleeDamageBonus += 1;
-      const source = formatLedgerSource(ab);
-      meleeAttackEntries.push({ source, value: 1 });
-      meleeDamageEntries.push({ source, value: 1 });
+      meleeAttackEntries.push({ source: ab.name, value: 1 });
+      meleeDamageEntries.push({ source: ab.name, value: 1 });
     }
-
-    // Elf Farsight (+1 ranged attack OR +1 spellcasting checks)
     if (catId === 'trait_elf_farsight') {
       if (ab.subChoice === 'ranged') {
         rangedAttackBonus += 1;
-        rangedAttackEntries.push({
-          source: formatLedgerSource(ab, '+1 Ranged'),
-          value: 1,
-        });
+        rangedAttackEntries.push({ source: `${ab.name} (+1 Ranged)`, value: 1 });
       }
       if (ab.subChoice === 'spellcast') {
         spellcastBonus += 1;
-        spellcastEntries.push({
-          source: formatLedgerSource(ab, '+1 Spellcasting'),
-          value: 1,
-        });
+        spellcastEntries.push({ source: `${ab.name} (+1 Spellcasting)`, value: 1 });
       }
     }
-
-    // Fighter Weapon Mastery (+1 + half level to attack & damage with chosen weapon)
     if (
       (catId === 'feat_fighter_weapon_mastery' || catId === 'tal_fighter_2_weapon_mastery') &&
       ab.subChoiceLabel
@@ -548,56 +679,47 @@ export const calcCombatBonuses = (rawData) => {
       weaponMasteries.push({
         weaponNameLower: ab.subChoiceLabel.toLowerCase(),
         bonus: 1 + halfLevel,
-        source: formatLedgerSource(ab),
+        source: `${ab.name} (${ab.subChoiceLabel})`,
       });
     }
-
-    // All-attack bonuses (Fighter 3-6, Thief 10-11)
     if (catId === 'tal_fighter_3_6_attacks' || catId === 'tal_thief_10_11_attacks') {
       meleeAttackBonus += 1;
       rangedAttackBonus += 1;
-      const source = formatLedgerSource(ab);
-      meleeAttackEntries.push({ source, value: 1 });
-      rangedAttackEntries.push({ source, value: 1 });
+      meleeAttackEntries.push({ source: ab.name, value: 1 });
+      rangedAttackEntries.push({ source: ab.name, value: 1 });
     }
-
-    // Choice-based Melee or Ranged attack bonus (Priest 3-6)
     if (catId === 'tal_priest_3_6_melee_ranged') {
       if (ab.subChoice === 'melee') {
         meleeAttackBonus += 1;
-        meleeAttackEntries.push({ source: formatLedgerSource(ab), value: 1 });
+        meleeAttackEntries.push({ source: ab.name, value: 1 });
       }
       if (ab.subChoice === 'ranged') {
         rangedAttackBonus += 1;
-        rangedAttackEntries.push({ source: formatLedgerSource(ab), value: 1 });
+        rangedAttackEntries.push({ source: ab.name, value: 1 });
       }
     }
-
-    // Thief Backstab (+1 + half level extra weapon dice, plus +1 die per Backstab talent)
-    if (catId === 'feat_thief_backstab') {
-      backstabExtraDice += 1 + halfLevel;
-    }
-    if (catId === 'tal_thief_3_5_backstab') {
-      backstabExtraDice += 1;
-    }
-
-    // Spellcasting check bonuses (Priest 7-9, Wizard 3-7 cast_1)
+    if (catId === 'feat_thief_backstab') backstabExtraDice += 1 + halfLevel;
+    if (catId === 'tal_thief_3_5_backstab') backstabExtraDice += 1;
     if (catId === 'tal_priest_7_9_spellcasting') {
       spellcastBonus += 1;
-      spellcastEntries.push({ source: formatLedgerSource(ab), value: 1 });
+      spellcastEntries.push({ source: ab.name, value: 1 });
     }
     if (catId === 'tal_wizard_3_7_stat_or_cast' && ab.subChoice === 'cast_1') {
       spellcastBonus += 1;
-      spellcastEntries.push({ source: formatLedgerSource(ab), value: 1 });
+      spellcastEntries.push({ source: ab.name, value: 1 });
     }
-
-    // Signature Spell / Priest Blessing (Advantage on chosen spell)
     if (
       (catId === 'tal_wizard_8_9_signature_spell' || catId === 'tal_priest_2_blessing') &&
       ab.subChoice
     ) {
       advantagedSpellIds.add(ab.subChoice);
     }
+  });
+
+  // Equipped / Active Magic Items combat effects
+  inventory.forEach((item) => {
+    if (allowEquip && !item.equipped) return;
+    (item.effects || []).forEach((eff) => applyCombatEffect(eff, item.name));
   });
 
   return {
@@ -653,6 +775,34 @@ export const calcMaxEncumbrance = (rawData, stats, mods, systemConfig) => {
     totalSlots += conMod;
     ledger.push({ source: 'Hauler (CON Modifier)', value: conMod });
   }
+
+  const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
+
+  (rawData?.abilities || []).forEach((ab) => {
+    if (ab.isActive === false) return;
+    (ab.effects || []).forEach((eff) => {
+      if (eff.targetType === 'derivedStat' && eff.targetId === 'maxEncumbrance') {
+        const val = Number(eff.value) || 0;
+        if (val !== 0) {
+          totalSlots += val;
+          ledger.push({ source: ab.name, value: val });
+        }
+      }
+    });
+  });
+
+  (rawData?.inventory || []).forEach((item) => {
+    if (allowEquip && !item.equipped) return;
+    (item.effects || []).forEach((eff) => {
+      if (eff.targetType === 'derivedStat' && eff.targetId === 'maxEncumbrance') {
+        const val = Number(eff.value) || 0;
+        if (val !== 0) {
+          totalSlots += val;
+          ledger.push({ source: item.name, value: val });
+        }
+      }
+    });
+  });
 
   return { value: totalSlots, ledger };
 };
@@ -848,12 +998,24 @@ export const buildCombatWeapons = (rawData, context) => {
   return inventory
     .filter((item) => {
       const cat = (item.category || '').toLowerCase();
-      return cat === 'weapon' || cat === 'armor';
+      return cat === 'weapon' || cat === 'armor' || cat === 'magic item';
     })
     .map((item) => {
       const catLower = (item.category || '').toLowerCase();
 
-      // --- ARMOR / SHIELD ITEMS ---
+      // 1. Wondrous / Magic Item
+      if (catLower === 'magic item') {
+        const resolvedAbility = item.attackFormula
+          ? resolveRollFormula(item.attackFormula, rawData, context)
+          : '';
+        return {
+          ...item,
+          attackFormula: resolvedAbility,
+          attackDisplay: resolvedAbility || 'Activate',
+        };
+      }
+
+      // 2. Armor / Shield
       if (catLower === 'armor') {
         const armorMatch = (ref.armor || []).find(
           (a) => a.name.toLowerCase() === (item.name || '').toLowerCase(),
@@ -867,14 +1029,18 @@ export const buildCombatWeapons = (rawData, context) => {
         const baseAc = item.baseAc ?? armorMatch?.baseAc ?? null;
         const addsDex = Boolean(item.addsDex ?? armorMatch?.addsDex);
         const acBonus = Number(item.acBonus ?? armorMatch?.acBonus ?? 0);
+        const magicBonus = Number(item.magicBonus) || 0;
 
         let acDisplay = item.acText || armorMatch?.acText || '';
         const acLedger = [];
 
         if (baseAc !== null && baseAc !== undefined) {
-          const total = Number(baseAc) + (addsDex ? dexMod : 0);
+          const total = Number(baseAc) + (addsDex ? dexMod : 0) + magicBonus;
           acDisplay = `${total} AC`;
           acLedger.push({ source: `${item.name} Base`, value: Number(baseAc) });
+          if (magicBonus !== 0) {
+            acLedger.push({ source: 'Magic Enhancement', value: formatSigned(magicBonus) });
+          }
           if (addsDex && dexMod !== 0) {
             acLedger.push({ source: 'DEX Modifier', value: dexMod });
           }
@@ -892,7 +1058,6 @@ export const buildCombatWeapons = (rawData, context) => {
           acLedger,
         };
       }
-
       // --- WEAPON ITEMS ---
       const catalogMatch = (ref.weapons || []).find(
         (w) => w.name.toLowerCase() === (item.name || '').toLowerCase(),
@@ -933,14 +1098,18 @@ export const buildCombatWeapons = (rawData, context) => {
       );
       const masteryBonus = matchingMasteries.reduce((sum, m) => sum + m.bonus, 0);
 
-      // Build Attack Bonus & Itemized Ledger
-      let totalAttackMod = statMod + masteryBonus;
+      const magicBonus = Number(item.magicBonus) || 0;
+
+      // Attack Bonus & Ledger
+      let totalAttackMod = statMod + masteryBonus + magicBonus;
       const attackLedger = [{ source: `${statLabel} Modifier`, value: statMod }];
 
+      if (magicBonus !== 0) {
+        attackLedger.push({ source: `${item.name} (Magic)`, value: magicBonus });
+      }
       matchingMasteries.forEach((m) => {
         attackLedger.push({ source: m.source, value: m.bonus });
       });
-
       if (isMeleeCapable && !isRangedOnly) {
         totalAttackMod += bonuses.meleeAttackBonus;
         attackLedger.push(...bonuses.meleeAttackEntries);
@@ -952,14 +1121,16 @@ export const buildCombatWeapons = (rawData, context) => {
       const signedAttack = formatSigned(totalAttackMod);
       const attackFormula = `1d20${signedAttack}`.replace(/\+\s*-/g, '-');
 
-      // Build Damage Bonus & Itemized Ledger
-      let flatDamageBonus = masteryBonus;
+      // Damage Bonus, Elemental Dice & Ledger
+      let flatDamageBonus = masteryBonus + magicBonus;
       const damageLedger = [];
 
+      if (magicBonus !== 0) {
+        damageLedger.push({ source: `${item.name} (Magic)`, value: magicBonus });
+      }
       matchingMasteries.forEach((m) => {
         damageLedger.push({ source: m.source, value: m.bonus });
       });
-
       if (isMeleeCapable && !isRangedOnly) {
         flatDamageBonus += bonuses.meleeDamageBonus;
         damageLedger.push(...bonuses.meleeDamageEntries);
@@ -974,8 +1145,18 @@ export const buildCombatWeapons = (rawData, context) => {
         : [rawDamage, item.versatileDamage || catalogMatch?.versatileDamage || ''];
 
       const suffix = flatDamageBonus !== 0 ? formatSigned(flatDamageBonus) : '';
-      const damageFormula = `${oneHandDie}${suffix}`;
-      const versatileDamageFormula = twoHandDie ? `${twoHandDie}${suffix}` : '';
+      const bonusDie = String(item.bonusDamage || '').trim();
+      const bonusDieSuffix = bonusDie ? `+${bonusDie}` : '';
+
+      const damageFormula = `${oneHandDie}${suffix}${bonusDieSuffix}`;
+      const versatileDamageFormula = twoHandDie ? `${twoHandDie}${suffix}${bonusDieSuffix}` : '';
+
+      if (bonusDie) {
+        damageLedger.push({
+          source: item.bonusDamageType ? `Bonus (${item.bonusDamageType})` : 'Bonus Magic Damage',
+          value: `+${bonusDie}`,
+        });
+      }
 
       const hands =
         item.hands ||
@@ -1297,6 +1478,7 @@ export const buildAbilitiesList = (rawData, context = {}) => {
   });
 
   return existingAbilities.map((ab) => {
+    const originBadge = formatLedgerSource(ab);
     const catId = ab.catalogId || ab.id?.replace(/^ab_/, '');
     const tpl = templateMap.get(catId) || null;
     const maxUses = resolveAbilityMaxUses(ab, tpl, existingAbilities, rawData, context);
@@ -1314,6 +1496,7 @@ export const buildAbilitiesList = (rawData, context = {}) => {
 
     return {
       ...ab,
+      originBadge,
       uses: {
         current: clampedCurrent,
         max: maxUses,
@@ -1489,40 +1672,47 @@ const resolveConfigSubChoice = (ability, ancestryDef, classDef, rawData, systemC
   const ref = systemConfig?.referenceData || {};
   const catId = ability.catalogId || ability.id?.replace(/^ab_/, '');
 
-  // 1. Check Ancestry traits directly
+  // 1. Check Ancestry traits
   const matchedTrait = (ancestryDef?.traits || []).find(
     (t) => t.id === catId || t.name?.toLowerCase() === ability.name?.toLowerCase(),
   );
 
-  // 2. Check Class features directly
+  // 2. Check Class features
   const matchedFeature = !matchedTrait
     ? (classDef?.features || []).find(
         (f) => f.id === catId || f.name?.toLowerCase() === ability.name?.toLowerCase(),
       )
     : null;
 
-  // 3. Check Class talentTable directly
+  // 3. Check Class talent table
   const matchedTalentRow =
     !matchedTrait && !matchedFeature
-      ? (classDef?.talentTable || []).find((row) => {
-          const resolved = resolveTalentEntry(row, classDef, ref);
-          return (
-            resolved?.id === catId || resolved?.name?.toLowerCase() === ability.name?.toLowerCase()
-          );
-        })
+      ? (classDef?.talentTable || []).find(
+          (r) =>
+            (r.talentId || r.id) === catId || r.name?.toLowerCase() === ability.name?.toLowerCase(),
+        )
       : null;
 
-  // 4. Fallback to agnostic referenceData.abilities if needed
-  const matchedAgnostic =
+  // 4. Check Patron Boons, Corruption, Black Lotus & Universal Abilities
+  const allPatronBoons = (ref.patrons || []).flatMap((p) => p.boonTable || []);
+  const matchedSubTableOrCatalog =
     !matchedTrait && !matchedFeature && !matchedTalentRow
-      ? (ref.abilities || []).find((a) => a.id === catId)
+      ? [
+          ...allPatronBoons,
+          ...(ref.corruptionTable || []),
+          ...(ref.blackLotusTable || []),
+          ...(ref.abilities || []),
+        ].find(
+          (entry) =>
+            entry.id === catId || entry.name?.toLowerCase() === ability.name?.toLowerCase(),
+        )
       : null;
 
   const subCfg =
     matchedTrait?.subChoice ||
     matchedFeature?.subChoice ||
     matchedTalentRow?.subChoice ||
-    matchedAgnostic?.subChoice ||
+    matchedSubTableOrCatalog?.subChoice ||
     null;
 
   if (!subCfg) return null;
@@ -1541,32 +1731,31 @@ const resolveConfigSubChoice = (ability, ancestryDef, classDef, rawData, systemC
   }
 
   if (subCfg.sourcePool === 'availableClassSpells') {
-    const level = Math.max(1, Number(rawData?.descriptors?.level) || 1);
-    const knownCounts = classDef?.knownSpellsByLevel?.[String(level)] || [1, 0, 0, 0, 0];
-    const maxKnownTier = knownCounts.reduce((maxT, count, idx) => (count > 0 ? idx + 1 : maxT), 1);
-    const classLower = (classDef?.name || '').toLowerCase();
+    const ownedSpells = Array.isArray(rawData?.spells) ? rawData.spells : [];
+    const targetClassLower = String(subCfg.spellClass || classDef?.name || '').toLowerCase();
+    const maxTier = Math.max(1, Math.floor((Number(rawData?.descriptors?.level) || 1) / 2));
+    const options = (ref.spells || [])
+      .filter((sp) => {
+        if (subCfg.maxTier && Number(sp.level) > subCfg.maxTier) return false;
+        if (subCfg.halfLevelTier && Number(sp.level) > maxTier) return false;
+        if (
+          targetClassLower &&
+          !(sp.prerequisites?.descriptors?.class || [])
+            .map((c) => c.toLowerCase())
+            .includes(targetClassLower)
+        ) {
+          return false;
+        }
+        return !ownedSpells.some((owned) => (owned.catalogId || owned.name) === (sp.id || sp.name));
+      })
+      .map((sp) => ({
+        id: sp.id,
+        spellId: sp.id,
+        label: `[Tier ${sp.level}] ${sp.name}`,
+        detail: sp.description || '',
+      }));
 
-    return {
-      prompt: subCfg.prompt,
-      grantsSpell: true,
-      options: (ref.spells || [])
-        .filter(
-          (sp) =>
-            Number(sp.level) >= 1 &&
-            Number(sp.level) <= maxKnownTier &&
-            sp.id !== 'sp_turn_undead' &&
-            (sp.prerequisites?.descriptors?.class || [])
-              .map((c) => c.toLowerCase())
-              .includes(classLower) &&
-            !ownedSpells.some((owned) => (owned.catalogId || owned.name) === (sp.id || sp.name)),
-        )
-        .map((sp) => ({
-          id: sp.id,
-          label: `${sp.name} (Tier ${sp.level})`,
-          detail: sp.description || '',
-          spellId: sp.id,
-        })),
-    };
+    return { prompt: subCfg.prompt, options };
   }
 
   if (subCfg.sourcePool === 'weapons') {
@@ -1835,6 +2024,25 @@ export const resolveRest = (rawData, { actionConfig = {}, systemConfig = {} } = 
     return ab;
   });
 
+  const nextInventory = (rawData?.inventory || []).map((item) => {
+    if (
+      item?.uses &&
+      typeof item.uses === 'object' &&
+      item.uses.max !== undefined &&
+      Number(item.uses.current) < Number(item.uses.max)
+    ) {
+      recoveredAbilityNames.push(`${item.name} (${item.uses.label || 'Charges'})`);
+      return {
+        ...item,
+        uses: {
+          ...item.uses,
+          current: Number(item.uses.max),
+        },
+      };
+    }
+    return item;
+  });
+
   // 4. Reroll Max HP and Current HP
   const rawLevel = rawData?.descriptors?.level;
   const parsedLevel = rawLevel !== undefined && rawLevel !== '' ? Number(rawLevel) : 1;
@@ -1873,6 +2081,20 @@ export const resolveRest = (rawData, { actionConfig = {}, systemConfig = {} } = 
 
     if (level >= 2) {
       for (let lvl = 2; lvl <= level; lvl += 1) {
+        nextAbilities.forEach((ab) => {
+          if (ab.isActive === false || !ab.extraHpDie) return;
+          const boonKey = `boon_${ab.id}`;
+          const rolled = rollBonusHpDie(ab.extraHpDie, classDef, ancestryDef);
+          nextHpRolls[boonKey] = rolled;
+          const label = ab.subChoiceLabel ? `${ab.name} (${ab.subChoiceLabel})` : ab.name;
+          levelRollBreakdown.push({
+            level: label,
+            label: `${label} (d${rolled.sides}${rolled.advantage ? ' adv' : ''})`,
+            total: rolled.total,
+            rolls: rolled.rolls,
+            advantage: rolled.advantage,
+          });
+        });
         const rolled = rollLevelHitDie(classDef, ancestryDef);
         nextHpRolls[String(lvl)] = rolled;
         levelRollBreakdown.push({
@@ -1898,6 +2120,7 @@ export const resolveRest = (rawData, { actionConfig = {}, systemConfig = {} } = 
     hpRolls: nextHpRolls,
     spells: nextSpells,
     abilities: nextAbilities,
+    inventory: nextInventory,
     resources: {
       ...(rawData.resources || {}),
       hp: {
@@ -2117,10 +2340,19 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
   };
 
   const buildAbilityCards = (ability, badgeLabel, prefix = 'Talent') => {
+    const grantMeta = [
+      ability.source && `Source: ${ability.source}`,
+      ability.grantedDate && `Granted ${ability.grantedDate}`,
+    ]
+      .filter(Boolean)
+      .join(' • ');
+
+    const detailParts = [ability.description || '', grantMeta].filter(Boolean);
+
     const cards = [
       {
         label: `${prefix ? `${prefix}: ` : ''}${ability.name}${ability.subChoiceLabel ? ` — ${ability.subChoiceLabel}` : ''}`,
-        detail: ability.description || '',
+        detail: detailParts.join(' — '),
         badge: badgeLabel,
       },
     ];
@@ -2331,6 +2563,12 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
       });
       prevTitle = currentTitle;
     }
+
+    ownedAbilities
+      .filter((ab) => !ab.isForced && !ab.slotKey && Number(ab.grantedAtLevel) === lvl)
+      .forEach((boon) => {
+        items.push(...buildAbilityCards(boon, boon.category || 'Boon', ''));
+      });
 
     if (lvl === 1) {
       if (classDef) {
@@ -2598,7 +2836,12 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
     });
   }
 
-  const remainingTalents = unslottedTalents.slice(unslottedCursor);
+  const remainingTalents = unslottedTalents
+    .slice(unslottedCursor)
+    .filter(
+      (ab) =>
+        ab.grantedAtLevel === undefined || ab.grantedAtLevel === null || ab.grantedAtLevel === '',
+    );
   if (remainingTalents.length > 0) {
     levelSections.push({
       id: 'amassed_talents',
@@ -2645,6 +2888,30 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
     pendingCount: totalPendingCount,
     languages: langSummary,
     sections: levelSections,
+  };
+};
+
+const syncMaxHpDelta = (prevData, nextState, systemConfig) => {
+  const conScore = Number(nextState.baseStats?.con ?? nextState.baseAttributes?.con ?? 10);
+  const conMod = calcModifier(conScore, systemConfig);
+
+  const prevMax = calcHitPoints(prevData, { mods: { con: conMod }, systemConfig }).maxHp;
+  const nextMax = calcHitPoints(nextState, { mods: { con: conMod }, systemConfig }).maxHp;
+
+  const prevHp = prevData.resources?.hp || { current: nextMax, max: nextMax };
+  const hpDelta = nextMax - prevMax;
+  const nextCurrent = Math.min(
+    nextMax,
+    Math.max(0, (prevHp.current ?? nextMax) + Math.max(0, hpDelta)),
+  );
+
+  return {
+    ...(nextState.resources || {}),
+    hp: {
+      ...prevHp,
+      current: nextCurrent,
+      max: nextMax,
+    },
   };
 };
 
@@ -2720,22 +2987,52 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
       name: talentTemplate.name,
       category: talentTemplate.category || 'Class Talent',
       source: talentTemplate.source || classDef?.name || 'Shadowdark',
+      costText: talentTemplate.costText || '',
       rollFormula: talentTemplate.rollFormula || '',
       description: talentTemplate.description || '',
       isActive: true,
       isForced: false,
+      ...(talentTemplate.statBonus ? { statBonus: talentTemplate.statBonus } : {}),
+      ...(Array.isArray(talentTemplate.effects) ? { effects: talentTemplate.effects } : {}),
+      ...(Array.isArray(talentTemplate.resistances)
+        ? { resistances: talentTemplate.resistances }
+        : {}),
+      ...(Array.isArray(talentTemplate.immunities)
+        ? { immunities: talentTemplate.immunities }
+        : {}),
+      ...(talentTemplate.extraHpDie ? { extraHpDie: talentTemplate.extraHpDie } : {}),
     };
 
-    return {
+    let nextHpRolls = prevData.hpRolls;
+    if (newAbility.extraHpDie) {
+      nextHpRolls = {
+        ...(prevData.hpRolls || {}),
+        [`boon_${newAbility.id}`]: rollBonusHpDie(newAbility.extraHpDie, classDef, ancestryDef),
+      };
+    }
+
+    const nextState = {
       ...prevData,
       abilities: [...(prevData.abilities || []), newAbility],
+      ...(nextHpRolls !== prevData.hpRolls ? { hpRolls: nextHpRolls } : {}),
     };
+
+    const hasHpImpact =
+      Boolean(newAbility.extraHpDie) ||
+      (newAbility.effects || []).some((e) => e.targetType === 'resource' && e.targetId === 'hp');
+
+    return hasHpImpact
+      ? { ...nextState, resources: syncMaxHpDelta(prevData, nextState, systemConfig) }
+      : nextState;
   }
 
-  // 3. Resolve Config-Defined Sub-Choice for Multi-Option Talents & Features
+  // 3. Resolve Config-Defined Sub-Choice for Multi-Option Talents, Features & Patron Boons
   if (action.type === 'talent_subchoice' && action.abilityId && action.choiceId) {
     let nextSpells = [...(prevData.spells || [])];
     let nextLanguages = { ...(prevData.languages || {}) };
+    let nextHpRolls = { ...(prevData.hpRolls || {}) };
+    let didHpChange = false;
+
     const commonLangs = (ref.languages?.common || []).map((l) =>
       typeof l === 'string' ? l : l.name,
     );
@@ -2793,21 +3090,41 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
         }
       }
 
+      if (chosenOpt?.extraHpDie) {
+        nextHpRolls[`boon_${ab.id}`] = rollBonusHpDie(chosenOpt.extraHpDie, classDef, ancestryDef);
+        didHpChange = true;
+      }
+
+      if (
+        (chosenOpt?.effects || []).some((e) => e.targetType === 'resource' && e.targetId === 'hp')
+      ) {
+        didHpChange = true;
+      }
+
       return {
         ...ab,
         subChoice: action.choiceId,
         subChoiceLabel: action.choiceLabel || chosenOpt?.label || action.choiceId,
         ...(chosenOpt?.statBonus ? { statBonus: chosenOpt.statBonus } : {}),
+        ...(Array.isArray(chosenOpt?.effects) ? { effects: chosenOpt.effects } : {}),
+        ...(Array.isArray(chosenOpt?.resistances) ? { resistances: chosenOpt.resistances } : {}),
+        ...(Array.isArray(chosenOpt?.immunities) ? { immunities: chosenOpt.immunities } : {}),
+        ...(chosenOpt?.extraHpDie ? { extraHpDie: chosenOpt.extraHpDie } : {}),
         ...(chosenOpt?.grantsTalentSlot ? { grantsTalentSlot: true } : {}),
       };
     });
 
-    return {
+    const nextState = {
       ...prevData,
       abilities: nextAbilities,
       spells: nextSpells,
       languages: nextLanguages,
+      ...(didHpChange ? { hpRolls: nextHpRolls } : {}),
     };
+
+    return didHpChange
+      ? { ...nextState, resources: syncMaxHpDelta(prevData, nextState, systemConfig) }
+      : nextState;
   }
 
   // 4. Pick an Unlocked Spell
@@ -2883,19 +3200,49 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
       category: categoryLabel,
       source: categoryLabel,
       rolledTable: chosenEntry.roll,
+      costText: chosenEntry.costText || '',
+      rollFormula: chosenEntry.rollFormula || '',
       description: chosenEntry.description || '',
       isActive: true,
       isForced: false,
+      ...(chosenEntry.statBonus ? { statBonus: chosenEntry.statBonus } : {}),
+      ...(Array.isArray(chosenEntry.effects) ? { effects: chosenEntry.effects } : {}),
+      ...(Array.isArray(chosenEntry.resistances) ? { resistances: chosenEntry.resistances } : {}),
+      ...(Array.isArray(chosenEntry.immunities) ? { immunities: chosenEntry.immunities } : {}),
+      ...(chosenEntry.extraHpDie ? { extraHpDie: chosenEntry.extraHpDie } : {}),
     };
 
+    const replacedAbility = (prevData.abilities || []).find((ab) => ab.slotKey === action.slotKey);
     const filteredAbilities = (prevData.abilities || []).filter(
       (ab) => ab.slotKey !== action.slotKey,
     );
 
-    return {
+    const nextHpRolls = { ...(prevData.hpRolls || {}) };
+    if (replacedAbility) {
+      delete nextHpRolls[`boon_${replacedAbility.id}`];
+    }
+    if (newAbility.extraHpDie) {
+      nextHpRolls[`boon_${newAbility.id}`] = rollBonusHpDie(
+        newAbility.extraHpDie,
+        classDef,
+        ancestryDef,
+      );
+    }
+
+    const hasHpImpact =
+      Boolean(newAbility.extraHpDie) ||
+      Boolean(replacedAbility?.extraHpDie) ||
+      (newAbility.effects || []).some((e) => e.targetType === 'resource' && e.targetId === 'hp');
+
+    const nextState = {
       ...prevData,
       abilities: [...filteredAbilities, newAbility],
+      ...(hasHpImpact ? { hpRolls: nextHpRolls } : {}),
     };
+
+    return hasHpImpact
+      ? { ...nextState, resources: syncMaxHpDelta(prevData, nextState, systemConfig) }
+      : nextState;
   }
 
   return prevData;

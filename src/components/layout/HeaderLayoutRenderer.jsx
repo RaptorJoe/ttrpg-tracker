@@ -140,6 +140,8 @@ export const HeaderLayoutRenderer = ({
                   onValueChange={(_, exactValue) => {
                     if (tracker.abilityId) {
                       widgetCallbacks?.onUpdateAbilityUses?.(tracker.abilityId, exactValue);
+                    } else if (tracker.itemId) {
+                      widgetCallbacks?.onUpdateAbilityUses?.(tracker.itemId, exactValue);
                     } else if (onResourceChange) {
                       onResourceChange(tracker.id, exactValue - tracker.currentValue);
                     }

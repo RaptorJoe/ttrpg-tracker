@@ -1,62 +1,59 @@
-import React, { useState, useMemo, useContext } from 'react';
+import React, { useContext, useMemo, useState } from 'react';
 import {
-  FiZap,
   FiPlus,
   FiTrash2,
+  FiZap,
   FiChevronDown,
   FiChevronUp,
-  FiX,
   FiCheckCircle,
   FiAlertCircle,
 } from 'react-icons/fi';
 import { ThemeContext } from '../contexts/ThemeContext';
 import { PipTracker } from './PipTracker';
-
-const formatOriginBadge = (ability) => {
-  const parts = [];
-  if (ability.slotKey) {
-    const lvlMatch = ability.slotKey.match(/^lvl_(\d+)_talent_(\d+)$/);
-    if (lvlMatch) {
-      const [, lvl, idx] = lvlMatch;
-      parts.push(idx === '1' && lvl === '1' ? 'Lv 1 Ambitious Talent' : `Lv ${lvl} Talent`);
-    } else if (ability.slotKey.startsWith('bonus_talent_')) {
-      parts.push('Bonus Talent');
-    }
-  } else if (ability.source) {
-    parts.push(ability.source);
-  }
-
-  if (ability.rolled2d6) {
-    parts.push(`2d6: ${ability.rolled2d6}`);
-  }
-  return parts.join(' • ');
-};
+import {
+  buildEffectTargetCatalog,
+  summarizeEffectChip,
+} from '../components/common/MechanicalEffectBuilder';
+import { AddAbilityModal } from '../components/common/AddAbilityModal';
 
 const AbilityCard = ({
   ability,
   abilityId,
+  targetLabelMap = {},
   isPendingChoice = false,
   isCompactMode = false,
   colorTheme = 'var(--theme-color)',
-  onToggleAbility,
-  onDeleteAbility,
+  onRemoveAbility,
   onUpdateAbilityUses,
   onTrigger,
 }) => {
   const [isExpanded, setIsExpanded] = useState(!isCompactMode);
 
   const isPermanent =
-    Boolean(ability.isForced) ||
-    Boolean(ability.slotKey) ||
-    ['Class Talent', 'Class Feature', 'Ancestry Trait'].includes(ability.category);
+    Boolean(ability.isPermanent) || Boolean(ability.isForced) || Boolean(ability.slotKey);
 
   const hasDailyUses = Boolean(ability.uses && Number(ability.uses.max) > 0);
   const currentUses = hasDailyUses ? Math.max(0, Number(ability.uses.current) || 0) : 0;
   const maxUses = hasDailyUses ? Math.max(1, Number(ability.uses.max) || 1) : 0;
 
-  const isActive = hasDailyUses ? currentUses > 0 : isPermanent || ability.isActive !== false;
-  const originLabel = formatOriginBadge(ability);
+  const isActive = hasDailyUses ? currentUses > 0 : ability.isActive !== false;
+  const isCurse = (ability.category || '').toLowerCase() === 'curse';
+  const originLabel = ability.originBadge || ability.source || ability.category || '';
   const alertColor = 'var(--color-debuff, #e53935)';
+  const stripeColor = isPendingChoice || isCurse ? alertColor : colorTheme;
+
+  const statBonusChips = Object.entries(ability.statBonus || {}).map(([attrId, val]) =>
+    summarizeEffectChip({ targetType: 'attribute', targetId: attrId, value: val }, targetLabelMap),
+  );
+
+  const effectChips = Array.from(
+    new Set([
+      ...statBonusChips,
+      ...(ability.effects || []).map((e) => summarizeEffectChip(e, targetLabelMap)),
+      ...(ability.resistances || []).map((r) => `Resist: ${r}`),
+      ...(ability.immunities || []).map((im) => `Immune: ${im}`),
+    ]),
+  ).filter(Boolean);
 
   const handleRoll = (e) => {
     e.stopPropagation();
@@ -73,7 +70,7 @@ const AbilityCard = ({
     <div
       style={{
         border: `1px solid ${isPendingChoice ? alertColor : 'var(--border-color)'}`,
-        borderLeft: `4px solid ${isPendingChoice ? alertColor : colorTheme}`,
+        borderLeft: `4px solid ${stripeColor}`,
         borderRadius: 'var(--radius-md)',
         backgroundColor: 'var(--bg-surface)',
         opacity: isActive ? 1 : 0.65,
@@ -94,16 +91,8 @@ const AbilityCard = ({
           flexWrap: 'wrap',
         }}
       >
-        {/* Left: Title, Origin/Level, Selection Pill & Description */}
         <div style={{ flex: '1 1 240px', minWidth: 0 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              flexWrap: 'wrap',
-            }}
-          >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span
               style={{
                 fontSize: isCompactMode ? '0.98rem' : '1.05rem',
@@ -138,9 +127,9 @@ const AbilityCard = ({
                   fontWeight: 'bold',
                   padding: '2px 7px',
                   borderRadius: '4px',
-                  backgroundColor: `${colorTheme}18`,
-                  border: `1px solid ${colorTheme}`,
-                  color: colorTheme,
+                  backgroundColor: `${stripeColor}18`,
+                  border: `1px solid ${stripeColor}`,
+                  color: stripeColor,
                 }}
               >
                 {ability.costText}
@@ -148,19 +137,34 @@ const AbilityCard = ({
             )}
 
             {ability.description && (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  color: 'var(--text-secondary)',
-                }}
-              >
+              <span style={{ display: 'inline-flex', color: 'var(--text-secondary)' }}>
                 {isExpanded ? <FiChevronUp size={15} /> : <FiChevronDown size={15} />}
               </span>
             )}
           </div>
 
-          {/* Advancement Sub-Choice Selection Display */}
-          {ability.subChoiceLabel && (
+          {effectChips.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '6px' }}>
+              {effectChips.map((chip, idx) => (
+                <span
+                  key={idx}
+                  style={{
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    backgroundColor: `${stripeColor}16`,
+                    border: `1px solid ${stripeColor}66`,
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  {chip}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {effectChips.length === 0 && ability.subChoiceLabel && (
             <div
               style={{
                 marginTop: '6px',
@@ -203,16 +207,36 @@ const AbilityCard = ({
           )}
         </div>
 
-        {/* Right: Roll Button, Optional Toggle (Custom Stances Only) & Delete (Custom Only) */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
             flexShrink: 0,
+            flexWrap: 'wrap',
           }}
           onClick={(e) => e.stopPropagation()}
         >
+          {hasDailyUses && (
+            <div
+              style={{
+                border: '1px solid var(--border-color)',
+                borderRadius: 'var(--radius-sm)',
+                overflow: 'hidden',
+              }}
+            >
+              <PipTracker
+                label={`Uses (${currentUses}/${maxUses})`}
+                currentValue={currentUses}
+                maxValue={maxUses}
+                colorTheme={stripeColor}
+                onValueChange={(_, nextVal) =>
+                  onUpdateAbilityUses && onUpdateAbilityUses(abilityId, nextVal)
+                }
+              />
+            </div>
+          )}
+
           {ability.rollFormula && onTrigger && (
             <button
               type='button'
@@ -225,7 +249,7 @@ const AbilityCard = ({
                 padding: '5px 10px',
                 borderRadius: 'var(--radius-sm)',
                 border: 'none',
-                backgroundColor: colorTheme,
+                backgroundColor: stripeColor,
                 color: '#fff',
                 fontWeight: 'bold',
                 fontSize: '0.82rem',
@@ -236,53 +260,12 @@ const AbilityCard = ({
               <span>{ability.rollFormula}</span>
             </button>
           )}
-          {hasDailyUses && (
-            <div
-              title={`${currentUses} of ${maxUses} uses remaining (restores on rest)`}
-              style={{
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--radius-sm)',
-                overflow: 'hidden',
-              }}
-            >
-              <PipTracker
-                label={`Uses (${currentUses}/${maxUses})`}
-                currentValue={currentUses}
-                maxValue={maxUses}
-                colorTheme={colorTheme}
-                onValueChange={(_, nextVal) =>
-                  onUpdateAbilityUses && onUpdateAbilityUses(abilityId, nextVal)
-                }
-              />
-            </div>
-          )}
-          {!isPermanent && onToggleAbility && (
-            <label
-              title={isActive ? 'Active' : 'Inactive'}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                fontSize: '0.78rem',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
-            >
-              <input
-                type='checkbox'
-                checked={isActive}
-                onChange={(e) => onToggleAbility(abilityId, e.target.checked)}
-                style={{ width: '16px', height: '16px', cursor: 'pointer' }}
-              />
-              <span>Active</span>
-            </label>
-          )}
 
-          {!isPermanent && onDeleteAbility && (
+          {!isPermanent && onRemoveAbility && (
             <button
               type='button'
-              onClick={() => onDeleteAbility(abilityId)}
-              title='Remove Ability'
+              onClick={() => onRemoveAbility(abilityId)}
+              title='Remove Boon / Ability'
               aria-label={`Remove ${ability.name}`}
               style={{
                 display: 'inline-flex',
@@ -323,25 +306,19 @@ const AbilityCard = ({
 
 export const Abilities = ({
   data = [],
+  characterData = {},
   uiData = null,
   systemConfig = {},
   colorTheme = 'var(--theme-color)',
   onAddAbility,
-  onToggleAbility,
-  onDeleteAbility,
+  onRemoveAbility,
   onUpdateAbilityUses,
   onTrigger,
 }) => {
   const { isCompactMode } = useContext(ThemeContext) || {};
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [selectedCatalogId, setSelectedCatalogId] = useState('');
-  const [customForm, setCustomForm] = useState({
-    name: '',
-    category: 'Boon',
-    costText: '',
-    rollFormula: '',
-    description: '',
-  });
+
+  const currentLevel = Math.max(1, Number(characterData?.descriptors?.level) || 1);
 
   const abilities = useMemo(
     () =>
@@ -349,7 +326,6 @@ export const Abilities = ({
     [data],
   );
 
-  // Detect any abilities that still have an unresolved choice in Advancement
   const pendingAbilityIds = useMemo(() => {
     const ids = new Set();
     const sections = uiData?.computedData?.advancement?.sections || [];
@@ -358,55 +334,13 @@ export const Abilities = ({
         if (!item?.isPending) return;
         const firstPayload =
           item.controls?.selector?.options?.[0]?.payload || item.controls?.buttons?.[0]?.payload;
-        if (firstPayload?.abilityId) {
-          ids.add(firstPayload.abilityId);
-        }
+        if (firstPayload?.abilityId) ids.add(firstPayload.abilityId);
       });
     });
     return ids;
   }, [uiData]);
 
-  // Agnostic abilities from referenceData.abilities
-  const agnosticCatalog = useMemo(
-    () => systemConfig?.referenceData?.abilities || [],
-    [systemConfig],
-  );
-
-  const handleAddFromCatalog = () => {
-    const template = agnosticCatalog.find((a) => a.id === selectedCatalogId);
-    if (!template || !onAddAbility) return;
-    onAddAbility({
-      ...template,
-      catalogId: template.id,
-      isActive: true,
-      isForced: false,
-    });
-    setSelectedCatalogId('');
-    setIsAddOpen(false);
-  };
-
-  const handleAddCustom = (e) => {
-    e.preventDefault();
-    if (!customForm.name.trim() || !onAddAbility) return;
-    onAddAbility({
-      name: customForm.name.trim(),
-      category: customForm.category.trim() || 'Custom',
-      source: 'Custom',
-      costText: customForm.costText.trim(),
-      rollFormula: customForm.rollFormula.trim(),
-      description: customForm.description.trim(),
-      isActive: true,
-      isForced: false,
-    });
-    setCustomForm({
-      name: '',
-      category: 'Boon',
-      costText: '',
-      rollFormula: '',
-      description: '',
-    });
-    setIsAddOpen(false);
-  };
+  const { labelMap } = useMemo(() => buildEffectTargetCatalog(systemConfig), [systemConfig]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-sm)' }}>
@@ -418,16 +352,9 @@ export const Abilities = ({
           gap: 'var(--spacing-sm)',
         }}
       >
-        <span
-          style={{
-            fontSize: '0.85rem',
-            fontWeight: 'bold',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          Talents & Features ({abilities.length})
+        <span style={{ fontSize: '0.85rem', fontWeight: 'bold', color: 'var(--text-secondary)' }}>
+          Talents, Boons &amp; Features ({abilities.length})
         </span>
-
         {onAddAbility && (
           <button
             type='button'
@@ -436,7 +363,7 @@ export const Abilities = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px',
+              gap: '5px',
               backgroundColor: colorTheme,
               color: '#fff',
               border: 'none',
@@ -461,7 +388,7 @@ export const Abilities = ({
             fontStyle: 'italic',
           }}
         >
-          No talents or features recorded yet.
+          No talents, boons, or features recorded yet.
         </div>
       ) : (
         abilities.map((ab, idx) => {
@@ -471,11 +398,11 @@ export const Abilities = ({
               key={abId}
               ability={ab}
               abilityId={abId}
+              targetLabelMap={labelMap}
               isPendingChoice={pendingAbilityIds.has(ab.id)}
               isCompactMode={isCompactMode}
               colorTheme={colorTheme}
-              onToggleAbility={onToggleAbility}
-              onDeleteAbility={onDeleteAbility}
+              onRemoveAbility={onRemoveAbility}
               onUpdateAbilityUses={onUpdateAbilityUses}
               onTrigger={onTrigger}
             />
@@ -483,176 +410,14 @@ export const Abilities = ({
         })
       )}
 
-      {isAddOpen && (
-        <div
-          onClick={() => setIsAddOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.65)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 2000,
-            padding: 'var(--spacing-md)',
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              backgroundColor: 'var(--bg-panel)',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-md)',
-              width: '100%',
-              maxWidth: '480px',
-              padding: 'var(--spacing-md)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 'var(--spacing-md)',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
-              <h3 style={{ margin: 0, color: 'var(--text-primary)' }}>
-                Add Boon or Custom Ability
-              </h3>
-              <button
-                type='button'
-                onClick={() => setIsAddOpen(false)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--text-secondary)',
-                  cursor: 'pointer',
-                }}
-              >
-                <FiX size={20} />
-              </button>
-            </div>
-
-            {agnosticCatalog.length > 0 && (
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <select
-                  value={selectedCatalogId}
-                  onChange={(e) => setSelectedCatalogId(e.target.value)}
-                  style={{
-                    flex: 1,
-                    padding: '8px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-color)',
-                    backgroundColor: 'var(--bg-app)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <option value=''>Select a universal boon/ability...</option>
-                  {agnosticCatalog.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type='button'
-                  disabled={!selectedCatalogId}
-                  onClick={handleAddFromCatalog}
-                  style={{
-                    padding: '8px 14px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: 'none',
-                    backgroundColor: colorTheme,
-                    color: '#fff',
-                    fontWeight: 'bold',
-                    cursor: selectedCatalogId ? 'pointer' : 'not-allowed',
-                    opacity: selectedCatalogId ? 1 : 0.5,
-                  }}
-                >
-                  Add
-                </button>
-              </div>
-            )}
-
-            <form
-              onSubmit={handleAddCustom}
-              style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
-            >
-              <input
-                type='text'
-                required
-                placeholder='Custom Ability / Boon Name'
-                value={customForm.name}
-                onChange={(e) => setCustomForm((p) => ({ ...p, name: e.target.value }))}
-                style={{
-                  padding: '8px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: 'var(--bg-app)',
-                  color: 'var(--text-primary)',
-                }}
-              />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <input
-                  type='text'
-                  placeholder='Usage / Cost (e.g., 1/Day)'
-                  value={customForm.costText}
-                  onChange={(e) => setCustomForm((p) => ({ ...p, costText: e.target.value }))}
-                  style={{
-                    padding: '8px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-color)',
-                    backgroundColor: 'var(--bg-app)',
-                    color: 'var(--text-primary)',
-                  }}
-                />
-                <input
-                  type='text'
-                  placeholder='Roll Formula (e.g., 1d20+WIS_MOD)'
-                  value={customForm.rollFormula}
-                  onChange={(e) => setCustomForm((p) => ({ ...p, rollFormula: e.target.value }))}
-                  style={{
-                    padding: '8px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-color)',
-                    backgroundColor: 'var(--bg-app)',
-                    color: 'var(--text-primary)',
-                  }}
-                />
-              </div>
-              <textarea
-                rows='3'
-                placeholder='Rules description...'
-                value={customForm.description}
-                onChange={(e) => setCustomForm((p) => ({ ...p, description: e.target.value }))}
-                style={{
-                  padding: '8px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: 'var(--bg-app)',
-                  color: 'var(--text-primary)',
-                }}
-              />
-              <button
-                type='submit'
-                style={{
-                  padding: '8px 14px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: 'none',
-                  backgroundColor: colorTheme,
-                  color: '#fff',
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                }}
-              >
-                Create Custom Ability
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+      <AddAbilityModal
+        isOpen={isAddOpen}
+        currentLevel={currentLevel}
+        systemConfig={systemConfig}
+        colorTheme={colorTheme}
+        onClose={() => setIsAddOpen(false)}
+        onAddAbility={onAddAbility}
+      />
     </div>
   );
 };

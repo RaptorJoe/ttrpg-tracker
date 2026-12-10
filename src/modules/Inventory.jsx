@@ -24,6 +24,7 @@ import {
   calculateTotalBaseValue,
 } from '../utils/currencyUtils';
 import { ModalContext } from '../contexts/ModalContext';
+import { CustomEquipmentModal } from '../components/common/CustomEquipmentModal';
 
 const RESALE_TIERS = [
   { label: '100% (Full Value)', mult: 1 },
@@ -422,6 +423,7 @@ export const Inventory = ({
 }) => {
   const { openLedger } = useContext(ModalContext) || {};
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isCustomCreatorOpen, setIsCustomCreatorOpen] = useState(false);
   const [modalMode, setModalMode] = useState('catalog');
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilters, setCategoryFilters] = useState({});
@@ -1060,6 +1062,16 @@ export const Inventory = ({
               >
                 {vaultList.length + (totalStoredCoins > 0 ? 1 : 0)}
               </span>
+            </button>
+          )}
+          {onLootItem && (
+            <button
+              type='button'
+              className='interactive-item'
+              style={styles.addBtn}
+              onClick={() => setIsCustomCreatorOpen(true)}
+            >
+              + Custom Item / Magic Gear
             </button>
           )}
           <button
@@ -2191,6 +2203,16 @@ export const Inventory = ({
           </div>
         </div>
       )}
+      <CustomEquipmentModal
+        isOpen={isCustomCreatorOpen && Boolean(onLootItem)}
+        allowedKinds={['Gear', 'Weapon', 'Armor', 'Magic Item']}
+        defaultKind='Gear'
+        allowEquip={allowEquip}
+        systemConfig={systemConfig}
+        colorTheme={colorTheme}
+        onClose={() => setIsCustomCreatorOpen(false)}
+        onSave={(newItem, qty = 1) => onLootItem?.(newItem, qty)}
+      />
     </div>
   );
 };

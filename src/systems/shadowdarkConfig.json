@@ -130,7 +130,7 @@
     },
     {
       "id": "notes",
-      "label": "Journal",
+      "label": "Notes",
       "widgets": [
         {
           "id": "journal_notes",
@@ -2119,557 +2119,951 @@
         "immunities": []
       }
     ],
-    "weaponTraits": {
-    "Finesse": "Use your choice of Strength or Dexterity modifier for attack and damage rolls.",
-    "Versatile": "Can be wielded with one or two hands; uses the larger damage die when held in two hands.",
-    "Loading": "You must forgo moving to reload this weapon.",
-    "2H": "Requires two hands to attack with.",
-    "Thrown": "Can be thrown to make a ranged attack using the same ability modifier as a melee attack."
-    },
-    "weapons": [
-      {
-        "id": "wpn_bastard_sword",
-        "name": "Bastard sword",
-        "category": "Weapon",
-        "value": "10 gp",
-        "costCp": 1000,
-        "type": "Melee",
-        "range": "Close",
-        "damage": "1d8/1d10",
-        "damageType": "Physical",
-        "slots": 2,
-        "properties": [
-          "Versatile",
-          "2 slots"
-        ],
-        "rollFormula": "1d20+STR_MOD",
-        "description": "Melee weapon (Close). Deals 1d8 damage one-handed or 1d10 two-handed (Versatile). Occupies 2 gear slots."
-      },
-      {
-        "id": "wpn_club",
-        "name": "Club",
-        "category": "Weapon",
-        "value": "5 cp",
-        "costCp": 5,
-        "type": "Melee",
-        "range": "Close",
-        "damage": "1d4",
-        "damageType": "Physical",
-        "properties": [],
-        "rollFormula": "1d20+STR_MOD",
-        "description": "Simple melee bludgeon (Close). Deals 1d4 damage."
-      },
-      {
-        "id": "wpn_crossbow",
-        "name": "Crossbow",
-        "category": "Weapon",
-        "value": "8 gp",
-        "costCp": 800,
-        "type": "Ranged",
-        "range": "Far",
-        "damage": "1d6",
-        "damageType": "Physical",
-        "properties": [
-          "2H",
-          "Loading"
-        ],
-        "rollFormula": "1d20+DEX_MOD",
-        "description": "Ranged weapon (Far). Deals 1d6 damage. Two-handed (2H) and Loading (L: must forgo moving to reload)."
-      },
-      {
-        "id": "wpn_dagger",
-        "name": "Dagger",
-        "category": "Weapon",
-        "value": "1 gp",
-        "costCp": 100,
-        "type": "Melee/Ranged",
-        "range": "Close/Near",
-        "damage": "1d4",
-        "damageType": "Physical",
-        "properties": [
-          "Finesse",
-          "Thrown"
-        ],
-        "rollFormula": "1d20+MAX(STR_MOD,DEX_MOD)",
-        "description": "Melee or Ranged weapon (Close/Near). Deals 1d4 damage. Finesse (F: use STR or DEX) and Thrown (Th: throw to Near range)."
-      },
-      {
-        "id": "wpn_greataxe",
-        "name": "Greataxe",
-        "category": "Weapon",
-        "value": "10 gp",
-        "costCp": 1000,
-        "type": "Melee",
-        "range": "Close",
-        "damage": "1d8/1d10",
-        "damageType": "Physical",
-        "slots": 2,
-        "properties": [
-          "Versatile",
-          "2 slots"
-        ],
-        "rollFormula": "1d20+STR_MOD",
-        "description": "Melee weapon (Close). Deals 1d8 damage one-handed or 1d10 two-handed (Versatile). Occupies 2 gear slots."
-      },
-      {
-        "id": "wpn_greatsword",
-        "name": "Greatsword",
-        "category": "Weapon",
-        "value": "12 gp",
-        "costCp": 1200,
-        "type": "Melee",
-        "range": "Close",
-        "damage": "1d12",
-        "damageType": "Physical",
-        "slots": 2,
-        "properties": [
-          "2H",
-          "2 slots"
-        ],
-        "rollFormula": "1d20+STR_MOD",
-        "description": "Heavy two-handed melee blade (Close). Deals 1d12 damage. Two-handed (2H). Occupies 2 gear slots."
-      },
-      {
-        "id": "wpn_javelin",
-        "name": "Javelin",
-        "category": "Weapon",
-        "value": "5 sp",
-        "costCp": 50,
-        "type": "Melee/Ranged",
-        "range": "Close/Far",
-        "damage": "1d4",
-        "damageType": "Physical",
-        "properties": [
-          "Thrown"
-        ],
-        "rollFormula": "1d20+STR_MOD",
-        "description": "Melee or Ranged spear (Close/Far). Deals 1d4 damage. Thrown (Th: may throw to make a ranged attack using STR or DEX)."
-      },
-      {
-        "id": "wpn_longbow",
-        "name": "Longbow",
-        "category": "Weapon",
-        "value": "8 gp",
-        "costCp": 800,
-        "type": "Ranged",
-        "range": "Far",
-        "damage": "1d8",
-        "damageType": "Physical",
-        "properties": [
-          "2H"
-        ],
-        "rollFormula": "1d20+DEX_MOD",
-        "description": "Ranged bow (Far). Deals 1d8 damage. Two-handed (2H)."
-      },
-      {
-        "id": "wpn_longsword",
-        "name": "Longsword",
-        "category": "Weapon",
-        "value": "9 gp",
-        "costCp": 900,
-        "type": "Melee",
-        "range": "Close",
-        "damage": "1d8",
-        "damageType": "Physical",
-        "properties": [],
-        "rollFormula": "1d20+STR_MOD",
-        "description": "One-handed melee blade (Close). Deals 1d8 damage."
-      },
-      {
-        "id": "wpn_mace",
-        "name": "Mace",
-        "category": "Weapon",
-        "value": "5 gp",
-        "costCp": 500,
-        "type": "Melee",
-        "range": "Close",
-        "damage": "1d6",
-        "damageType": "Physical",
-        "properties": [],
-        "rollFormula": "1d20+STR_MOD",
-        "description": "One-handed flanged melee weapon (Close). Deals 1d6 damage."
-      },
-      {
-        "id": "wpn_shortbow",
-        "name": "Shortbow",
-        "category": "Weapon",
-        "value": "6 gp",
-        "costCp": 600,
-        "type": "Ranged",
-        "range": "Far",
-        "damage": "1d4",
-        "damageType": "Physical",
-        "properties": [
-          "2H"
-        ],
-        "rollFormula": "1d20+DEX_MOD",
-        "description": "Compact ranged bow (Far). Deals 1d4 damage. Two-handed (2H)."
-      },
-      {
-        "id": "wpn_shortsword",
-        "name": "Shortsword",
-        "category": "Weapon",
-        "value": "7 gp",
-        "costCp": 700,
-        "type": "Melee",
-        "range": "Close",
-        "damage": "1d6",
-        "damageType": "Physical",
-        "properties": [],
-        "rollFormula": "1d20+STR_MOD",
-        "description": "One-handed short melee blade (Close). Deals 1d6 damage."
-      },
-      {
-        "id": "wpn_spear",
-        "name": "Spear",
-        "category": "Weapon",
-        "value": "5 sp",
-        "costCp": 50,
-        "type": "Melee/Ranged",
-        "range": "Close/Near",
-        "damage": "1d6",
-        "damageType": "Physical",
-        "properties": [
-          "Thrown"
-        ],
-        "rollFormula": "1d20+STR_MOD",
-        "description": "Melee or Ranged polearm (Close/Near). Deals 1d6 damage. Thrown (Th: throw to Near range using STR or DEX)."
-      },
-      {
-        "id": "wpn_staff",
-        "name": "Staff",
-        "category": "Weapon",
-        "value": "5 sp",
-        "costCp": 50,
-        "type": "Melee",
-        "range": "Close",
-        "damage": "1d4",
-        "damageType": "Physical",
-        "properties": [
-          "2H"
-        ],
-        "rollFormula": "1d20+STR_MOD",
-        "description": "Two-handed wooden quarterstaff (Close). Deals 1d4 damage. Two-handed (2H)."
-      },
-      {
-        "id": "wpn_warhammer",
-        "name": "Warhammer",
-        "category": "Weapon",
-        "value": "10 gp",
-        "costCp": 1000,
-        "type": "Melee",
-        "range": "Close",
-        "damage": "1d10",
-        "damageType": "Physical",
-        "properties": [
-          "2H"
-        ],
-        "rollFormula": "1d20+STR_MOD",
-        "description": "Two-handed heavy hammer (Close). Deals 1d10 damage. Two-handed (2H)."
-      }
+"weaponTraits": {
+  "Breakable": "This weapon breaks on a natural 1 attack roll.",
+  "Charge": "You can only attack with this weapon after moving at least a near distance.",
+  "Devastating": "This weapon deals x4 damage on a critical hit and is then destroyed.",
+  "Finesse": "You may use your STR or DEX when attacking with this weapon.",
+  "Loading": "You must forgo moving to reload this weapon.",
+  "Mounted": "This weapon can only be wielded while mounted.",
+  "Obsidian": "Can be obsidian: +5 gp cost, gain Breakable, increase damage die one step.",
+  "Returning": "This weapon returns to the thrower.",
+  "Sniper": "You can stay hidden after attacking with this weapon.",
+  "Sundering": "When you are hit with a melee attack, you may destroy this weapon to negate all damage from the attack.",
+  "Thrown": "You may throw this weapon to make a ranged attack using STR or DEX.",
+  "2H": "You must use this weapon with two hands.",
+  "Versatile": "You can use this weapon with one or two hands. Use the higher damage die if you're wielding it with two.",
+  "Shuriken": "Can use as caltrops."
+},
+"armorTraits": {
+  "Carried": "This armor occupies one hand while using it.",
+  "Heavy": "You cannot swim while wearing this armor.",
+  "Loud": "You have DISADV on checks to move stealthily while wearing this armor.",
+  "Mount": "Mounts can wear this armor. The armor's properties affect the mount.",
+  "Restrictive": "You have DISADV on checks to swim while wearing this armor.",
+  "Sundering": "When you are hit with a melee attack, you may destroy this armor/shield to negate all damage from the attack."
+},
+"weapons": [
+  {
+    "id": "wpn_bastard_sword",
+    "name": "Bastard sword",
+    "category": "Weapon",
+    "value": "10 gp",
+    "costCp": 1000,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d8/1d10",
+    "damageType": "Physical",
+    "slots": 2,
+    "properties": ["Versatile", "2 slots"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Melee weapon (Close). Deals 1d8 damage one-handed or 1d10 two-handed (Versatile). Occupies 2 gear slots."
+  },
+  {
+    "id": "wpn_blowgun",
+    "name": "Blowgun",
+    "category": "Weapon",
+    "value": "5 gp",
+    "costCp": 500,
+    "type": "Ranged",
+    "range": "Near",
+    "damage": "1",
+    "damageType": "Physical",
+    "properties": ["Sniper"],
+    "rollFormula": "1d20+DEX_MOD",
+    "description": "Ranged weapon (Near). Deals 1 damage. Sniper (Sn: you can stay hidden after attacking with this weapon)."
+  },
+  {
+    "id": "wpn_boomerang",
+    "name": "Boomerang",
+    "category": "Weapon",
+    "value": "3 gp",
+    "costCp": 300,
+    "type": "Ranged",
+    "range": "Near",
+    "damage": "1d4",
+    "damageType": "Physical",
+    "properties": ["Returning", "Thrown"],
+    "rollFormula": "1d20+DEX_MOD",
+    "description": "Ranged throwing weapon (Near). Deals 1d4 damage. Returning (R: returns to the thrower) and Thrown (Th)."
+  },
+  {
+    "id": "wpn_chakram",
+    "name": "Chakram",
+    "category": "Weapon",
+    "value": "20 gp",
+    "costCp": 2000,
+    "type": "Ranged",
+    "range": "Near",
+    "damage": "1d6",
+    "damageType": "Physical",
+    "properties": ["Returning", "Thrown"],
+    "rollFormula": "1d20+DEX_MOD",
+    "description": "Ranged throwing disc (Near). Deals 1d6 damage. Returning (R: returns to the thrower) and Thrown (Th)."
+  },
+  {
+    "id": "wpn_club",
+    "name": "Club",
+    "category": "Weapon",
+    "value": "5 cp",
+    "costCp": 5,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d4",
+    "damageType": "Physical",
+    "properties": ["Obsidian"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Simple melee bludgeon (Close). Deals 1d4 damage. Can be obsidian (+5 gp cost, gain Breakable, increase damage die one step)."
+  },
+  {
+    "id": "wpn_crossbow",
+    "name": "Crossbow",
+    "category": "Weapon",
+    "value": "8 gp",
+    "costCp": 800,
+    "type": "Ranged",
+    "range": "Far",
+    "damage": "1d6",
+    "damageType": "Physical",
+    "properties": ["2H", "Loading"],
+    "rollFormula": "1d20+DEX_MOD",
+    "description": "Ranged weapon (Far). Deals 1d6 damage. Two-handed (2H) and Loading (L: must forgo moving to reload)."
+  },
+  {
+    "id": "wpn_dagger",
+    "name": "Dagger",
+    "category": "Weapon",
+    "value": "1 gp",
+    "costCp": 100,
+    "type": "Melee/Ranged",
+    "range": "Close/Near",
+    "damage": "1d4",
+    "damageType": "Physical",
+    "properties": ["Finesse", "Obsidian", "Thrown"],
+    "rollFormula": "1d20+MAX(STR_MOD,DEX_MOD)",
+    "description": "Melee or Ranged blade (Close/Near). Deals 1d4 damage. Finesse (F), Obsidian (O), and Thrown (Th)."
+  },
+  {
+    "id": "wpn_falchion",
+    "name": "Falchion",
+    "category": "Weapon",
+    "value": "12 gp",
+    "costCp": 1200,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d8",
+    "damageType": "Physical",
+    "properties": ["2H", "Finesse"],
+    "rollFormula": "1d20+MAX(STR_MOD,DEX_MOD)",
+    "description": "Two-handed curved melee blade (Close). Deals 1d8 damage. Two-handed (2H) and Finesse (F)."
+  },
+  {
+    "id": "wpn_greataxe",
+    "name": "Greataxe",
+    "category": "Weapon",
+    "value": "10 gp",
+    "costCp": 1000,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d8/1d10",
+    "damageType": "Physical",
+    "slots": 2,
+    "properties": ["Versatile", "2 slots"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Melee axe (Close). Deals 1d8 damage one-handed or 1d10 two-handed (Versatile). Occupies 2 gear slots."
+  },
+  {
+    "id": "wpn_greatsword",
+    "name": "Greatsword",
+    "category": "Weapon",
+    "value": "12 gp",
+    "costCp": 1200,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d12",
+    "damageType": "Physical",
+    "slots": 2,
+    "properties": ["2H", "2 slots"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Heavy two-handed melee blade (Close). Deals 1d12 damage. Two-handed (2H). Occupies 2 gear slots."
+  },
+  {
+    "id": "wpn_handaxe",
+    "name": "Handaxe",
+    "category": "Weapon",
+    "value": "2 gp",
+    "costCp": 200,
+    "type": "Melee/Ranged",
+    "range": "Close/Near",
+    "damage": "1d6",
+    "damageType": "Physical",
+    "properties": ["Finesse", "Thrown"],
+    "rollFormula": "1d20+MAX(STR_MOD,DEX_MOD)",
+    "description": "Melee or Ranged axe (Close/Near). Deals 1d6 damage. Finesse (F) and Thrown (Th)."
+  },
+  {
+    "id": "wpn_javelin",
+    "name": "Javelin",
+    "category": "Weapon",
+    "value": "5 sp",
+    "costCp": 50,
+    "type": "Melee/Ranged",
+    "range": "Close/Far",
+    "damage": "1d4",
+    "damageType": "Physical",
+    "properties": ["Thrown"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Melee or Ranged throwing spear (Close/Far). Deals 1d4 damage. Thrown (Th)."
+  },
+  {
+    "id": "wpn_lance",
+    "name": "Lance",
+    "category": "Weapon",
+    "value": "15 gp",
+    "costCp": 1500,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d12",
+    "damageType": "Physical",
+    "slots": 3,
+    "properties": ["Charge", "Devastating", "Mounted", "3 slots"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Mounted cavalry spear (Close). Deals 1d12 damage. Charge (C), Devastating (D: x4 damage on crit then destroyed), Mounted (M). Occupies 3 gear slots."
+  },
+  {
+    "id": "wpn_longbow",
+    "name": "Longbow",
+    "category": "Weapon",
+    "value": "8 gp",
+    "costCp": 800,
+    "type": "Ranged",
+    "range": "Far",
+    "damage": "1d8",
+    "damageType": "Physical",
+    "properties": ["2H"],
+    "rollFormula": "1d20+DEX_MOD",
+    "description": "Ranged war bow (Far). Deals 1d8 damage. Two-handed (2H)."
+  },
+  {
+    "id": "wpn_longsword",
+    "name": "Longsword",
+    "category": "Weapon",
+    "value": "9 gp",
+    "costCp": 900,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d8",
+    "damageType": "Physical",
+    "properties": [],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "One-handed melee blade (Close). Deals 1d8 damage."
+  },
+  {
+    "id": "wpn_mace",
+    "name": "Mace",
+    "category": "Weapon",
+    "value": "5 gp",
+    "costCp": 500,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d6",
+    "damageType": "Physical",
+    "properties": [],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "One-handed flanged melee weapon (Close). Deals 1d6 damage."
+  },
+  {
+    "id": "wpn_morningstar",
+    "name": "Morningstar",
+    "category": "Weapon",
+    "value": "5 gp",
+    "costCp": 500,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d6/1d8",
+    "damageType": "Physical",
+    "properties": ["Versatile"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Spiked melee bludgeon (Close). Deals 1d6 damage one-handed or 1d8 two-handed (Versatile)."
+  },
+  {
+    "id": "wpn_pike",
+    "name": "Pike",
+    "category": "Weapon",
+    "value": "10 gp",
+    "costCp": 1000,
+    "type": "Melee",
+    "range": "2x Close",
+    "damage": "1d10",
+    "damageType": "Physical",
+    "slots": 2,
+    "properties": ["2H", "2 slots"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Long two-handed polearm (2x Close reach). Deals 1d10 damage. Two-handed (2H). Occupies 2 gear slots."
+  },
+  {
+    "id": "wpn_rapier",
+    "name": "Rapier",
+    "category": "Weapon",
+    "value": "8 gp",
+    "costCp": 800,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d8",
+    "damageType": "Physical",
+    "properties": ["Breakable", "Finesse"],
+    "rollFormula": "1d20+MAX(STR_MOD,DEX_MOD)",
+    "description": "Slender dueling blade (Close). Deals 1d8 damage. Breakable (B: breaks on natural 1) and Finesse (F)."
+  },
+  {
+    "id": "wpn_razor_chain",
+    "name": "Razor chain",
+    "category": "Weapon",
+    "value": "12 gp",
+    "costCp": 1200,
+    "type": "Melee",
+    "range": "Near",
+    "damage": "1d6",
+    "damageType": "Physical",
+    "properties": ["Finesse"],
+    "rollFormula": "1d20+MAX(STR_MOD,DEX_MOD)",
+    "description": "Bladed melee chain with Near reach. Deals 1d6 damage. Finesse (F)."
+  },
+  {
+    "id": "wpn_sai",
+    "name": "Sai",
+    "category": "Weapon",
+    "value": "8 gp",
+    "costCp": 800,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d4",
+    "damageType": "Physical",
+    "properties": ["2H", "Finesse", "Sundering"],
+    "rollFormula": "1d20+MAX(STR_MOD,DEX_MOD)",
+    "description": "Paired martial parrying daggers (Close). Deals 1d4 damage. Two-handed (2H), Finesse (F), and Sundering (S: destroy to negate all damage from a melee hit)."
+  },
+  {
+    "id": "wpn_scimitar",
+    "name": "Scimitar",
+    "category": "Weapon",
+    "value": "8 gp",
+    "costCp": 800,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d6",
+    "damageType": "Physical",
+    "properties": ["Finesse"],
+    "rollFormula": "1d20+MAX(STR_MOD,DEX_MOD)",
+    "description": "Curved one-handed melee blade (Close). Deals 1d6 damage. Finesse (F)."
+  },
+  {
+    "id": "wpn_shortbow",
+    "name": "Shortbow",
+    "category": "Weapon",
+    "value": "6 gp",
+    "costCp": 600,
+    "type": "Ranged",
+    "range": "Far",
+    "damage": "1d4",
+    "damageType": "Physical",
+    "properties": ["2H"],
+    "rollFormula": "1d20+DEX_MOD",
+    "description": "Compact ranged bow (Far). Deals 1d4 damage. Two-handed (2H)."
+  },
+  {
+    "id": "wpn_shortsword",
+    "name": "Shortsword",
+    "category": "Weapon",
+    "value": "7 gp",
+    "costCp": 700,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d6",
+    "damageType": "Physical",
+    "properties": [],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "One-handed short melee blade (Close). Deals 1d6 damage."
+  },
+  {
+    "id": "wpn_shuriken",
+    "name": "Shuriken",
+    "category": "Weapon",
+    "value": "1 gp",
+    "costCp": 100,
+    "type": "Ranged",
+    "range": "Near",
+    "damage": "1d4",
+    "damageType": "Physical",
+    "properties": ["Shuriken"],
+    "rollFormula": "1d20+DEX_MOD",
+    "description": "Ranged throwing stars (Near). Deals 1d4 damage. Can also be used as caltrops."
+  },
+  {
+    "id": "wpn_sling",
+    "name": "Sling",
+    "category": "Weapon",
+    "value": "5 sp",
+    "costCp": 50,
+    "type": "Ranged",
+    "range": "Far",
+    "damage": "1d4",
+    "damageType": "Physical",
+    "properties": ["Loading"],
+    "rollFormula": "1d20+DEX_MOD",
+    "description": "Ranged leather sling (Far). Deals 1d4 damage. Loading (L: must forgo moving to reload)."
+  },
+  {
+    "id": "wpn_spear",
+    "name": "Spear",
+    "category": "Weapon",
+    "value": "5 sp",
+    "costCp": 50,
+    "type": "Melee/Ranged",
+    "range": "Close/Near",
+    "damage": "1d6",
+    "damageType": "Physical",
+    "properties": ["Obsidian", "Thrown"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Melee or Ranged polearm (Close/Near). Deals 1d6 damage. Obsidian (O) and Thrown (Th)."
+  },
+  {
+    "id": "wpn_staff",
+    "name": "Staff",
+    "category": "Weapon",
+    "value": "5 sp",
+    "costCp": 50,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d4",
+    "damageType": "Physical",
+    "properties": ["2H"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Two-handed wooden quarterstaff (Close). Deals 1d4 damage. Two-handed (2H)."
+  },
+  {
+    "id": "wpn_stave",
+    "name": "Stave",
+    "category": "Weapon",
+    "value": "2 gp",
+    "costCp": 200,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d6",
+    "damageType": "Physical",
+    "properties": ["2H", "Sundering"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Reinforced two-handed fighting staff (Close). Deals 1d6 damage. Two-handed (2H) and Sundering (S)."
+  },
+  {
+    "id": "wpn_strikes",
+    "name": "Strikes",
+    "category": "Weapon",
+    "value": "0 gp",
+    "costCp": 0,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d4",
+    "damageType": "Physical",
+    "slots": 0,
+    "properties": ["0 slots"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Unarmed martial strikes (Close). Deals 1d4 damage. Occupies 0 gear slots."
+  },
+  {
+    "id": "wpn_warhammer",
+    "name": "Warhammer",
+    "category": "Weapon",
+    "value": "10 gp",
+    "costCp": 1000,
+    "type": "Melee",
+    "range": "Close",
+    "damage": "1d10",
+    "damageType": "Physical",
+    "properties": ["2H"],
+    "rollFormula": "1d20+STR_MOD",
+    "description": "Two-handed heavy hammer (Close). Deals 1d10 damage. Two-handed (2H)."
+  },
+  {
+    "id": "wpn_whip",
+    "name": "Whip",
+    "category": "Weapon",
+    "value": "3 gp",
+    "costCp": 300,
+    "type": "Melee",
+    "range": "Near",
+    "damage": "1d4",
+    "damageType": "Physical",
+    "properties": ["Finesse"],
+    "rollFormula": "1d20+MAX(STR_MOD,DEX_MOD)",
+    "description": "Flexible melee lash with Near reach. Deals 1d4 damage. Finesse (F)."
+  }
+],
+"armor": [
+  {
+    "id": "arm_leather",
+    "name": "Leather armor",
+    "category": "Armor",
+    "value": "10 gp",
+    "costCp": 1000,
+    "slots": 1,
+    "baseAc": 11,
+    "addsDex": true,
+    "acBonus": 0,
+    "acText": "11 + DEX mod",
+    "properties": ["Mount"],
+    "description": "Sets AC to 11 + DEX modifier. Mount (M: mounts can wear this armor). Occupies 1 gear slot."
+  },
+  {
+    "id": "arm_chainmail",
+    "name": "Chainmail",
+    "category": "Armor",
+    "value": "60 gp",
+    "costCp": 6000,
+    "slots": 2,
+    "baseAc": 13,
+    "addsDex": true,
+    "acBonus": 0,
+    "acText": "13 + DEX mod",
+    "properties": ["Loud", "Mount", "Restrictive"],
+    "description": "Sets AC to 13 + DEX modifier. Loud (DISADV on stealth), Mount (M), and Restrictive (DISADV on swim). Occupies 2 gear slots."
+  },
+  {
+    "id": "arm_chainmail_mith",
+    "name": "Chainmail, mithral",
+    "category": "Armor",
+    "value": "240 gp",
+    "costCp": 24000,
+    "slots": 1,
+    "baseAc": 13,
+    "addsDex": true,
+    "acBonus": 0,
+    "acText": "13 + DEX mod",
+    "properties": ["Mount"],
+    "description": "Sets AC to 13 + DEX modifier without Loud or Restrictive penalties. Mount (M). Occupies 1 gear slot."
+  },
+  {
+    "id": "arm_plate_mail",
+    "name": "Plate mail",
+    "category": "Armor",
+    "value": "130 gp",
+    "costCp": 13000,
+    "slots": 3,
+    "baseAc": 15,
+    "addsDex": false,
+    "acBonus": 0,
+    "acText": "15",
+    "properties": ["Heavy", "Loud", "Mount"],
+    "description": "Sets AC to 15 (no DEX modifier). Heavy (cannot swim), Loud (DISADV on stealth), and Mount (M). Occupies 3 gear slots."
+  },
+  {
+    "id": "arm_plate_mail_mith",
+    "name": "Plate mail, mithral",
+    "category": "Armor",
+    "value": "520 gp",
+    "costCp": 52000,
+    "slots": 2,
+    "baseAc": 15,
+    "addsDex": false,
+    "acBonus": 0,
+    "acText": "15",
+    "properties": ["Mount"],
+    "description": "Sets AC to 15 (no DEX modifier) without Heavy or Loud penalties. Mount (M). Occupies 2 gear slots."
+  },
+  {
+    "id": "arm_round_shield",
+    "name": "Round shield",
+    "category": "Armor",
+    "value": "15 gp",
+    "costCp": 1500,
+    "slots": 1,
+    "baseAc": null,
+    "addsDex": false,
+    "acBonus": 2,
+    "acText": "+2",
+    "properties": ["Carried", "Sundering"],
+    "description": "Grants +2 bonus to AC. Carried (C: occupies one hand) and Sundering (S: destroy to negate all damage from a melee attack). Occupies 1 gear slot."
+  },
+  {
+    "id": "arm_round_shield_mith",
+    "name": "Round shield, mithral",
+    "category": "Armor",
+    "value": "60 gp",
+    "costCp": 6000,
+    "slots": 0,
+    "baseAc": null,
+    "addsDex": false,
+    "acBonus": 2,
+    "acText": "+2",
+    "properties": ["Carried", "Sundering"],
+    "description": "Grants +2 bonus to AC. Carried (C) and Sundering (S). Occupies 0 gear slots."
+  },
+  {
+    "id": "arm_shield",
+    "name": "Shield",
+    "category": "Armor",
+    "value": "10 gp",
+    "costCp": 1000,
+    "slots": 1,
+    "baseAc": null,
+    "addsDex": false,
+    "acBonus": 2,
+    "acText": "+2",
+    "properties": ["Carried"],
+    "description": "Grants +2 bonus to AC. Carried (C: occupies one hand). Occupies 1 gear slot."
+  },
+  {
+    "id": "arm_shield_mith",
+    "name": "Shield, mithral",
+    "category": "Armor",
+    "value": "40 gp",
+    "costCp": 4000,
+    "slots": 0,
+    "baseAc": null,
+    "addsDex": false,
+    "acBonus": 2,
+    "acText": "+2",
+    "properties": ["Carried"],
+    "description": "Grants +2 bonus to AC. Carried (C: occupies one hand). Occupies 0 gear slots."
+  }
+],
+"items": [
+  {
+    "id": "gear_arrows_20",
+    "name": "Arrows (20)",
+    "category": "Ammunition",
+    "value": "1 gp",
+    "costCp": 100,
+    "quantity": 20,
+    "perSlot": 20,
+    "description": "Ammunition for shortbows or longbows. Up to 20 arrows occupy 1 gear slot."
+  },
+  {
+    "id": "gear_backpack",
+    "name": "Backpack",
+    "category": "Adventuring Gear",
+    "value": "2 gp",
+    "costCp": 200,
+    "quantity": 1,
+    "description": "Holds all the gear you can carry. Don't lose it. First one free to carry (0 slots); additional backpacks take 1 slot each."
+  },
+  {
+    "id": "gear_ball_bearing",
+    "name": "Ball bearing",
+    "category": "Adventuring Gear",
+    "value": "1 gp",
+    "costCp": 100,
+    "quantity": 1,
+    "description": "A hefty marble of glossy metal. On a DC 12 DEX check, it rolls a near distance along a straight line. It triggers traps as if it were the footfalls of an adult human. Once it triggers a trap, it is lost or destroyed."
+  },
+  {
+    "id": "gear_bolas",
+    "name": "Bolas",
+    "category": "Adventuring Gear",
+    "value": "2 gp",
+    "costCp": 200,
+    "quantity": 1,
+    "description": "Near range, one target. DC 15 DEX to entangle a legged creature the size of a horse or smaller. On a success, the target's speed is reduced to close. It can free itself on its turn with a DC 15 STR or DEX check."
+  },
+  {
+    "id": "gear_caltrops",
+    "name": "Caltrops (one bag)",
+    "category": "Adventuring Gear",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 1,
+    "description": "Tiny, triangle-shaped iron spikes. Living creatures who step on caltrops take 1 damage and can only move at half speed for 10 rounds."
+  },
+  {
+    "id": "gear_candle_3",
+    "name": "Candle (3)",
+    "category": "Light Source",
+    "value": "5 cp",
+    "costCp": 5,
+    "quantity": 3,
+    "perSlot": 3,
+    "description": "Sheds light out to a close distance for 20 minutes of real time. Light can be hidden from outside observation behind a cloak or hand. Up to 3 candles occupy 1 gear slot."
+  },
+  {
+    "id": "gear_charcoal_jar",
+    "name": "Charcoal, jar",
+    "category": "Consumable",
+    "value": "1 gp",
+    "costCp": 100,
+    "quantity": 1,
+    "description": "One use. This powder leeches the poison out of an edible item, making it safe."
+  },
+  {
+    "id": "gear_coin",
+    "name": "Coin (100)",
+    "category": "Currency",
+    "value": "Varies",
+    "costCp": null,
+    "quantity": 100,
+    "description": "One gold piece (gp) is worth 10 silver pieces (sp) or 100 copper pieces (cp). Some call gold pieces \"draks,\" silver pieces \"drems,\" and copper pieces \"jibs.\" First 100 coins free to carry; each additional 100 occupies 1 slot."
+  },
+  {
+    "id": "gear_crossbow_bolts_20",
+    "name": "Crossbow bolts (20)",
+    "category": "Ammunition",
+    "value": "1 gp",
+    "costCp": 100,
+    "quantity": 20,
+    "perSlot": 20,
+    "description": "Ammunition for crossbows. Up to 20 bolts occupy 1 gear slot."
+  },
+  {
+    "id": "gear_crowbar",
+    "name": "Crowbar",
+    "category": "Adventuring Gear",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 1,
+    "description": "Grants ADV on checks to pry open stuck objects."
+  },
+  {
+    "id": "gear_flash_seed",
+    "name": "Flash seed",
+    "category": "Consumable",
+    "value": "1 gp",
+    "costCp": 100,
+    "quantity": 1,
+    "description": "A sulfurous seed the size of a peach pit that explodes in a flash of light when it strikes a hard surface. Dark-adapted creatures within near who see it must pass a DC 12 CON check or be blinded for 1 round."
+  },
+  {
+    "id": "gear_flask_bottle",
+    "name": "Flask or bottle",
+    "category": "Adventuring Gear",
+    "value": "3 sp",
+    "costCp": 30,
+    "quantity": 1,
+    "description": "Glass containers that hold one draught of liquid."
+  },
+  {
+    "id": "gear_flint_and_steel",
+    "name": "Flint and steel",
+    "category": "Adventuring Gear",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 1,
+    "description": "A small fire starter. With it, routine attempts to light a fire always succeed."
+  },
+  {
+    "id": "gear_gem",
+    "name": "Gem",
+    "category": "Treasure",
+    "value": "Varies",
+    "costCp": null,
+    "quantity": 1,
+    "perSlot": 10,
+    "description": "Gems come in numerous varieties and are very valuable. Up to 10 gems occupy 1 gear slot."
+  },
+  {
+    "id": "gear_glow_paste_jar",
+    "name": "Glow paste, jar",
+    "category": "Consumable",
+    "value": "2 gp",
+    "costCp": 200,
+    "quantity": 1,
+    "description": "Five uses of a clear, sticky paste that glows faintly green when exposed to air, leaving a subtle mark. Its dim glow lasts for one day."
+  },
+  {
+    "id": "gear_grappling_hook",
+    "name": "Grappling hook",
+    "category": "Adventuring Gear",
+    "value": "1 gp",
+    "costCp": 100,
+    "quantity": 1,
+    "description": "A rope anchor with three curved tines."
+  },
+  {
+    "id": "gear_holy_water_flask",
+    "name": "Holy water, flask",
+    "category": "Consumable",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 1,
+    "rollFormula": "2d4",
+    "description": "The blessed contents of one flask deals 2d4 damage to an undead creature."
+  },
+  {
+    "id": "gear_iron_spikes_10",
+    "name": "Iron spikes (10)",
+    "category": "Adventuring Gear",
+    "value": "1 gp",
+    "costCp": 100,
+    "quantity": 10,
+    "perSlot": 10,
+    "description": "Strong spikes with holes for threading rope. Can be hammered into hard materials. Up to 10 spikes occupy 1 gear slot."
+  },
+  {
+    "id": "gear_lantern",
+    "name": "Lantern",
+    "category": "Light Source",
+    "value": "5 gp",
+    "costCp": 500,
+    "quantity": 1,
+    "description": "Casts light to a double near distance. One flask of oil fuels it for an hour of real time. Has a shutter to hide the light."
+  },
+  {
+    "id": "gear_lantern_hook",
+    "name": "Lantern hook",
+    "category": "Adventuring Gear",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 1,
+    "description": "Connects to a belt and allows the hands-free use of a lantern."
+  },
+  {
+    "id": "gear_miners_putty_jar",
+    "name": "Miner's putty, jar",
+    "category": "Consumable",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 1,
+    "description": "A jar with three uses of a tacky brown putty. One glob is strong enough to bond 500 pounds of weight. After use, it dries and flakes off in one day."
+  },
+  {
+    "id": "gear_mirror",
+    "name": "Mirror",
+    "category": "Adventuring Gear",
+    "value": "10 gp",
+    "costCp": 1000,
+    "quantity": 1,
+    "description": "A small, polished mirror."
+  },
+  {
+    "id": "gear_net",
+    "name": "Net",
+    "category": "Adventuring Gear",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 1,
+    "description": "Close range, one target. DC 15 DEX to entrap a creature of human size or smaller. An entangled creature can make a DC 12 DEX check on its turn, escaping on a success."
+  },
+  {
+    "id": "gear_oil_flask",
+    "name": "Oil, flask",
+    "category": "Consumable",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 1,
+    "rollFormula": "1d4",
+    "description": "One flask covers a close area and burns for 4 rounds, dealing 1d4 damage each round. Also fuels a lantern for 1 hour."
+  },
+  {
+    "id": "gear_pole",
+    "name": "Pole",
+    "category": "Adventuring Gear",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 1,
+    "description": "Wooden, 10' long."
+  },
+  {
+    "id": "gear_rations_3",
+    "name": "Rations (3)",
+    "category": "Consumable",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 3,
+    "perSlot": 3,
+    "description": "One day of food and water supply for one person per ration. Up to 3 rations occupy 1 gear slot."
+  },
+  {
+    "id": "gear_rope_60",
+    "name": "Rope, 60'",
+    "category": "Adventuring Gear",
+    "value": "1 gp",
+    "costCp": 100,
+    "quantity": 1,
+    "description": "Hemp, 60' long."
+  },
+  {
+    "id": "gear_rope_morzo_silk",
+    "name": "Rope, morzo silk",
+    "category": "Adventuring Gear",
+    "value": "50 gp",
+    "costCp": 5000,
+    "quantity": 1,
+    "description": "A pencil-thin, 60' rope of tough morzo worm silk. It is immune to all damage except from a silvered or magical source."
+  },
+  {
+    "id": "gear_saddle",
+    "name": "Saddle",
+    "category": "Mount Gear",
+    "value": "30 gp",
+    "costCp": 3000,
+    "quantity": 1,
+    "slots": 1,
+    "description": "A rider on the mount wearing it has ADV on checks to stay mounted. First one free to carry on a mount (1 gear slot otherwise)."
+  },
+  {
+    "id": "gear_spear_thrower",
+    "name": "Spear-thrower",
+    "category": "Adventuring Gear",
+    "value": "2 gp",
+    "costCp": 200,
+    "quantity": 1,
+    "description": "When used to throw a spear, increase the spear's range to far."
+  },
+  {
+    "id": "gear_tallow_jar",
+    "name": "Tallow, jar",
+    "category": "Consumable",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 1,
+    "description": "One application of shiny yellow tallow. It can grease a door-sized object, a person, or close area, making it absurdly slippery. The effect lasts one day."
+  },
+  {
+    "id": "gear_torch",
+    "name": "Torch",
+    "category": "Light Source",
+    "value": "5 sp",
+    "costCp": 50,
+    "quantity": 1,
+    "description": "Sheds light to a near distance. Burns for one hour of real time."
+  },
+  {
+    "id": "gear_travelers_lamp",
+    "name": "Traveler's lamp",
+    "category": "Light Source",
+    "value": "10 gp",
+    "costCp": 1000,
+    "quantity": 1,
+    "description": "Burns one flask of oil a day. Provides enough meager light to see during hex travel in darkness (but not during combat/crawling rounds)."
+  },
+  {
+    "id": "gear_wagon",
+    "name": "Wagon",
+    "category": "Mount Gear",
+    "value": "120 gp",
+    "costCp": 12000,
+    "quantity": 1,
+    "slots": 15,
+    "description": "One per mount (15 gear slots; first one free to carry on mount). Mount moves 4 hexes a day during overland travel, can't carry a rider, and gains +15 gear slots."
+  },
+  {
+    "id": "gear_crawling_kit",
+    "name": "Crawling Kit",
+    "category": "Equipment Pack",
+    "value": "7 gp",
+    "costCp": 700,
+    "quantity": 1,
+    "slots": 7,
+    "contents": [
+      { "itemId": "gear_backpack", "quantity": 1, "slots": 0 },
+      { "itemId": "gear_flint_and_steel", "quantity": 1, "slots": 1 },
+      { "itemId": "gear_torch", "quantity": 2, "slots": 1 },
+      { "itemId": "gear_rations_3", "quantity": 3, "slots": 1 },
+      { "itemId": "gear_iron_spikes_10", "quantity": 10, "slots": 1 },
+      { "itemId": "gear_grappling_hook", "quantity": 1, "slots": 1 },
+      { "itemId": "gear_rope_60", "quantity": 1, "slots": 1 }
     ],
-    "armor":[
-      {
-        "id": "arm_leather",
-        "name": "Leather armor",
-        "category": "Armor",
-        "value": "10 gp",
-        "costCp": 1000,
-        "baseAc": 11,
-        "addsDex": true,
-        "acBonus": 0,
-        "acText": "11 + DEX mod",
-        "properties": [],
-        "description": "Sets AC to 11 + DEX modifier."
-      },
-      {
-        "id": "arm_chainmail",
-        "name": "Chainmail",
-        "category": "Armor",
-        "value": "60 gp",
-        "costCp": 6000,
-        "slots": 2,
-        "baseAc": 13,
-        "addsDex": true,
-        "acBonus": 0,
-        "acText": "13 + DEX mod",
-        "properties": [
-          "Disadv on stealth",
-          "Disadv on swim"
-        ],
-        "description": "Sets AC to 13 + DEX modifier. Imposes disadvantage on stealth and swim checks. Occupies 2 gear slots."
-      },
-      {
-        "id": "arm_plate_mail",
-        "name": "Plate Mail",
-        "category": "Armor",
-        "value": "130 gp",
-        "costCp": 13000,
-        "slots": 3,
-        "baseAc": 15,
-        "addsDex": false,
-        "acBonus": 0,
-        "acText": "15",
-        "properties": [
-          "No swim",
-          "Disadv on stealth"
-        ],
-        "description": "Sets AC to 15 (no DEX modifier). Cannot swim while wearing; imposes disadvantage on stealth checks. Occupies 3 gear slots."
-      },
-      {
-        "id": "arm_chainmail_mith",
-        "name": "Mithral Chainmail",
-        "category": "Armor",
-        "value": "240 gp",
-        "costCp": 24000,
-        "slots": 1,
-        "baseAc": 13,
-        "addsDex": true,
-        "acBonus": 0,
-        "acText": "13 + DEX mod",
-        "properties": [
-          
-        ],
-        "description": "Sets AC to 13 + DEX modifier. Occupies 1 gear slot."
-      },
-      {
-        "id": "arm_plate_mail_mith",
-        "name": "Mithral Plate Mail",
-        "category": "Armor",
-        "value": "520 gp",
-        "costCp": 52000,
-        "slots": 2,
-        "baseAc": 15,
-        "addsDex": false,
-        "acBonus": 0,
-        "acText": "15",
-        "properties": [
-        ],
-        "description": "Sets AC to 15 (no DEX modifier). Occupies 2 gear slots."
-      },
-      {
-        "id": "arm_shield",
-        "name": "Shield",
-        "category": "Armor",
-        "value": "10 gp",
-        "costCp": 1000,
-        "baseAc": null,
-        "addsDex": false,
-        "acBonus": 2,
-        "acText": "+2",
-        "properties": [
-          "Occupies one hand"
-        ],
-        "description": "Grants +2 bonus to AC. Occupies one hand and 1 gear slot."
-      }
-    ],
-    "items": [
-      {
-        "id": "gear_arrows_20",
-        "name": "Arrows (20)",
-        "category": "Ammunition",
-        "value": "1 gp",
-        "costCp": 100,
-        "quantity": 20,
-        "perSlot": 20,
-        "description": "Quiver of 20 arrows. Up to 20 arrows occupy 1 gear slot."
-      },
-      {
-        "id": "gear_backpack",
-        "name": "Backpack",
-        "category": "Adventuring Gear",
-        "value": "2 gp",
-        "costCp": 200,
-        "quantity": 1,
-        "description": "Holds gear. The first backpack carried takes up 0 gear slots (subsequent backpacks take 1 slot each)."
-      },
-      {
-        "id": "gear_caltrops",
-        "name": "Caltrops (one bag)",
-        "category": "Adventuring Gear",
-        "value": "5 sp",
-        "costCp": 50,
-        "quantity": 1,
-        "description": "A bag of sharp iron spikes scattered to slow or injure pursuers."
-      },
-      {
-        "id": "gear_crossbow_bolts_20",
-        "name": "Crossbow bolts (20)",
-        "category": "Ammunition",
-        "value": "1 gp",
-        "costCp": 100,
-        "quantity": 20,
-        "perSlot": 20,
-        "description": "Case of 20 crossbow bolts. Up to 20 bolts occupy 1 gear slot."
-      },
-      {
-        "id": "gear_crowbar",
-        "name": "Crowbar",
-        "category": "Adventuring Gear",
-        "value": "5 sp",
-        "costCp": 50,
-        "quantity": 1,
-        "description": "Iron prybar for forcing open doors, chests, and lids."
-      },
-      {
-        "id": "gear_flask_bottle",
-        "name": "Flask or bottle",
-        "category": "Adventuring Gear",
-        "value": "3 sp",
-        "costCp": 30,
-        "quantity": 1,
-        "description": "Glass or clay vessel for holding liquids."
-      },
-      {
-        "id": "gear_flint_and_steel",
-        "name": "Flint and steel",
-        "category": "Adventuring Gear",
-        "value": "5 sp",
-        "costCp": 50,
-        "quantity": 1,
-        "description": "A small fire starter. With it, routine attempts to light a fire always succeed."
-      },
-      {
-        "id": "gear_gem",
-        "name": "Gem",
-        "category": "Treasure",
-        "value": "Varies",
-        "costCp": null,
-        "quantity": 1,
-        "perSlot": 10,
-        "description": "Gems come in numerous varieties and are very valuable. Up to 10 gems occupy 1 gear slot."
-      },
-      {
-        "id": "gear_grappling_hook",
-        "name": "Grappling hook",
-        "category": "Adventuring Gear",
-        "value": "1 gp",
-        "costCp": 100,
-        "quantity": 1,
-        "description": "A rope anchor with three curved tines."
-      },
-      {
-        "id": "gear_iron_spikes_10",
-        "name": "Iron spikes (10)",
-        "category": "Adventuring Gear",
-        "value": "1 gp",
-        "costCp": 100,
-        "quantity": 10,
-        "perSlot": 10,
-        "description": "Strong spikes; each has a hole for threading rope. Can be hammered in with weapons or other iron spikes. Up to 10 spikes occupy 1 gear slot."
-      },
-      {
-        "id": "gear_lantern",
-        "name": "Lantern",
-        "category": "Light Source",
-        "value": "5 gp",
-        "costCp": 500,
-        "quantity": 1,
-        "description": "Casts light up to a double near distance. Requires oil. Has a shutter to hide the light."
-      },
-      {
-        "id": "gear_mirror",
-        "name": "Mirror",
-        "category": "Adventuring Gear",
-        "value": "10 gp",
-        "costCp": 1000,
-        "quantity": 1,
-        "description": "A small, polished mirror useful for peeking around corners or reflecting gaze attacks."
-      },
-      {
-        "id": "gear_oil_flask",
-        "name": "Oil, flask",
-        "category": "Consumable",
-        "value": "5 sp",
-        "costCp": 50,
-        "quantity": 1,
-        "description": "Fuels a lantern for one hour of real time. One flask covers a close area and burns for 4 rounds, dealing 1d4 damage each round."
-      },
-      {
-        "id": "gear_pole",
-        "name": "Pole",
-        "category": "Adventuring Gear",
-        "value": "5 sp",
-        "costCp": 50,
-        "quantity": 1,
-        "description": "Wooden pole, 10' long, for prodding floors, ceilings, and suspicious chests."
-      },
-      {
-        "id": "gear_rations_3",
-        "name": "Rations (3)",
-        "category": "Consumable",
-        "value": "5 sp",
-        "costCp": 50,
-        "quantity": 3,
-        "perSlot": 3,
-        "description": "Three days of food and water supply for one person. Up to 3 rations occupy 1 gear slot."
-      },
-      {
-        "id": "gear_rope_60",
-        "name": "Rope, 60'",
-        "category": "Adventuring Gear",
-        "value": "1 gp",
-        "costCp": 100,
-        "quantity": 1,
-        "description": "Hemp rope, 60' long."
-      },
-      {
-        "id": "gear_torch",
-        "name": "Torch",
-        "category": "Light Source",
-        "value": "5 sp",
-        "costCp": 50,
-        "quantity": 1,
-        "description": "Sheds light to a near distance. Burns for one hour of real time."
-      },
-      {
-        "id": "gear_crawling_kit",
-        "name": "Crawling Kit",
-        "category": "Equipment Pack",
-        "value": "7 gp",
-        "costCp": 700,
-        "quantity": 1,
-        "slots": 7,
-        "contents": [
-          {
-            "itemId": "gear_backpack",
-            "quantity": 1,
-            "slots": 0
-          },
-          {
-            "itemId": "gear_flint_and_steel",
-            "quantity": 1,
-            "slots": 1
-          },
-          {
-            "itemId": "gear_torch",
-            "quantity": 2,
-            "slots": 1
-          },
-          {
-            "itemId": "gear_rations_3",
-            "quantity": 3,
-            "slots": 1
-          },
-          {
-            "itemId": "gear_iron_spikes_10",
-            "quantity": 10,
-            "slots": 1
-          },
-          {
-            "itemId": "gear_grappling_hook",
-            "quantity": 1,
-            "slots": 1
-          },
-          {
-            "itemId": "gear_rope_60",
-            "quantity": 1,
-            "slots": 1
-          }
-        ],
-        "description": "Complete dungeon-delving starter pack: Backpack (free), Flint and steel, 2 Torches, 3 Rations, 10 Iron spikes, Grappling hook, and 60' Rope."
-      }
-    ],
+    "description": "Complete dungeon-delving starter pack: Backpack (free), Flint and steel, 2 Torches, 3 Rations, 10 Iron spikes, Grappling hook, and 60' Rope."
+  }
+],
     "ancestries": [
   {
     "id": "anc_dwarf",
@@ -4787,7 +5181,7 @@
           { "roll": "2", "talentId": "tal_roust_2_stat_reroll", "name": "Lucky Break", "description": "+1 to any stat and roll another talent." },
           { "roll": "3-6", "talentId": "tal_roust_3_6_prof", "name": "Quick Study", "description": "Gain the ability to wield a new weapon or armor." },
           { "roll": "7-9", "talentId": "tal_roust_7_9_two_stats", "name": "Versatile", "description": "+1 to any two stats (they can't be the same)." },
-          { "roll": "10-11", "talentId": "tal_roust_10_11_hp_die", "name": "Toughness", "description": "Roll an extra hit points die this level." },
+          { "roll": "10-11", "talentId": "tal_roust_10_11_hp_die", "name": "Toughness", "description": "Roll an extra hit points die this level.", "extraHpDie": "class" },
           { "roll": "12", "talentId": "tal_roust_12_spell", "name": "Arcane Dabbler", "description": "Learn any spell of a tier equal to half your level rounded down (min. 1). Cast it using that class's spellcasting stat." }
         ],
         "description": "Average laggards of no particular talent whose glint of bravery rises when their back is against a wall."
@@ -5969,237 +6363,1413 @@
       ]
     },
     "corruptionTable": [
-      { "roll": "1", "id": "cor_1_mad_certainty", "name": "Mad Certainty", "description": "You are immune to effects that target your mind or spirit, including The Chittering." },
-      { "roll": "2", "id": "cor_2_vicious_pseudopod", "name": "Vicious Pseudopod", "description": "Your pseudopod sprouts barbs. Increase its damage die by one step (reroll if its die is d12)." },
-      { "roll": "3", "id": "cor_3_segmented_pseudopod", "name": "Segmented Pseudopod", "description": "Your pseudopod's range increases to double near." },
-      { "roll": "4", "id": "cor_4_fish_gills", "name": "Fish Gills", "description": "You can breathe underwater." },
-      { "roll": "5", "id": "cor_5_dorsal_hump", "name": "Dorsal Hump", "description": "You permanently gain 1d6 hit points." },
-      { "roll": "6", "id": "cor_6_thickened_skin", "name": "Thickened Skin", "description": "You gain +1 to your armor class." },
-      { "roll": "7", "id": "cor_7_fish_eyes", "name": "Fish Eyes", "description": "You cannot be surprised (goblins reroll)." },
-      { "roll": "8", "id": "cor_8_abominable_hunger", "name": "Abominable Hunger", "description": "Once a day, regain 2d6 HP by devouring humanoid flesh. +1 use each time rolled." },
-      { "roll": "9", "id": "cor_9_creepy_stillness", "name": "Creepy Stillness", "description": "You gain ADV on DEX checks to hide and sneak." },
-      { "roll": "10", "id": "cor_10_evolution", "name": "Evolution", "description": "Distribute +3 points between your stats and HP." }
-    ],
-    "blackLotusTable": [
-      { "roll": "1", "id": "lotus_1_twin_petals", "name": "Twin Petals", "description": "Gain two Black Lotus talents (reroll further 1s this instance)." },
-      { "roll": "2", "id": "lotus_2_paralytic_strike", "name": "Paralytic Strike", "description": "1/day, paralyze a target of LV 9 or less for 1d4 rounds when you damage it with a weapon." },
-      { "roll": "3", "id": "lotus_3_serpent_reflexes", "name": "Serpent Reflexes", "description": "You have advantage on Dexterity checks to avoid entrapment or injury." },
-      { "roll": "4", "id": "lotus_4_twin_blade_ward", "name": "Twin Blade Ward", "description": "You gain +1 to your AC when wielding a melee weapon in each hand." },
-      { "roll": "5", "id": "lotus_5_lotus_vitality", "name": "Lotus Vitality", "description": "You gain an additional hit points die." },
-      { "roll": "6", "id": "lotus_6_lethal_ambush", "name": "Lethal Ambush", "description": "You deal triple damage with your Assassinate talent." },
-      { "roll": "7", "id": "lotus_7_dread_aura", "name": "Dread Aura", "description": "When enemies who can see you make a morale check, the DC is 18 instead of 15." },
-      { "roll": "8", "id": "lotus_8_water_strider", "name": "Water Strider", "description": "1/day, you can walk on water as if it were solid for 1d4 rounds." },
-      { "roll": "9", "id": "lotus_9_lotus_slumber", "name": "Lotus Slumber", "description": "1/day, choose a living creature of LV 5 or less you can see within near; it must pass a DC 15 CON check or fall asleep." },
-      { "roll": "10", "id": "lotus_10_spider_climb", "name": "Shadow Climb", "description": "1/day, you can walk on sheer surfaces such as walls for 1d4 rounds." },
-      { "roll": "11", "id": "lotus_11_keen_edge", "name": "Keen Edge", "description": "You deal +1 damage with melee weapons." },
-      { "roll": "12", "id": "lotus_12_cloud_mind", "name": "Cloud Mind", "description": "1/day, choose a creature of LV 9 or less you can see; it must pass a DC 15 WIS check or it can't see or hear you for 1d4 rounds." }
-    ],
-    "patrons": [
-    {
+  {
+    "roll": "1",
+    "id": "cor_1_mad_certainty",
+    "name": "Mad Certainty",
+    "description": "You are immune to effects that target your mind or spirit, including The Chittering.",
+    "immunities": ["Mind & Spirit Effects", "The Chittering"]
+  },
+  {
+    "roll": "2",
+    "id": "cor_2_vicious_pseudopod",
+    "name": "Vicious Pseudopod",
+    "description": "Your pseudopod sprouts barbs. Increase its damage die by one step (reroll if its die is d12)."
+  },
+  {
+    "roll": "3",
+    "id": "cor_3_segmented_pseudopod",
+    "name": "Segmented Pseudopod",
+    "description": "Your pseudopod's range increases to double near."
+  },
+  {
+    "roll": "4",
+    "id": "cor_4_fish_gills",
+    "name": "Fish Gills",
+    "description": "You can breathe underwater."
+  },
+  {
+    "roll": "5",
+    "id": "cor_5_dorsal_hump",
+    "name": "Dorsal Hump",
+    "extraHpDie": "1d6",
+    "description": "You permanently gain 1d6 hit points."
+  },
+  {
+    "roll": "6",
+    "id": "cor_6_thickened_skin",
+    "name": "Thickened Skin",
+    "description": "You gain +1 to your armor class.",
+    "effects": [
+      { "targetType": "derivedStat", "targetId": "ac", "value": 1 }
+    ]
+  },
+  {
+    "roll": "7",
+    "id": "cor_7_fish_eyes",
+    "name": "Fish Eyes",
+    "description": "You cannot be surprised (goblins reroll)."
+  },
+  {
+    "roll": "8",
+    "id": "cor_8_abominable_hunger",
+    "name": "Abominable Hunger",
+    "costText": "1/Day",
+    "rollFormula": "2d6",
+    "description": "Once a day, regain 2d6 HP by devouring humanoid flesh. +1 use each time rolled."
+  },
+  {
+    "roll": "9",
+    "id": "cor_9_creepy_stillness",
+    "name": "Creepy Stillness",
+    "description": "You gain ADV on DEX checks to hide and sneak.",
+    "effects": [
+      { "targetType": "attribute", "targetId": "dex", "value": 0, "rollMode": "advantage" }
+    ]
+  },
+  {
+    "roll": "10",
+    "id": "cor_10_evolution",
+    "name": "Evolution",
+    "description": "Distribute +3 points between your stats and HP.",
+    "subChoice": {
+      "prompt": "Choose Evolution Stat Focus (+3)",
+      "options": [
+        { "id": "str_3", "label": "+3 Strength", "detail": "Increases Strength by 3 (max 18).", "statBonus": { "str": 3 } },
+        { "id": "dex_3", "label": "+3 Dexterity", "detail": "Increases Dexterity by 3 (max 18).", "statBonus": { "dex": 3 } },
+        { "id": "con_3", "label": "+3 Constitution", "detail": "Increases Constitution by 3 (max 18).", "statBonus": { "con": 3 } },
+        { "id": "int_3", "label": "+3 Intelligence", "detail": "Increases Intelligence by 3 (max 18).", "statBonus": { "int": 3 } },
+        { "id": "wis_3", "label": "+3 Wisdom", "detail": "Increases Wisdom by 3 (max 18).", "statBonus": { "wis": 3 } },
+        { "id": "cha_3", "label": "+3 Charisma", "detail": "Increases Charisma by 3 (max 18).", "statBonus": { "cha": 3 } }
+      ]
+    }
+  }
+],
+"blackLotusTable": [
+  {
+    "roll": "1",
+    "id": "lotus_1_twin_petals",
+    "name": "Twin Petals",
+    "description": "Gain two Black Lotus talents (reroll further 1s this instance)."
+  },
+  {
+    "roll": "2",
+    "id": "lotus_2_paralytic_strike",
+    "name": "Paralytic Strike",
+    "costText": "1/Day",
+    "description": "1/day, paralyze a target of LV 9 or less for 1d4 rounds when you damage it with a weapon."
+  },
+  {
+    "roll": "3",
+    "id": "lotus_3_serpent_reflexes",
+    "name": "Serpent Reflexes",
+    "description": "You have advantage on Dexterity checks to avoid entrapment or injury.",
+    "effects": [
+      { "targetType": "attribute", "targetId": "dex", "value": 0, "rollMode": "advantage" }
+    ]
+  },
+  {
+    "roll": "4",
+    "id": "lotus_4_twin_blade_ward",
+    "name": "Twin Blade Ward",
+    "description": "You gain +1 to your AC when wielding a melee weapon in each hand.",
+    "effects": [
+      { "targetType": "derivedStat", "targetId": "ac", "value": 1 }
+    ]
+  },
+  {
+    "roll": "5",
+    "id": "lotus_5_lotus_vitality",
+    "name": "Lotus Vitality",
+    "extraHpDie": "class",
+    "description": "You gain an additional hit points die."
+  },
+  {
+    "roll": "6",
+    "id": "lotus_6_lethal_ambush",
+    "name": "Lethal Ambush",
+    "description": "You deal triple damage with your Assassinate talent."
+  },
+  {
+    "roll": "7",
+    "id": "lotus_7_dread_aura",
+    "name": "Dread Aura",
+    "description": "When enemies who can see you make a morale check, the DC is 18 instead of 15."
+  },
+  {
+    "roll": "8",
+    "id": "lotus_8_water_strider",
+    "name": "Water Strider",
+    "costText": "1/Day",
+    "description": "1/day, you can walk on water as if it were solid for 1d4 rounds."
+  },
+  {
+    "roll": "9",
+    "id": "lotus_9_lotus_slumber",
+    "name": "Lotus Slumber",
+    "costText": "1/Day",
+    "description": "1/day, choose a living creature of LV 5 or less you can see within near; it must pass a DC 15 CON check or fall asleep."
+  },
+  {
+    "roll": "10",
+    "id": "lotus_10_spider_climb",
+    "name": "Shadow Climb",
+    "costText": "1/Day",
+    "description": "1/day, you can walk on sheer surfaces such as walls for 1d4 rounds."
+  },
+  {
+    "roll": "11",
+    "id": "lotus_11_keen_edge",
+    "name": "Keen Edge",
+    "description": "You deal +1 damage with melee weapons.",
+    "effects": [
+      { "targetType": "combat", "targetId": "meleeDamage", "value": 1 }
+    ]
+  },
+  {
+    "roll": "12",
+    "id": "lotus_12_cloud_mind",
+    "name": "Cloud Mind",
+    "costText": "1/Day",
+    "description": "1/day, choose a creature of LV 9 or less you can see; it must pass a DC 15 WIS check or it can't see or hear you for 1d4 rounds."
+  }
+],
+"patrons": [
+  {
     "id": "patron_almazzat",
     "name": "Almazzat",
     "description": "A wolf-headed arch-demon with six eyes and six horns who offers bitter souls the power to take vengeance.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_almazzat_2", "name": "Fury of the Six-Eyed Wolf", "description": "1/day, gain advantage on melee attacks for 3 rounds (2 duplicate = +1 use/day)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_almazzat_3_7", "name": "Dire Wolf Form", "description": "You can transform into a dire wolf for 3 rounds per day (3–7 duplicate = +1 round)." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_almazzat_8_9", "name": "Vengeful Might", "description": "+2 to Strength or Constitution stat or +1 to melee damage." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_almazzat_10_11", "name": "Foresight of Rage", "description": "Gain advantage on initiative rolls (reroll if duplicate)." },
-      { "roll": "12", "weighting": 1, "id": "boon_almazzat_12", "name": "Almazzat's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_almazzat_2",
+        "name": "Fury of the Six-Eyed Wolf",
+        "costText": "1/Day",
+        "description": "1/day, gain advantage on melee attacks for 3 rounds (2 duplicate = +1 use/day)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_almazzat_3_7",
+        "name": "Dire Wolf Form",
+        "description": "You can transform into a dire wolf for 3 rounds per day (3–7 duplicate = +1 round)."
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_almazzat_8_9",
+        "name": "Vengeful Might",
+        "description": "+2 to Strength or Constitution stat or +1 to melee damage.",
+        "subChoice": {
+          "prompt": "Choose Vengeful Might Bonus",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            {
+              "id": "melee_dmg_1",
+              "label": "+1 Melee Damage",
+              "detail": "Applies +1 to melee weapon damage rolls.",
+              "effects": [{ "targetType": "combat", "targetId": "meleeDamage", "value": 1 }]
+            }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_almazzat_10_11",
+        "name": "Foresight of Rage",
+        "description": "Gain advantage on initiative rolls (reroll if duplicate).",
+        "effects": [
+          { "targetType": "derivedStat", "targetId": "initiative", "value": 0, "rollMode": "advantage" }
+        ]
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_almazzat_12",
+        "name": "Almazzat's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_freya",
     "name": "Freya",
     "description": "The neutral Old God of love and hatred, Queen of Shield Maidens and First Seer.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_freya_2", "name": "Valkyrie's Fortune", "description": "When you use a luck token, add +1d4 to the roll (2 duplicate = reroll)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_freya_3_7", "name": "Shield Maiden's Grace", "description": "Gain +1 to melee or ranged attacks and damage." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_freya_8_9", "name": "Skald's Inspiration", "description": "+2 to Charisma or Wisdom stat or +1 to spellcasting checks." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_freya_10_11", "name": "Omen Sight", "description": "Learn a seer spell, tier = half your level. Cast it with WIS." },
-      { "roll": "12", "weighting": 1, "id": "boon_freya_12", "name": "Freya's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_freya_2",
+        "name": "Valkyrie's Fortune",
+        "description": "When you use a luck token, add +1d4 to the roll (2 duplicate = reroll)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_freya_3_7",
+        "name": "Shield Maiden's Grace",
+        "description": "Gain +1 to melee or ranged attacks and damage.",
+        "subChoice": {
+          "prompt": "Choose Attack & Damage Bonus (+1)",
+          "options": [
+            {
+              "id": "melee",
+              "label": "+1 Melee Attacks & Damage",
+              "detail": "Applies +1 to melee attack and damage rolls.",
+              "effects": [
+                { "targetType": "combat", "targetId": "meleeAttack", "value": 1 },
+                { "targetType": "combat", "targetId": "meleeDamage", "value": 1 }
+              ]
+            },
+            {
+              "id": "ranged",
+              "label": "+1 Ranged Attacks & Damage",
+              "detail": "Applies +1 to ranged attack and damage rolls.",
+              "effects": [
+                { "targetType": "combat", "targetId": "rangedAttack", "value": 1 },
+                { "targetType": "combat", "targetId": "rangedDamage", "value": 1 }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_freya_8_9",
+        "name": "Skald's Inspiration",
+        "description": "+2 to Charisma or Wisdom stat or +1 to spellcasting checks.",
+        "subChoice": {
+          "prompt": "Choose Skald's Inspiration Bonus",
+          "options": [
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            {
+              "id": "cast_1",
+              "label": "+1 Spellcasting Checks",
+              "detail": "Applies +1 to spellcasting checks.",
+              "effects": [{ "targetType": "combat", "targetId": "spellcast", "value": 1 }]
+            }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_freya_10_11",
+        "name": "Omen Sight",
+        "description": "Learn a seer spell, tier = half your level. Cast it with WIS.",
+        "subChoice": {
+          "prompt": "Choose Seer Spell to Learn",
+          "sourcePool": "availableClassSpells",
+          "spellClass": "Seer",
+          "halfLevelTier": true
+        }
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_freya_12",
+        "name": "Freya's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_krraktanamak",
     "name": "Krraktanamak",
     "description": "An abyssal leviathan patron of the crushing deep and armored sea-spawn.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_krak_2", "name": "Gills of the Deep", "description": "You grow functional gills and can swim effortlessly (2 duplicate = reroll)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_krak_3_7", "name": "Chitinous Hide", "description": "Your skin hardens; gain +1 AC (reroll if at +3)." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_krak_8_9", "name": "Abyssal Brawn", "description": "+2 to Strength or Constitution stat or +1 to melee attacks." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_krak_10_11", "name": "Crushing Claw", "description": "Your arm turns into a crab claw you can wield (melee, d8; 10–11 duplicate = reroll)." },
-      { "roll": "12", "weighting": 1, "id": "boon_krak_12", "name": "Krraktanamak's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_krak_2",
+        "name": "Gills of the Deep",
+        "description": "You grow functional gills and can swim effortlessly (2 duplicate = reroll)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_krak_3_7",
+        "name": "Chitinous Hide",
+        "description": "Your skin hardens; gain +1 AC (reroll if at +3).",
+        "effects": [
+          { "targetType": "derivedStat", "targetId": "ac", "value": 1 }
+        ]
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_krak_8_9",
+        "name": "Abyssal Brawn",
+        "description": "+2 to Strength or Constitution stat or +1 to melee attacks.",
+        "subChoice": {
+          "prompt": "Choose Abyssal Brawn Bonus",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            {
+              "id": "melee_atk_1",
+              "label": "+1 Melee Attacks",
+              "detail": "Applies +1 to melee attack rolls.",
+              "effects": [{ "targetType": "combat", "targetId": "meleeAttack", "value": 1 }]
+            }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_krak_10_11",
+        "name": "Crushing Claw",
+        "rollFormula": "1d8+STR_MOD",
+        "description": "Your arm turns into a crab claw you can wield (melee, d8; 10–11 duplicate = reroll)."
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_krak_12",
+        "name": "Krraktanamak's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_kytheros",
     "name": "Kytheros",
     "description": "The Lord of Time who sees all possible futures and guards the fulfillment of destinies.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_kytheros_2", "name": "Rewind the Sands", "description": "1/day, force the GM to reroll a single roll (2 duplicate = +1 use per day)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_kytheros_3_7", "name": "Temporal Foresight", "description": "Gain +1 to your AC through foresight (reroll if at +3 AC)." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_kytheros_8_9", "name": "Timeless Poise", "description": "+2 to Strength, Dexterity, or Wisdom stat." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_kytheros_10_11", "name": "Chronal Insight", "description": "3/day, add your WIS bonus to any roll (reroll if duplicate)." },
-      { "roll": "12", "weighting": 1, "id": "boon_kytheros_12", "name": "Kytheros's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_kytheros_2",
+        "name": "Rewind the Sands",
+        "costText": "1/Day",
+        "description": "1/day, force the GM to reroll a single roll (2 duplicate = +1 use per day)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_kytheros_3_7",
+        "name": "Temporal Foresight",
+        "description": "Gain +1 to your AC through foresight (reroll if at +3 AC).",
+        "effects": [
+          { "targetType": "derivedStat", "targetId": "ac", "value": 1 }
+        ]
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_kytheros_8_9",
+        "name": "Timeless Poise",
+        "description": "+2 to Strength, Dexterity, or Wisdom stat.",
+        "subChoice": {
+          "prompt": "Choose Stat Increase (+2)",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_kytheros_10_11",
+        "name": "Chronal Insight",
+        "costText": "3/Day",
+        "description": "3/day, add your WIS bonus to any roll (reroll if duplicate)."
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_kytheros_12",
+        "name": "Kytheros's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_loki",
     "name": "Loki",
     "description": "The trickster Old God of illusions, shadow, and cunning reversals.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_loki_2", "name": "Veil of Trickery", "description": "1/day, turn invisible for 3 rounds (reroll if duplicate)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_loki_3_7", "name": "Illusory Double", "description": "Create an illusory duplicate of yourself for up to 5 rds/day (3–7 duplicate = +2 rounds)." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_loki_8_9", "name": "Sly Strike", "description": "+2 to Dexterity or Charisma stat or +1 to weapon damage." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_loki_10_11", "name": "Trickster's Luck", "description": "If you use a luck token on a DEX/CHA check, regain it (10–11 duplicate = reroll)." },
-      { "roll": "12", "weighting": 1, "id": "boon_loki_12", "name": "Loki's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_loki_2",
+        "name": "Veil of Trickery",
+        "costText": "1/Day",
+        "description": "1/day, turn invisible for 3 rounds (reroll if duplicate)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_loki_3_7",
+        "name": "Illusory Double",
+        "description": "Create an illusory duplicate of yourself for up to 5 rds/day (3–7 duplicate = +2 rounds)."
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_loki_8_9",
+        "name": "Sly Strike",
+        "description": "+2 to Dexterity or Charisma stat or +1 to weapon damage.",
+        "subChoice": {
+          "prompt": "Choose Sly Strike Bonus",
+          "options": [
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } },
+            {
+              "id": "dmg_1",
+              "label": "+1 Weapon Damage",
+              "detail": "Applies +1 to weapon damage rolls.",
+              "effects": [{ "targetType": "combat", "targetId": "allDamage", "value": 1 }]
+            }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_loki_10_11",
+        "name": "Trickster's Luck",
+        "description": "If you use a luck token on a DEX/CHA check, regain it (10–11 duplicate = reroll)."
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_loki_12",
+        "name": "Loki's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } },
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_molek",
     "name": "Molek",
     "description": "A demon of the outer darkness slumbering beneath a vast desert labyrinth.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_molek_2", "name": "Dark Ascension", "description": "Choose one stat to increase to 18 or gain 2d4 HP." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_molek_3_7", "name": "Labyrinthine Might", "description": "+2 to Strength or Intelligence stat or +1 to melee attacks." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_molek_8_9", "name": "Outer Sorcery", "description": "Learn a sorcerer spell, tier = half your level. Cast it with INT." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_molek_10_11", "name": "Inhuman Ward", "description": "You become immune to: 1. fire, 2. drowning, or 3. poison (reroll if all taken)." },
-      { "roll": "12", "weighting": 1, "id": "boon_molek_12", "name": "Molek's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_molek_2",
+        "name": "Dark Ascension",
+        "description": "Choose one stat to increase to 18 or gain 2d4 HP."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_molek_3_7",
+        "name": "Labyrinthine Might",
+        "description": "+2 to Strength or Intelligence stat or +1 to melee attacks.",
+        "subChoice": {
+          "prompt": "Choose Labyrinthine Might Bonus",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            {
+              "id": "melee_atk_1",
+              "label": "+1 Melee Attacks",
+              "detail": "Applies +1 to melee attack rolls.",
+              "effects": [{ "targetType": "combat", "targetId": "meleeAttack", "value": 1 }]
+            }
+          ]
+        }
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_molek_8_9",
+        "name": "Outer Sorcery",
+        "description": "Learn a sorcerer spell, tier = half your level. Cast it with INT.",
+        "subChoice": {
+          "prompt": "Choose Sorcerer / Wizard Spell to Learn",
+          "sourcePool": "availableClassSpells",
+          "spellClass": "Wizard",
+          "halfLevelTier": true
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_molek_10_11",
+        "name": "Inhuman Ward",
+        "description": "You become immune to: 1. fire, 2. drowning, or 3. poison (reroll if all taken).",
+        "subChoice": {
+          "prompt": "Choose Immunity",
+          "options": [
+            { "id": "fire", "label": "Immunity to Fire", "detail": "Grants immunity to fire damage.", "immunities": ["Fire"] },
+            { "id": "drowning", "label": "Immunity to Drowning", "detail": "Grants immunity to drowning.", "immunities": ["Drowning"] },
+            { "id": "poison", "label": "Immunity to Poison", "detail": "Grants immunity to poison.", "immunities": ["Poison"] }
+          ]
+        }
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_molek_12",
+        "name": "Molek's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_mugdulblub",
     "name": "Mugdulblub",
     "description": "The primordial ooze-sovereign of dissolution, slime, and caustic transformation.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_mug_2", "name": "Ooze Form", "description": "1/day, turn into a crawling puddle of slime for 3 rounds (2 duplicate = +1 use per day)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_mug_3_7", "name": "Gelatinous Bulk", "description": "Gain +3 HP or add 1 point to any stat." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_mug_8_9", "name": "Malleable Flesh", "description": "+2 to Dexterity or Constitution stat." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_mug_10_11", "name": "Caustic Immunity", "description": "Become immune to 1: acid, cold, poison (reroll if no options)." },
-      { "roll": "12", "weighting": 1, "id": "boon_mug_12", "name": "Mugdulblub's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_mug_2",
+        "name": "Ooze Form",
+        "costText": "1/Day",
+        "description": "1/day, turn into a crawling puddle of slime for 3 rounds (2 duplicate = +1 use per day)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_mug_3_7",
+        "name": "Gelatinous Bulk",
+        "description": "Gain +3 HP or add 1 point to any stat.",
+        "subChoice": {
+          "prompt": "Choose Gelatinous Bulk Bonus",
+          "options": [
+            {
+              "id": "hp_3",
+              "label": "+3 Max HP",
+              "detail": "Increases maximum HP by 3.",
+              "effects": [{ "targetType": "resource", "targetId": "hp", "value": 3 }]
+            },
+            { "id": "str_1", "label": "+1 Strength", "detail": "Increases Strength by 1 (max 18).", "statBonus": { "str": 1 } },
+            { "id": "dex_1", "label": "+1 Dexterity", "detail": "Increases Dexterity by 1 (max 18).", "statBonus": { "dex": 1 } },
+            { "id": "con_1", "label": "+1 Constitution", "detail": "Increases Constitution by 1 (max 18).", "statBonus": { "con": 1 } },
+            { "id": "int_1", "label": "+1 Intelligence", "detail": "Increases Intelligence by 1 (max 18).", "statBonus": { "int": 1 } },
+            { "id": "wis_1", "label": "+1 Wisdom", "detail": "Increases Wisdom by 1 (max 18).", "statBonus": { "wis": 1 } },
+            { "id": "cha_1", "label": "+1 Charisma", "detail": "Increases Charisma by 1 (max 18).", "statBonus": { "cha": 1 } }
+          ]
+        }
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_mug_8_9",
+        "name": "Malleable Flesh",
+        "description": "+2 to Dexterity or Constitution stat.",
+        "subChoice": {
+          "prompt": "Choose Stat Increase (+2)",
+          "options": [
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_mug_10_11",
+        "name": "Caustic Immunity",
+        "description": "Become immune to 1: acid, cold, poison (reroll if no options).",
+        "subChoice": {
+          "prompt": "Choose Immunity",
+          "options": [
+            { "id": "acid", "label": "Immunity to Acid", "detail": "Grants immunity to acid.", "immunities": ["Acid"] },
+            { "id": "cold", "label": "Immunity to Cold", "detail": "Grants immunity to cold.", "immunities": ["Cold"] },
+            { "id": "poison", "label": "Immunity to Poison", "detail": "Grants immunity to poison.", "immunities": ["Poison"] }
+          ]
+        }
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_mug_12",
+        "name": "Mugdulblub's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_oatali",
     "name": "Oatali",
     "description": "The Jeweled Snake and Rainbow King, primeval genius loci of the deep jungle.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_oatali_2", "name": "Couatl Form", "description": "1/day, turn into a couatl for 5 rounds (2 duplicate = +1 use per day)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_oatali_3_7", "name": "River Stride", "description": "Gain +2 to one stat or the ability to walk on water." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_oatali_8_9", "name": "Prismatic Ward", "description": "You are immune to: 1. fire, 2. poison, or 3. electricity (reroll if all taken)." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_oatali_10_11", "name": "Iridescent Scales", "description": "You sprout multi-hued, iridescent scales and gain +1 AC." },
-      { "roll": "12", "weighting": 1, "id": "boon_oatali_12", "name": "Oatali's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_oatali_2",
+        "name": "Couatl Form",
+        "costText": "1/Day",
+        "description": "1/day, turn into a couatl for 5 rounds (2 duplicate = +1 use per day)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_oatali_3_7",
+        "name": "River Stride",
+        "description": "Gain +2 to one stat or the ability to walk on water.",
+        "subChoice": {
+          "prompt": "Choose River Stride Boon",
+          "options": [
+            { "id": "water_walk", "label": "Walk on Water", "detail": "You can walk across water as if solid." },
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_oatali_8_9",
+        "name": "Prismatic Ward",
+        "description": "You are immune to: 1. fire, 2. poison, or 3. electricity (reroll if all taken).",
+        "subChoice": {
+          "prompt": "Choose Immunity",
+          "options": [
+            { "id": "fire", "label": "Immunity to Fire", "detail": "Grants immunity to fire.", "immunities": ["Fire"] },
+            { "id": "poison", "label": "Immunity to Poison", "detail": "Grants immunity to poison.", "immunities": ["Poison"] },
+            { "id": "electricity", "label": "Immunity to Electricity", "detail": "Grants immunity to electricity/lightning.", "immunities": ["Lightning"] }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_oatali_10_11",
+        "name": "Iridescent Scales",
+        "description": "You sprout multi-hued, iridescent scales and gain +1 AC.",
+        "effects": [
+          { "targetType": "derivedStat", "targetId": "ac", "value": 1 }
+        ]
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_oatali_12",
+        "name": "Oatali's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_obe_ixx",
     "name": "Obe-Ixx of Azarumme",
     "description": "The first vampire and warlord queen of the ancient Azarummian empire.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_obe_2", "name": "Legion Armaments", "description": "You gain +2 upgrades for your warbands." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_obe_3_7", "name": "Undying Host", "description": "Gain an additional warband of skeletons (free to maintain)." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_obe_8_9", "name": "Dread Drill", "description": "Your warbands each gain a LV (+8 HP, +1 attack bonus)." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_obe_10_11", "name": "Marshal of Night", "description": "You can command 1 additional warband." },
-      { "roll": "12", "weighting": 1, "id": "boon_obe_12", "name": "Obe-Ixx's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_obe_2",
+        "name": "Legion Armaments",
+        "description": "You gain +2 upgrades for your warbands."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_obe_3_7",
+        "name": "Undying Host",
+        "description": "Gain an additional warband of skeletons (free to maintain)."
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_obe_8_9",
+        "name": "Dread Drill",
+        "description": "Your warbands each gain a LV (+8 HP, +1 attack bonus)."
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_obe_10_11",
+        "name": "Marshal of Night",
+        "description": "You can command 1 additional warband."
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_obe_12",
+        "name": "Obe-Ixx's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_odin",
     "name": "Odin",
     "description": "The One-Eyed Allfather who values strength, wisdom, and honorable battle.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_odin_2", "name": "Allfather's Renewal", "description": "1/day, use your action to pray and be restored to full HP (2 duplicate = reroll)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_odin_3_7", "name": "Valhalla's Edge", "description": "Gain +1 to melee attacks and damage." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_odin_8_9", "name": "Rune-Carved Might", "description": "+2 to Strength or Intelligence stat or +1 to melee damage." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_odin_10_11", "name": "Gungnir's Bite", "description": "Increase the damage die of a weapon you wield to a d12 (10–11 duplicate = reroll)." },
-      { "roll": "12", "weighting": 1, "id": "boon_odin_12", "name": "Odin's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_odin_2",
+        "name": "Allfather's Renewal",
+        "costText": "1/Day",
+        "description": "1/day, use your action to pray and be restored to full HP (2 duplicate = reroll)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_odin_3_7",
+        "name": "Valhalla's Edge",
+        "description": "Gain +1 to melee attacks and damage.",
+        "effects": [
+          { "targetType": "combat", "targetId": "meleeAttack", "value": 1 },
+          { "targetType": "combat", "targetId": "meleeDamage", "value": 1 }
+        ]
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_odin_8_9",
+        "name": "Rune-Carved Might",
+        "description": "+2 to Strength or Intelligence stat or +1 to melee damage.",
+        "subChoice": {
+          "prompt": "Choose Rune-Carved Might Bonus",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            {
+              "id": "melee_dmg_1",
+              "label": "+1 Melee Damage",
+              "detail": "Applies +1 to melee damage rolls.",
+              "effects": [{ "targetType": "combat", "targetId": "meleeDamage", "value": 1 }]
+            }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_odin_10_11",
+        "name": "Gungnir's Bite",
+        "description": "Increase the damage die of a weapon you wield to a d12 (10–11 duplicate = reroll).",
+        "subChoice": {
+          "prompt": "Choose Weapon Type for d12 Damage",
+          "sourcePool": "weapons"
+        }
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_odin_12",
+        "name": "Odin's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_oros",
     "name": "Oros",
     "description": "A blood-soaked war-patron of relentless slaughter and overwhelming strikes.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_oros_2", "name": "Avatar of Carnage", "description": "1/day, double all damage you deal for 3 rounds (2 duplicate = +1 use per day)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_oros_3_7", "name": "Brutal Cleave", "description": "+1 to melee attacks and +2 to melee damage." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_oros_8_9", "name": "Iron Vitality", "description": "Gain +2 to Strength or Constitution stat or +1d6 HP." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_oros_10_11", "name": "Blood Momentum", "description": "When you kill a foe, your next hit becomes a critical hit (10–11 duplicate = reroll)." },
-      { "roll": "12", "weighting": 1, "id": "boon_oros_12", "name": "Oros's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_oros_2",
+        "name": "Avatar of Carnage",
+        "costText": "1/Day",
+        "description": "1/day, double all damage you deal for 3 rounds (2 duplicate = +1 use per day)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_oros_3_7",
+        "name": "Brutal Cleave",
+        "description": "+1 to melee attacks and +2 to melee damage.",
+        "effects": [
+          { "targetType": "combat", "targetId": "meleeAttack", "value": 1 },
+          { "targetType": "combat", "targetId": "meleeDamage", "value": 2 }
+        ]
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_oros_8_9",
+        "name": "Iron Vitality",
+        "description": "Gain +2 to Strength or Constitution stat or +1d6 HP.",
+        "subChoice": {
+          "prompt": "Choose Iron Vitality Bonus",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "hp_1d6", "label": "+1d6 Hit Points", "detail": "Roll 1d6 and add to Max HP.", "extraHpDie": "1d6" }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_oros_10_11",
+        "name": "Blood Momentum",
+        "description": "When you kill a foe, your next hit becomes a critical hit (10–11 duplicate = reroll)."
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_oros_12",
+        "name": "Oros's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_rathgamnon",
     "name": "Rathgamnon",
     "description": "The Alabaster Lion drawn from marble by Madeera the Covenant, first witness of creation.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_rath_2", "name": "Aegis of the Covenant", "description": "Hostile magical effects that target you are DC 18 to cast (2 duplicate = reroll)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_rath_3_7", "name": "Lion's Clarity", "description": "Gain +2 to Intelligence, Wisdom, or Charisma." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_rath_8_9", "name": "Investiture of Law", "description": "Learn a lawful priest spell, tier = half your LV. Cast it with WIS (reroll if no options)." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_rath_10_11", "name": "Cosmic Equilibrium", "description": "Move as many points as you wish from one stat to another." },
-      { "roll": "12", "weighting": 1, "id": "boon_rath_12", "name": "Rathgamnon's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_rath_2",
+        "name": "Aegis of the Covenant",
+        "description": "Hostile magical effects that target you are DC 18 to cast (2 duplicate = reroll)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_rath_3_7",
+        "name": "Lion's Clarity",
+        "description": "Gain +2 to Intelligence, Wisdom, or Charisma.",
+        "subChoice": {
+          "prompt": "Choose Stat Increase (+2)",
+          "options": [
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_rath_8_9",
+        "name": "Investiture of Law",
+        "description": "Learn a lawful priest spell, tier = half your LV. Cast it with WIS (reroll if no options).",
+        "subChoice": {
+          "prompt": "Choose Lawful Priest Spell to Learn",
+          "sourcePool": "availableClassSpells",
+          "spellClass": "Priest",
+          "halfLevelTier": true
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_rath_10_11",
+        "name": "Cosmic Equilibrium",
+        "description": "Move as many points as you wish from one stat to another."
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_rath_12",
+        "name": "Rathgamnon's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } },
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_saint_ydris",
     "name": "Saint Ydris",
     "description": "The Cursed Knight who caged a mighty demon within his own flesh so his order might wield dark sorcery against evil.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_ydris_2", "name": "Forbidden Grimoire", "description": "Learn two witch spells of different tiers up to tier 3." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_ydris_3_7", "name": "Cursed Hex", "description": "Learn one witch spell of a tier you can cast (tier 1 if none)." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_ydris_8_9", "name": "Martyr's Fortitude", "description": "+2 to Strength, Constitution, or Charisma stat." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_ydris_10_11", "name": "Abyssal Vessel", "description": "Gain an additional hit points die or +1 to spellcasting checks." },
-      { "roll": "12", "weighting": 1, "id": "boon_ydris_12", "name": "Saint Ydris's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_ydris_2",
+        "name": "Forbidden Grimoire",
+        "description": "Learn two witch spells of different tiers up to tier 3."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_ydris_3_7",
+        "name": "Cursed Hex",
+        "description": "Learn one witch spell of a tier you can cast (tier 1 if none).",
+        "subChoice": {
+          "prompt": "Choose Witch Spell to Learn",
+          "sourcePool": "availableClassSpells",
+          "spellClass": "Witch",
+          "maxTier": 3
+        }
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_ydris_8_9",
+        "name": "Martyr's Fortitude",
+        "description": "+2 to Strength, Constitution, or Charisma stat.",
+        "subChoice": {
+          "prompt": "Choose Stat Increase (+2)",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_ydris_10_11",
+        "name": "Abyssal Vessel",
+        "description": "Gain an additional hit points die or +1 to spellcasting checks.",
+        "subChoice": {
+          "prompt": "Choose Abyssal Vessel Bonus",
+          "options": [
+            {
+              "id": "cast_1",
+              "label": "+1 Spellcasting Checks",
+              "detail": "Applies +1 to spellcasting checks.",
+              "effects": [{ "targetType": "combat", "targetId": "spellcast", "value": 1 }]
+            },
+            { "id": "hp_die", "label": "+1 Hit Points Die", "detail": "Roll an additional class hit die for Max HP.", "extraHpDie": "class" }
+          ]
+        }
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_ydris_12",
+        "name": "Saint Ydris's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_shune",
     "name": "Shune the Vile",
     "description": "The Mother Witch who trades dark secrets and lost lore for devotion.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_shune_2", "name": "Whispering Gaze", "description": "1/day, read the mind of a creature you touch for 3 rounds (2 duplicate = +1 use per day)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_shune_3_7", "name": "Coven's Secret", "description": "Learn a witch spell, tier = half your level. Cast it with CHA." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_shune_8_9", "name": "Dark Cunning", "description": "+2 to Dexterity, Intelligence, or Charisma stat." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_shune_10_11", "name": "Seeker of Lore", "description": "+1 XP whenever you learn a valuable or significant secret." },
-      { "roll": "12", "weighting": 1, "id": "boon_shune_12", "name": "Shune's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_shune_2",
+        "name": "Whispering Gaze",
+        "costText": "1/Day",
+        "description": "1/day, read the mind of a creature you touch for 3 rounds (2 duplicate = +1 use per day)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_shune_3_7",
+        "name": "Coven's Secret",
+        "description": "Learn a witch spell, tier = half your level. Cast it with CHA.",
+        "subChoice": {
+          "prompt": "Choose Witch Spell to Learn",
+          "sourcePool": "availableClassSpells",
+          "spellClass": "Witch",
+          "halfLevelTier": true
+        }
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_shune_8_9",
+        "name": "Dark Cunning",
+        "description": "+2 to Dexterity, Intelligence, or Charisma stat.",
+        "subChoice": {
+          "prompt": "Choose Stat Increase (+2)",
+          "options": [
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_shune_10_11",
+        "name": "Seeker of Lore",
+        "description": "+1 XP whenever you learn a valuable or significant secret."
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_shune_12",
+        "name": "Shune's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } },
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_titania",
     "name": "Titania",
     "description": "The fickle Queen of the Fey whose court haunts the Sablewood and Gloaming.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_titania_2", "name": "Fey Glamour", "description": "1/day, hypnotize a LV 5 or less creature for 3 rounds (2 duplicate = +1 use per day)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_titania_3_7", "name": "Court Archer", "description": "You can wield a longbow; +1 to ranged attacks and damage." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_titania_8_9", "name": "Sylvan Allure", "description": "+2 to Dexterity or Charisma stat." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_titania_10_11", "name": "Fey Mantle", "description": "Hostile spells that target you are always hard to cast (10–11 duplicate = reroll)." },
-      { "roll": "12", "weighting": 1, "id": "boon_titania_12", "name": "Titania's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_titania_2",
+        "name": "Fey Glamour",
+        "costText": "1/Day",
+        "description": "1/day, hypnotize a LV 5 or less creature for 3 rounds (2 duplicate = +1 use per day)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_titania_3_7",
+        "name": "Court Archer",
+        "description": "You can wield a longbow; +1 to ranged attacks and damage.",
+        "effects": [
+          { "targetType": "combat", "targetId": "rangedAttack", "value": 1 },
+          { "targetType": "combat", "targetId": "rangedDamage", "value": 1 }
+        ]
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_titania_8_9",
+        "name": "Sylvan Allure",
+        "description": "+2 to Dexterity or Charisma stat.",
+        "subChoice": {
+          "prompt": "Choose Stat Increase (+2 DEX or +2 CHA)",
+          "options": [
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_titania_10_11",
+        "name": "Fey Mantle",
+        "description": "Hostile spells that target you are always hard to cast (10–11 duplicate = reroll)."
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_titania_12",
+        "name": "Titania's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } },
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_willowman",
     "name": "The Willowman",
     "description": "A ghostly, elongated being who stalks misty forests and feeds on nightmares and fear.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_willow_2", "name": "Nightmare Stride", "description": "1/day, teleport to a far location you see as your move (2 duplicate = +1 use per day)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_willow_3_7", "name": "Knife of Fear", "description": "+1 to melee or ranged attacks and damage." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_willow_8_9", "name": "Spindly Reach", "description": "+2 to Strength or Dexterity stat." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_willow_10_11", "name": "Harvest Terror", "description": "1/day, force a close being to check morale, even if immune (10–11 duplicate = +1 use per day)." },
-      { "roll": "12", "weighting": 1, "id": "boon_willow_12", "name": "Willowman's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_willow_2",
+        "name": "Nightmare Stride",
+        "costText": "1/Day",
+        "description": "1/day, teleport to a far location you see as your move (2 duplicate = +1 use per day)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_willow_3_7",
+        "name": "Knife of Fear",
+        "description": "+1 to melee or ranged attacks and damage.",
+        "subChoice": {
+          "prompt": "Choose Attack & Damage Bonus (+1)",
+          "options": [
+            {
+              "id": "melee",
+              "label": "+1 Melee Attacks & Damage",
+              "detail": "Applies +1 to melee attack and damage rolls.",
+              "effects": [
+                { "targetType": "combat", "targetId": "meleeAttack", "value": 1 },
+                { "targetType": "combat", "targetId": "meleeDamage", "value": 1 }
+              ]
+            },
+            {
+              "id": "ranged",
+              "label": "+1 Ranged Attacks & Damage",
+              "detail": "Applies +1 to ranged attack and damage rolls.",
+              "effects": [
+                { "targetType": "combat", "targetId": "rangedAttack", "value": 1 },
+                { "targetType": "combat", "targetId": "rangedDamage", "value": 1 }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_willow_8_9",
+        "name": "Spindly Reach",
+        "description": "+2 to Strength or Dexterity stat.",
+        "subChoice": {
+          "prompt": "Choose Stat Increase (+2 STR or +2 DEX)",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } }
+          ]
+        }
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_willow_10_11",
+        "name": "Harvest Terror",
+        "costText": "1/Day",
+        "description": "1/day, force a close being to check morale, even if immune (10–11 duplicate = +1 use per day)."
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_willow_12",
+        "name": "Willowman's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      }
     ]
-    },
-    {
+  },
+  {
     "id": "patron_yag_kesh",
     "name": "Yag-Kesh",
     "description": "An ageless, transcendent mind from a distant dimension of space and time.",
     "boonTable": [
-      { "roll": "2", "weighting": 1, "id": "boon_yag_2", "name": "Thousand-Year Insight", "description": "Your Wisdom stat becomes 20 (+5) (2 duplicate = reroll)." },
-      { "roll": "3-7", "weighting": 20, "id": "boon_yag_3_7", "name": "Disciplined Form", "description": "Gain +2 to Strength, Dexterity, or Wisdom stat." },
-      { "roll": "8-9", "weighting": 9, "id": "boon_yag_8_9", "name": "Moon-Blessed Strikes", "description": "Increase the damage die of your strikes 1 step (reroll if d12)." },
-      { "roll": "10-11", "weighting": 5, "id": "boon_yag_10_11", "name": "Transcendent Edge", "description": "All weapons you wield gain an additional +1 magical bonus (reroll if +3 total)." },
-      { "roll": "12", "weighting": 1, "id": "boon_yag_12", "name": "Yag-Kesh's Favor", "description": "Choose one option or 2 points to distribute to stats." }
+      {
+        "roll": "2",
+        "weighting": 1,
+        "id": "boon_yag_2",
+        "name": "Thousand-Year Insight",
+        "description": "Your Wisdom stat becomes 20 (+5) (2 duplicate = reroll)."
+      },
+      {
+        "roll": "3-7",
+        "weighting": 20,
+        "id": "boon_yag_3_7",
+        "name": "Disciplined Form",
+        "description": "Gain +2 to Strength, Dexterity, or Wisdom stat.",
+        "subChoice": {
+          "prompt": "Choose Stat Increase (+2)",
+          "options": [
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } }
+          ]
+        }
+      },
+      {
+        "roll": "8-9",
+        "weighting": 9,
+        "id": "boon_yag_8_9",
+        "name": "Moon-Blessed Strikes",
+        "description": "Increase the damage die of your strikes 1 step (reroll if d12)."
+      },
+      {
+        "roll": "10-11",
+        "weighting": 5,
+        "id": "boon_yag_10_11",
+        "name": "Transcendent Edge",
+        "description": "All weapons you wield gain an additional +1 magical bonus (reroll if +3 total).",
+        "effects": [
+          { "targetType": "combat", "targetId": "allAttack", "value": 1 },
+          { "targetType": "combat", "targetId": "allDamage", "value": 1 }
+        ]
+      },
+      {
+        "roll": "12",
+        "weighting": 1,
+        "id": "boon_yag_12",
+        "name": "Yag-Kesh's Favor",
+        "description": "Choose one option or 2 points to distribute to stats.",
+        "subChoice": {
+          "prompt": "Choose +2 Stat Points",
+          "options": [
+            { "id": "wis_2", "label": "+2 Wisdom", "detail": "Increases Wisdom by 2 (max 18).", "statBonus": { "wis": 2 } },
+            { "id": "str_2", "label": "+2 Strength", "detail": "Increases Strength by 2 (max 18).", "statBonus": { "str": 2 } },
+            { "id": "dex_2", "label": "+2 Dexterity", "detail": "Increases Dexterity by 2 (max 18).", "statBonus": { "dex": 2 } },
+            { "id": "con_2", "label": "+2 Constitution", "detail": "Increases Constitution by 2 (max 18).", "statBonus": { "con": 2 } },
+            { "id": "int_2", "label": "+2 Intelligence", "detail": "Increases Intelligence by 2 (max 18).", "statBonus": { "int": 2 } },
+            { "id": "cha_2", "label": "+2 Charisma", "detail": "Increases Charisma by 2 (max 18).", "statBonus": { "cha": 2 } }
+          ]
+        }
+      }
     ]
-    }
-    ],
+  }
+],
     "startingGear0Level": [
       {
         "d12": 1,

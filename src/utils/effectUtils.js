@@ -26,10 +26,11 @@ export const normalizeConditionsList = (rawConditions) => {
  * @param {Object} characterData - Live character save state.
  * @returns {Array<{ source: string, targetType: string, targetId?: string, value: number }>}
  */
-export const collectActiveModifiers = (characterData = {}) => {
+export const collectActiveModifiers = (characterData = {}, allowEquip = true) => {
   const modifiers = [];
   const conditions = normalizeConditionsList(characterData.conditions);
 
+  // 1. Active Conditions
   conditions.forEach((cond) => {
     if (cond.isActive === false) return;
     const mult = cond.scaleBySeverity && Number(cond.severity) > 0 ? Number(cond.severity) : 1;
@@ -50,6 +51,45 @@ export const collectActiveModifiers = (characterData = {}) => {
     });
   });
 
+  // 2. Active Boons / Abilities with structured effects[]
+  (characterData.abilities || []).forEach((ab) => {
+    if (ab.isActive === false) return;
+    const sourceLabel = ab.source ? `${ab.name} [${ab.source}]` : ab.name || 'Boon';
+    (ab.effects || []).forEach((eff) => {
+      if (eff.targetType === 'attribute' && !eff.rollMode) return;
+      const numericVal = eff.targetType === 'attribute' ? 0 : Number(eff.value) || 0;
+      if (numericVal !== 0 || eff.rollMode) {
+        modifiers.push({
+          source: sourceLabel,
+          targetType: eff.targetType,
+          targetId: eff.targetId,
+          value: numericVal,
+          rollMode: eff.rollMode || null,
+        });
+      }
+    });
+  });
+
+  // 3. Equipped (or Carried when allowEquip is false) Magic Items with structured effects[]
+  (characterData.inventory || []).forEach((item) => {
+    const isActiveItem = !allowEquip || Boolean(item.equipped);
+    if (!isActiveItem) return;
+    const sourceLabel = item.name || 'Magic Item';
+    (item.effects || []).forEach((eff) => {
+      const numericVal = Number(eff.value) || 0;
+      if (numericVal !== 0 || eff.rollMode) {
+        modifiers.push({
+          source: sourceLabel,
+          targetType: eff.targetType,
+          targetId: eff.targetId,
+          value: numericVal,
+          rollMode: eff.rollMode || null,
+        });
+      }
+    });
+  });
+
+  // 4. Temporary Attribute / Stat Buffs
   (characterData.activeBuffs || []).forEach((buff) => {
     const numericVal = Number(buff.value) || 0;
     if (numericVal !== 0 || buff.rollMode) {
@@ -135,50 +175,50 @@ export const getTargetAugment = (allModifiers = [], targetType, targetId) => {
 /**
  * Merges standalone granted resistances/immunities with those granted by active conditions.
  */
-export const aggregateDefenses = (characterData = {}) => {
+export const aggregateDefenses = (characterData = {}, allowEquip = true) => {
   const conditions = normalizeConditionsList(characterData.conditions);
+  const activeAbilities = (characterData.abilities || []).filter((ab) => ab.isActive !== false);
+  const activeItems = (characterData.inventory || []).filter(
+    (item) => !allowEquip || Boolean(item.equipped),
+  );
 
-  const buildList = (standaloneKey, conditionKey) => {
+  const buildList = (key) => {
     const map = new Map();
+    const addEntry = (typeLabel, sourceLabel) => {
+      const clean = String(typeLabel || '').trim();
+      if (!clean) return;
+      const norm = clean.toLowerCase();
+      if (!map.has(norm)) {
+        map.set(norm, { id: `${key}_${norm}`, type: clean, sources: [] });
+      }
+      if (sourceLabel && !map.get(norm).sources.includes(sourceLabel)) {
+        map.get(norm).sources.push(sourceLabel);
+      }
+    };
 
-    // 1. Standalone character resistances/immunities (e.g., Ancestry, Gear, Feature)
-    (characterData[standaloneKey] || []).forEach((entry, idx) => {
-      const label = typeof entry === 'string' ? entry : entry.type;
-      if (!label) return;
-      const key = label.trim().toLowerCase();
-      map.set(key, {
-        id: entry.id || `${standaloneKey}_${idx}`,
-        type: label.trim(),
-        source: entry.source || 'Granted',
-        fromCondition: false,
-      });
+    (characterData[key] || []).forEach((d) =>
+      addEntry(typeof d === 'string' ? d : d.type, d.source || 'Granted'),
+    );
+    conditions.forEach((c) => {
+      if (c.isActive !== false) {
+        (c[key] || []).forEach((t) => addEntry(t, c.name));
+      }
+    });
+    activeAbilities.forEach((ab) => {
+      (ab[key] || []).forEach((t) => addEntry(t, ab.name));
+    });
+    activeItems.forEach((it) => {
+      (it[key] || []).forEach((t) => addEntry(t, it.name));
     });
 
-    // 2. Active condition-derived resistances/immunities
-    conditions.forEach((cond) => {
-      if (cond.isActive === false) return;
-      (cond[conditionKey] || []).forEach((label) => {
-        if (!label) return;
-        const key = label.trim().toLowerCase();
-        if (map.has(key)) {
-          const existing = map.get(key);
-          existing.source = `${existing.source}, ${cond.name}`;
-        } else {
-          map.set(key, {
-            id: `cond_def_${cond.id}_${key}`,
-            type: label.trim(),
-            source: cond.name,
-            fromCondition: true,
-          });
-        }
-      });
-    });
-
-    return [...map.values()];
+    return Array.from(map.values()).map((entry) => ({
+      ...entry,
+      source: entry.sources.join(', '),
+    }));
   };
 
   return {
-    resistances: buildList('resistances', 'resistances'),
-    immunities: buildList('immunities', 'immunities'),
+    resistances: buildList('resistances'),
+    immunities: buildList('immunities'),
   };
 };

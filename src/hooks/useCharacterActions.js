@@ -11,31 +11,92 @@ import {
 import { normalizeConditionsList } from '../utils/effectUtils';
 import { applyDependentDescriptorRerolls } from '../utils/descriptorUtils';
 
-const buildInventoryItemRecord = (itemData, count) => ({
-  id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-  name: itemData.name || 'Unnamed Item',
-  category: itemData.category || 'gear',
-  type: itemData.type || '',
-  quantity: count,
-  slots: itemData.slots !== undefined ? Number(itemData.slots) : 1,
-  perSlot: itemData.perSlot ? Number(itemData.perSlot) : undefined,
-  weight: itemData.weight ?? itemData.slots ?? 0,
-  value: itemData.value || itemData.cost || '',
-  description: itemData.description || itemData.desc || '',
-  equipped: Boolean(itemData.equipped),
-  attackFormula: itemData.attackFormula || itemData.rollFormula || '',
-  damage: itemData.damage || '',
-  versatileDamage: itemData.versatileDamage || '',
-  damageType: itemData.damageType || '',
-  range: itemData.range || '',
-  hands: itemData.hands || '',
-  properties: Array.isArray(itemData.properties) ? itemData.properties : [],
-  ammo: itemData.ammo ? { ...itemData.ammo } : null,
-});
+const buildInventoryItemRecord = (itemData, count) => {
+  const maxUses = Math.max(0, Math.floor(Number(itemData.maxUses ?? itemData.uses?.max) || 0));
+  return {
+    id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: itemData.name || 'Unnamed Item',
+    category: itemData.category || 'gear',
+    type: itemData.type || '',
+    quantity: count,
+    slots: itemData.slots !== undefined ? Number(itemData.slots) : 1,
+    perSlot: itemData.perSlot ? Number(itemData.perSlot) : undefined,
+    weight: itemData.weight ?? itemData.slots ?? 0,
+    value: itemData.value || itemData.cost || '',
+    description: itemData.description || itemData.desc || '',
+    equipped: Boolean(itemData.equipped),
+    attackFormula: itemData.attackFormula || itemData.rollFormula || '',
+    damage: itemData.damage || '',
+    versatileDamage: itemData.versatileDamage || '',
+    damageType: itemData.damageType || '',
+    bonusDamage: itemData.bonusDamage || '',
+    bonusDamageType: itemData.bonusDamageType || '',
+    magicBonus: Number(itemData.magicBonus) || 0,
+    isMagical: Boolean(
+      itemData.isMagical ||
+      Number(itemData.magicBonus) !== 0 ||
+      (itemData.effects || []).length > 0,
+    ),
+    isCursed: Boolean(itemData.isCursed),
+    benefit: itemData.benefit || '',
+    curse: itemData.curse || '',
+    alignmentRestriction: itemData.alignmentRestriction || '',
+    personality: itemData.personality || null,
+    range: itemData.range || '',
+    hands: itemData.hands || '',
+    properties: Array.isArray(itemData.properties) ? itemData.properties : [],
+    effects: Array.isArray(itemData.effects) ? itemData.effects : [],
+    resistances: Array.isArray(itemData.resistances) ? itemData.resistances : [],
+    immunities: Array.isArray(itemData.immunities) ? itemData.immunities : [],
+    ...(maxUses > 0
+      ? {
+          uses: {
+            current: maxUses,
+            max: maxUses,
+            label: itemData.usesLabel || '',
+          },
+        }
+      : {}),
+    ammo: itemData.ammo ? { ...itemData.ammo } : null,
+  };
+};
 
 export const useCharacterActions = (setCharacterData, systemConfig) => {
   const currencies = useMemo(
     () => systemConfig?.wealth?.currencies || systemConfig?.inventory?.currencies || [],
+    [systemConfig],
+  );
+
+  const buildEvalContext = useCallback(
+    (state) => {
+      const engine = getSystemEngine(systemConfig);
+      const stats = {};
+      const mods = {};
+
+      (systemConfig?.attributes || []).forEach((attr) => {
+        const baseVal = Number(
+          state?.baseStats?.[attr.id] ??
+            state?.baseAttributes?.[attr.id] ??
+            attr.defaultValue ??
+            10,
+        );
+        const abilityBonus = (state?.abilities || [])
+          .filter((ab) => ab.isActive !== false)
+          .reduce((sum, ab) => sum + (Number(ab.statBonus?.[attr.id]) || 0), 0);
+        const overrideVal = state?.overrides?.[attr.id];
+        const total =
+          overrideVal !== undefined && overrideVal !== null
+            ? Number(overrideVal)
+            : baseVal + abilityBonus;
+
+        stats[attr.id] = total;
+        mods[attr.id] = engine.calcModifier
+          ? engine.calcModifier(total, systemConfig)
+          : Math.floor((total - 10) / 2);
+      });
+
+      return { stats, mods, systemConfig };
+    },
     [systemConfig],
   );
 
@@ -74,9 +135,10 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
         }
       }
 
-      const evalContext = { mods: {}, systemConfig };
+      const prevEvalContext = buildEvalContext(prevState);
+
       const prevMaxHp = engine.calcResourceMax
-        ? (engine.calcResourceMax('hp', prevState, evalContext) ??
+        ? (engine.calcResourceMax('hp', prevState, prevEvalContext) ??
           prevState.resources?.hp?.max ??
           10)
         : (prevState.resources?.hp?.max ?? 10);
@@ -89,9 +151,9 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
           ? { hpRolls: baseHpRolls }
           : {}),
       };
-
+      const nextEvalContext = buildEvalContext(nextStateDraft);
       const nextMaxHp = engine.calcResourceMax
-        ? (engine.calcResourceMax('hp', nextStateDraft, evalContext) ?? prevMaxHp)
+        ? (engine.calcResourceMax('hp', nextStateDraft, nextEvalContext) ?? prevMaxHp)
         : prevMaxHp;
 
       const hpDelta = nextMaxHp - prevMaxHp;
@@ -112,7 +174,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
         },
       };
     },
-    [systemConfig],
+    [buildEvalContext, systemConfig],
   );
 
   // --- IDENTITY & DESCRIPTORS ---
@@ -291,14 +353,21 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
   const handleResourceChange = useCallback(
     (resourceId, delta) => {
       setCharacterData((prev) => {
+        const engine = getSystemEngine(systemConfig);
         const currentObj = prev.resources?.[resourceId] || {
           current: 0,
           max: 10,
         };
+        const computedMax = engine.calcResourceMax
+          ? engine.calcResourceMax(resourceId, prev, buildEvalContext(prev))
+          : null;
+        const effectiveMax =
+          computedMax !== null && computedMax !== undefined ? computedMax : currentObj.max;
+
         const rawNext = (currentObj.current ?? 0) + delta;
         const clamped =
-          currentObj.max !== null && currentObj.max !== undefined
-            ? Math.min(currentObj.max, Math.max(0, rawNext))
+          effectiveMax !== null && effectiveMax !== undefined
+            ? Math.min(effectiveMax, Math.max(0, rawNext))
             : Math.max(0, rawNext);
 
         return {
@@ -307,13 +376,14 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
             ...prev.resources,
             [resourceId]: {
               ...currentObj,
+              ...(effectiveMax !== undefined ? { max: effectiveMax } : {}),
               current: clamped,
             },
           },
         };
       });
     },
-    [setCharacterData],
+    [setCharacterData, systemConfig, buildEvalContext],
   );
 
   const handleTempChange = useCallback(
@@ -339,6 +409,42 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       });
     },
     [setCharacterData],
+  );
+
+  const syncMaxHpResource = useCallback(
+    (prevState, nextState) => {
+      const engine = getSystemEngine(systemConfig);
+      if (!engine.calcResourceMax) return nextState.resources;
+
+      const prevEvalContext = buildEvalContext(prevState);
+      const nextEvalContext = buildEvalContext(nextState);
+      const prevMaxHp =
+        engine.calcResourceMax('hp', prevState, prevEvalContext) ??
+        prevState.resources?.hp?.max ??
+        10;
+      const nextMaxHp = engine.calcResourceMax('hp', nextState, nextEvalContext) ?? prevMaxHp;
+
+      if (nextMaxHp === prevMaxHp && nextState.resources?.hp?.max === nextMaxHp) {
+        return nextState.resources;
+      }
+
+      const hpDelta = nextMaxHp - prevMaxHp;
+      const prevHp = prevState.resources?.hp || { current: nextMaxHp, max: nextMaxHp };
+      const nextCurrentHp = Math.min(
+        nextMaxHp,
+        Math.max(0, (prevHp.current ?? nextMaxHp) + Math.max(0, hpDelta)),
+      );
+
+      return {
+        ...(nextState.resources || {}),
+        hp: {
+          ...prevHp,
+          current: nextCurrentHp,
+          max: nextMaxHp,
+        },
+      };
+    },
+    [buildEvalContext, systemConfig],
   );
 
   // --- SAVES & SKILLS ---
@@ -397,14 +503,20 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
 
   const handleEquipToggle = useCallback(
     (itemId, nextEquipped) => {
-      setCharacterData((prev) => ({
-        ...prev,
-        inventory: (prev.inventory || []).map((item, idx) =>
-          (item.id ?? item.name ?? idx) === itemId ? { ...item, equipped: nextEquipped } : item,
-        ),
-      }));
+      setCharacterData((prev) => {
+        const nextState = {
+          ...prev,
+          inventory: (prev.inventory || []).map((item, idx) =>
+            (item.id ?? item.name ?? idx) === itemId ? { ...item, equipped: nextEquipped } : item,
+          ),
+        };
+        return {
+          ...nextState,
+          resources: syncMaxHpResource(prev, nextState),
+        };
+      });
     },
-    [setCharacterData],
+    [setCharacterData, syncMaxHpResource],
   );
 
   const handleAdjustWeaponAmmo = useCallback(
@@ -436,22 +548,21 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
           (i) => i.name?.toLowerCase() === itemData.name?.toLowerCase(),
         );
 
-        if (existingIdx > -1) {
-          const updated = [...list];
-          updated[existingIdx] = {
-            ...updated[existingIdx],
-            quantity: (updated[existingIdx].quantity || 1) + count,
-          };
-          return { ...prev, inventory: updated };
-        }
+        const nextInventory =
+          existingIdx > -1
+            ? list.map((it, idx) =>
+                idx === existingIdx ? { ...it, quantity: (it.quantity || 1) + count } : it,
+              )
+            : [...list, buildInventoryItemRecord(itemData, count)];
 
+        const nextState = { ...prev, inventory: nextInventory };
         return {
-          ...prev,
-          inventory: [...list, buildInventoryItemRecord(itemData, count)],
+          ...nextState,
+          resources: syncMaxHpResource(prev, nextState),
         };
       });
     },
-    [setCharacterData],
+    [setCharacterData, syncMaxHpResource],
   );
 
   const handleBuyItem = useCallback(
@@ -1103,25 +1214,95 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
           0,
           Math.floor(Number(abilityData.maxUses ?? abilityData.uses?.max) || 0),
         );
+        const currentLvl = Math.max(0, Number(prev.descriptors?.level ?? 1));
+        const shouldTrack =
+          abilityData.trackInAdvancement !== false &&
+          abilityData.grantedAtLevel !== '' &&
+          abilityData.grantedAtLevel !== null &&
+          abilityData.grantedAtLevel !== undefined;
+
+        const grantedAtLevel = shouldTrack
+          ? Number(abilityData.grantedAtLevel ?? currentLvl)
+          : null;
+
+        const grantedDate =
+          abilityData.grantedDate ||
+          (abilityData.logToJournal || shouldTrack ? new Date().toLocaleDateString() : '');
+
+        const mergedStatBonus = { ...(abilityData.statBonus || {}) };
+        const remainingEffects = [];
+
+        (abilityData.effects || []).forEach((eff) => {
+          if (eff.targetType === 'attribute') {
+            const val = Number(eff.value) || 0;
+            if (val !== 0) {
+              mergedStatBonus[eff.targetId] = (Number(mergedStatBonus[eff.targetId]) || 0) + val;
+            }
+            if (eff.rollMode) {
+              remainingEffects.push({ ...eff, value: 0 });
+            }
+          } else {
+            remainingEffects.push(eff);
+          }
+        });
+
         const newAbility = {
           id: `ab_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           catalogId: abilityData.id || null,
           name: abilityData.name || 'Unnamed Ability',
-          category: abilityData.category || 'Feature',
+          category: abilityData.category || 'Boon',
           source: abilityData.source || '',
           costText: abilityData.costText || (maxUses > 0 ? `${maxUses}/Day` : ''),
           rollFormula: abilityData.rollFormula || '',
           description: abilityData.description || '',
           isActive: abilityData.isActive ?? true,
           isForced: false,
+          ...(grantedAtLevel !== null ? { grantedAtLevel } : {}),
+          ...(grantedDate ? { grantedDate } : {}),
+          ...(Object.keys(mergedStatBonus).length > 0 ? { statBonus: mergedStatBonus } : {}),
+          ...(remainingEffects.length > 0 ? { effects: remainingEffects } : {}),
+          ...(Array.isArray(abilityData.resistances) && abilityData.resistances.length > 0
+            ? { resistances: abilityData.resistances }
+            : {}),
+          ...(Array.isArray(abilityData.immunities) && abilityData.immunities.length > 0
+            ? { immunities: abilityData.immunities }
+            : {}),
+          ...(abilityData.extraHpDie ? { extraHpDie: abilityData.extraHpDie } : {}),
           ...(maxUses > 0 ? { uses: { current: maxUses, max: maxUses } } : {}),
         };
 
-        return {
+        const nextState = {
           ...prev,
           abilities: [newAbility, ...list],
         };
+
+        return {
+          ...nextState,
+          resources: syncMaxHpResource(prev, nextState),
+        };
       });
+    },
+    [setCharacterData, syncMaxHpResource],
+  );
+
+  const handleUpdateItemUses = useCallback(
+    (itemId, nextCurrent) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        inventory: (prev.inventory || []).map((it, idx) => {
+          if ((it.id ?? it.name ?? idx) !== itemId || !it.uses) return it;
+          const prevMax = Math.max(1, Number(it.uses.max) || 1);
+          const clamped = Math.min(prevMax, Math.max(0, Number(nextCurrent) || 0));
+          return {
+            ...it,
+            uses: {
+              ...it.uses,
+              current: clamped,
+              max: prevMax,
+            },
+          };
+        }),
+      }));
     },
     [setCharacterData],
   );
@@ -1164,14 +1345,67 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
 
   const handleRemoveAbility = useCallback(
     (abilityId) => {
-      setCharacterData((prev) => ({
-        ...prev,
-        abilities: (prev.abilities || []).filter(
-          (ab, idx) => (ab.id ?? ab.name ?? idx) !== abilityId,
-        ),
-      }));
+      setCharacterData((prev) => {
+        const prevAbilities = prev.abilities || [];
+        const targetIndex = prevAbilities.findIndex(
+          (ab, idx) => (ab.id ?? ab.name ?? idx) === abilityId,
+        );
+        if (targetIndex === -1) return prev;
+
+        const targetAbility = prevAbilities[targetIndex];
+        const nextAbilities = prevAbilities.filter((_, idx) => idx !== targetIndex);
+
+        // Clean up any bonus HP die roll stored for this ability
+        let nextHpRolls = prev.hpRolls;
+        const boonRollKey = `boon_${targetAbility.id}`;
+        if (prev.hpRolls && Object.prototype.hasOwnProperty.call(prev.hpRolls, boonRollKey)) {
+          nextHpRolls = { ...prev.hpRolls };
+          delete nextHpRolls[boonRollKey];
+        }
+
+        // Clean up any legacy milestone log entry linked to this ability
+        const expectedMilestone = `${targetAbility.category || 'Boon'}: ${targetAbility.name}`;
+        const nextAdvancement = Array.isArray(prev.advancement)
+          ? prev.advancement.filter((entry) => {
+              if (
+                entry.abilityId &&
+                (entry.abilityId === targetAbility.id || entry.abilityId === abilityId)
+              ) {
+                return false;
+              }
+              if (
+                !entry.abilityId &&
+                targetAbility.name &&
+                (entry.milestone === expectedMilestone || entry.milestone === targetAbility.name)
+              ) {
+                return false;
+              }
+              return true;
+            })
+          : prev.advancement;
+
+        // Clean up any activeBuffs linked to this ability
+        const nextActiveBuffs = Array.isArray(prev.activeBuffs)
+          ? prev.activeBuffs.filter(
+              (b) => b.abilityId !== targetAbility.id && b.abilityId !== abilityId,
+            )
+          : prev.activeBuffs;
+
+        const nextState = {
+          ...prev,
+          abilities: nextAbilities,
+          ...(nextHpRolls !== prev.hpRolls ? { hpRolls: nextHpRolls } : {}),
+          advancement: nextAdvancement,
+          ...(nextActiveBuffs !== prev.activeBuffs ? { activeBuffs: nextActiveBuffs } : {}),
+        };
+
+        return {
+          ...nextState,
+          resources: syncMaxHpResource(prev, nextState),
+        };
+      });
     },
-    [setCharacterData],
+    [setCharacterData, syncMaxHpResource],
   );
 
   // --- SPELLS ---
@@ -1531,6 +1765,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       onToggleAbility: handleToggleAbility,
       onRemoveAbility: handleRemoveAbility,
       onUpdateAbilityUses: handleUpdateAbilityUses,
+      onUpdateItemUses: handleUpdateItemUses,
       onAddSpell: handleAddSpell,
       onToggleSpellPrepared: handleToggleSpellPrepared,
       onRemoveSpell: handleRemoveSpell,
@@ -1584,6 +1819,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       handleToggleAbility,
       handleRemoveAbility,
       handleUpdateAbilityUses,
+      handleUpdateItemUses,
       handleAddSpell,
       handleToggleSpellPrepared,
       handleRemoveSpell,

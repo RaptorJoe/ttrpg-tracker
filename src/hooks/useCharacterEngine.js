@@ -44,8 +44,9 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     const combinedReferenceDocs = [...mdReferenceDocs, ...(systemConfig.referenceDocs || [])];
 
     const engine = getSystemEngine(systemConfig);
-    const activeModifiers = collectActiveModifiers(rawData);
-    const defenses = aggregateDefenses(rawData);
+    const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
+    const activeModifiers = collectActiveModifiers(rawData, allowEquip);
+    const defenses = aggregateDefenses(rawData, allowEquip);
 
     // 1. Process Attributes (Scores, Modifiers, Active Condition Augments & Ledgers)
     const scoresMap = {};
@@ -63,17 +64,31 @@ export const useCharacterEngine = (systemConfig, rawData) => {
 
       // Collect permanent/active stat bonuses from Talents & Features
       const abilityBonuses = (rawData.abilities || [])
-        .filter(
-          (ab) =>
-            ab.isActive !== false &&
-            ab.statBonus &&
-            Number(ab.statBonus[attr.id]) !== 0 &&
-            !Number.isNaN(Number(ab.statBonus[attr.id])),
-        )
-        .map((ab) => ({
-          source: ab.subChoiceLabel ? `${ab.name} (${ab.subChoiceLabel})` : ab.name,
-          value: Number(ab.statBonus[attr.id]),
-        }));
+        .filter((ab) => ab.isActive !== false)
+        .flatMap((ab) => {
+          const sourceLabel = ab.subChoiceLabel
+            ? `${ab.name} (${ab.subChoiceLabel})`
+            : ab.source
+              ? `${ab.name} [${ab.source}]`
+              : ab.name;
+          const entries = [];
+
+          const statBonusVal = Number(ab.statBonus?.[attr.id]) || 0;
+          if (statBonusVal !== 0) {
+            entries.push({ source: sourceLabel, value: statBonusVal });
+          }
+
+          (ab.effects || []).forEach((eff) => {
+            if (eff.targetType === 'attribute' && eff.targetId === attr.id) {
+              const effVal = Number(eff.value) || 0;
+              if (effVal !== 0) {
+                entries.push({ source: sourceLabel, value: effVal });
+              }
+            }
+          });
+
+          return entries;
+        });
 
       const abilityBonusTotal = abilityBonuses.reduce((sum, b) => sum + b.value, 0);
 
@@ -297,7 +312,18 @@ export const useCharacterEngine = (systemConfig, rawData) => {
         maxValue: Math.max(1, Number(ab.uses.max) || 1),
       }));
 
-    const pipTrackers = [...systemPipTrackers, ...abilityPipTrackers];
+    const itemPipTrackers = (rawData.inventory || [])
+      .filter((it) => (!allowEquip || Boolean(it.equipped)) && Number(it?.uses?.max) > 0)
+      .map((it) => ({
+        id: `item_use_${it.id}`,
+        itemId: it.id,
+        label: it.uses.label ? `${it.name} (${it.uses.label})` : it.name,
+        colorTheme: systemConfig.systemMetadata?.themeColor || 'var(--accent)',
+        currentValue: Math.max(0, Number(it.uses.current) || 0),
+        maxValue: Math.max(1, Number(it.uses.max) || 1),
+      }));
+
+    const pipTrackers = [...systemPipTrackers, ...abilityPipTrackers, ...itemPipTrackers];
 
     // 7. Widget Lookup Dictionary for Tab Header Widgets
     const widgetData = {};
