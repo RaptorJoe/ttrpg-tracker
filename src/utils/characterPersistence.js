@@ -126,6 +126,7 @@ export const createCharacterFromSystem = (
     },
     abilities: randomizedData?.abilities || [],
     spells: randomizedData?.spells || [],
+    companions: randomizedData?.companions || [],
     actions: [],
     conditions: {},
     notes: [],

@@ -9,6 +9,7 @@ import {
   FiX,
   FiStar,
   FiAlertTriangle,
+  FiTrash2,
 } from 'react-icons/fi';
 import { ThemeContext } from '../contexts/ThemeContext';
 import { ModalContext } from '../contexts/ModalContext';
@@ -23,10 +24,12 @@ const WeaponCard = ({
   isCompactMode = false,
   colorTheme = 'var(--theme-color)',
   onEquipToggle,
+  onRemoveItem,
   onAdjustAmmo,
   onUpdateItemUses,
   onTrigger,
 }) => {
+  const handleDelete = onRemoveItem;
   const { openLedger } = useContext(ModalContext) || {};
   const [isExpanded, setIsExpanded] = useState(false);
   const [activeTrait, setActiveTrait] = useState(null);
@@ -35,9 +38,9 @@ const WeaponCard = ({
   const isWondrous = (weapon.category || '').toLowerCase() === 'magic item';
   const isEquipped = !allowEquip || Boolean(weapon.equipped);
   const showEquippedHighlight = allowEquip && Boolean(weapon.equipped);
+  const magicBonus = Number(weapon.magicBonus) || 0;
   const isCursed = Boolean(weapon.isCursed || weapon.curse);
-  const isMagical = Boolean(weapon.isMagical || Number(weapon.magicBonus) !== 0 || weapon.benefit);
-
+  const isMagical = Boolean(weapon.isMagical || magicBonus !== 0 || weapon.benefit);
   const hasDailyUses = Boolean(weapon.uses && Number(weapon.uses.max) > 0);
   const currentUses = hasDailyUses ? Math.max(0, Number(weapon.uses.current) || 0) : 0;
   const maxUses = hasDailyUses ? Math.max(1, Number(weapon.uses.max) || 1) : 0;
@@ -317,8 +320,8 @@ const WeaponCard = ({
                 >
                   <FiStar size={11} />
                   <span>
-                    {Number(weapon.magicBonus) !== 0
-                      ? `${Number(weapon.magicBonus) > 0 ? `+${weapon.magicBonus}` : weapon.magicBonus} Magic`
+                    {magicBonus !== 0
+                      ? `${magicBonus > 0 ? `+${magicBonus}` : magicBonus} Magic`
                       : 'Magic'}
                   </span>
                 </span>
@@ -543,6 +546,28 @@ const WeaponCard = ({
             </div>
           )}
         </div>
+        {handleDelete && (
+          <button
+            type='button'
+            onClick={() => handleDelete(weaponId)}
+            title={`Delete ${weapon.name} (removes from inventory)`}
+            aria-label={`Delete ${weapon.name}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '28px',
+              height: '28px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border-color)',
+              backgroundColor: 'var(--bg-panel)',
+              color: 'var(--color-debuff, #e53935)',
+              cursor: 'pointer',
+            }}
+          >
+            <FiTrash2 size={14} />
+          </button>
+        )}
       </div>
 
       {/* Expandable Magic Qualities, Effects, Curse, Personality & Description */}
@@ -603,6 +628,7 @@ export const Weapons = ({
   colorTheme = 'var(--theme-color)',
   itemType = 'weapon',
   onEquipToggle,
+  onRemoveItem,
   onAdjustWeaponAmmo,
   onUpdateItemUses,
   onLootItem,
@@ -730,6 +756,7 @@ export const Weapons = ({
               isCompactMode={isCompactMode}
               colorTheme={colorTheme}
               onEquipToggle={onEquipToggle}
+              onRemoveItem={onRemoveItem}
               onAdjustAmmo={onAdjustWeaponAmmo}
               onUpdateItemUses={onUpdateItemUses}
               onTrigger={onTrigger}

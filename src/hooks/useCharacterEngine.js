@@ -47,6 +47,9 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
     const activeModifiers = collectActiveModifiers(rawData, allowEquip);
     const defenses = aggregateDefenses(rawData, allowEquip);
+    const equipmentProficiencies = engine.calcEquipmentProficiencies
+      ? engine.calcEquipmentProficiencies(rawData, systemConfig)
+      : {};
 
     // 1. Process Attributes (Scores, Modifiers, Active Condition Augments & Ledgers)
     const scoresMap = {};
@@ -348,6 +351,12 @@ export const useCharacterEngine = (systemConfig, rawData) => {
           sections: Array.isArray(rawData.advancement) ? rawData.advancement : [],
         };
 
+    const computedCompanions = engine.buildCompanions
+      ? engine.buildCompanions(rawData, engineContext)
+      : Array.isArray(rawData?.companions)
+        ? rawData.companions
+        : [];
+
     const computedData = {
       advancement: advancementSummary,
       abilities: hydratedAbilities,
@@ -357,6 +366,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
       spells: engine.buildCombatSpells
         ? engine.buildCombatSpells(rawData, engineContext)
         : rawData.spells || [],
+      companions: computedCompanions,
     };
 
     // 9. Filter Visible Tabs & Attach Pending-Action Alert Flags
@@ -431,7 +441,10 @@ export const useCharacterEngine = (systemConfig, rawData) => {
       maxEncumbrance,
       resources,
       pipTrackers,
-      widgetData,
+      widgetData: {
+        ...widgetData,
+        ...equipmentProficiencies,
+      },
       computedData,
       combatBonuses,
       tabs: visibleTabs,

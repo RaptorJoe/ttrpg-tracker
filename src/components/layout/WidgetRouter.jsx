@@ -13,6 +13,7 @@ import {
   Weapons,
   WealthTracker,
   SessionLootTracker,
+  Companions,
 } from '../../modules';
 import { ModalContext } from '../../contexts/ModalContext';
 
@@ -29,6 +30,7 @@ const COMPONENT_REGISTRY = {
   Weapons,
   WealthTracker,
   SessionLootTracker,
+  Companions,
 };
 
 /**

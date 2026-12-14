@@ -48,7 +48,7 @@ export const TabNavigator = ({
       gap: '12px',
       padding: '16px',
       backgroundColor: 'var(--bg-panel)',
-      borderBottom: '1px solid #ddd',
+      borderBottom: '1px solid var(--border-color)',
     },
     contentArea: {
       padding: '16px',
@@ -87,10 +87,50 @@ export const TabNavigator = ({
             const data = widgetData[widget.id];
             if (!data) return null;
 
+            if (widget.type === 'SummaryPill') {
+              return (
+                <div
+                  key={widget.id || idx}
+                  style={{
+                    flex: '1 1 240px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                    padding: '8px 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-color)',
+                    backgroundColor: 'var(--bg-surface)',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: '0.7rem',
+                      fontWeight: 800,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.04em',
+                      color: colorTheme,
+                    }}
+                  >
+                    {widget.label || data.name}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '0.86rem',
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    {data.value}
+                  </span>
+                </div>
+              );
+            }
+
             if (widget.type === 'MiniStat') {
               return (
                 <MiniStatCard
-                  key={idx}
+                  key={widget.id || idx}
                   statName={data.name}
                   value={data.value}
                   icon={data.icon}
@@ -99,23 +139,24 @@ export const TabNavigator = ({
                 />
               );
             }
+
             if (widget.type === 'Resource') {
               return (
                 <ResourceTracker
-                  key={idx}
+                  key={widget.id || idx}
                   label={data.label}
                   currentValue={data.currentValue}
                   maxValue={data.maxValue}
                   tempValue={data.tempValue}
-                  onValueChange={data.onValueChange} // Passed from the engine
+                  onValueChange={data.onValueChange}
                 />
               );
             }
+
             return null;
           })}
         </div>
       )}
-
       {/* 3. The Main Tab Content */}
       <div style={styles.contentArea}>{children}</div>
     </div>

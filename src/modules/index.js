@@ -21,3 +21,4 @@ export { Spells } from './Spells';
 export { Abilities } from './Abilities';
 export { Weapons } from './Weapons';
 export { SessionLootTracker } from './SessionLootTracker';
+export { Companions } from './Companions';

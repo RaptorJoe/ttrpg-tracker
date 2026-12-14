@@ -28,6 +28,8 @@ export const Sidebar = ({
     toggleCompact,
     showLootTracker,
     toggleLootTracker,
+    showCompanions,
+    toggleCompanions,
   } = useContext(ThemeContext);
 
   const getPersistenceInfo = () => {
@@ -324,6 +326,19 @@ export const Sidebar = ({
                 aria-label='Toggle Session Loot Tracker Tab'
               >
                 <div style={styles.switchHandle(showLootTracker)} />
+              </button>
+            </div>
+
+            <div style={styles.toggleRow}>
+              <span>Companions & Mounts Tab</span>
+              <button
+                type='button'
+                className='interactive-item'
+                style={styles.switchBtn(showCompanions)}
+                onClick={toggleCompanions}
+                aria-label='Toggle Companions & Mounts Tab'
+              >
+                <div style={styles.switchHandle(showCompanions)} />
               </button>
             </div>
 

@@ -17,6 +17,11 @@ export const ThemeProvider = ({ children }) => {
     return localStorage.getItem('show-loot-tracker') === 'true';
   });
 
+  const [showCompanions, setShowCompanions] = useState(() => {
+    const saved = localStorage.getItem('show-companions');
+    return saved === null ? false : saved === 'false';
+  });
+
   useEffect(() => {
     localStorage.setItem('dark-mode', isDarkMode);
   }, [isDarkMode]);
@@ -28,6 +33,10 @@ export const ThemeProvider = ({ children }) => {
   useEffect(() => {
     localStorage.setItem('show-loot-tracker', showLootTracker);
   }, [showLootTracker]);
+
+  useEffect(() => {
+    localStorage.setItem('show-companions', showCompanions);
+  }, [showCompanions]);
 
   const themeClass = isDarkMode ? 'theme-dark' : 'theme-light';
   const layoutClass = isCompactMode ? 'compact-mode' : '';
@@ -41,6 +50,8 @@ export const ThemeProvider = ({ children }) => {
         toggleCompact: () => setIsCompactMode((prev) => !prev),
         showLootTracker,
         toggleLootTracker: () => setShowLootTracker((prev) => !prev),
+        showCompanions,
+        toggleCompanions: () => setShowCompanions((prev) => !prev),
       }}
     >
       <div

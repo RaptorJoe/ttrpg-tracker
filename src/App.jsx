@@ -45,7 +45,7 @@ function AppContent() {
   const [activeCarouseAction, setActiveCarouseAction] = useState(null);
   const [restOutcomeSummary, setRestOutcomeSummary] = useState(null);
   const [showAdvancedEditor, setShowAdvancedEditor] = useState(false);
-  const { showLootTracker } = useContext(ThemeContext) || {};
+  const { showLootTracker, showCompanions } = useContext(ThemeContext) || {};
   const [showLegacyViewer, setShowLegacyViewer] = useState(false);
 
   const {
@@ -129,10 +129,12 @@ function AppContent() {
   const uiData = useCharacterEngine(activeSystemConfig, characterData);
   const visibleTabs = useMemo(() => {
     const baseTabs = uiData?.tabs || [];
-    return showLootTracker
-      ? baseTabs
-      : baseTabs.filter((t) => t.visibilityCondition !== 'showLootTracker');
-  }, [uiData?.tabs, showLootTracker]);
+    return baseTabs.filter((t) => {
+      if (t.visibilityCondition === 'showLootTracker') return Boolean(showLootTracker);
+      if (t.visibilityCondition === 'showCompanions') return Boolean(showCompanions);
+      return true;
+    });
+  }, [uiData?.tabs, showLootTracker, showCompanions]);
 
   const activeTab = useMemo(
     () => visibleTabs.find((t) => t.id === activeTabId) || visibleTabs[0] || null,

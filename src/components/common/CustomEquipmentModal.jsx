@@ -247,7 +247,7 @@ export const CustomEquipmentModal = ({
 
     if (itemKind === 'Armor') {
       const parsedBaseAc = form.baseAc !== '' ? Number(form.baseAc) : null;
-      const parsedAcBonus = (Number(form.acBonus) || 0) + magicBonusNum;
+      const parsedAcBonus = Number(form.acBonus) || 0;
 
       onSave?.({
         ...sharedFields,

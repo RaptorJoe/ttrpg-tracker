@@ -38,6 +38,12 @@ const buildInventoryItemRecord = (itemData, count) => {
       (itemData.effects || []).length > 0,
     ),
     isCursed: Boolean(itemData.isCursed),
+    baseAc:
+      itemData.baseAc !== undefined && itemData.baseAc !== null && itemData.baseAc !== ''
+        ? Number(itemData.baseAc)
+        : null,
+    addsDex: Boolean(itemData.addsDex),
+    acBonus: Number(itemData.acBonus) || 0,
     benefit: itemData.benefit || '',
     curse: itemData.curse || '',
     alignmentRestriction: itemData.alignmentRestriction || '',
@@ -270,6 +276,35 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
           { didClassChange },
         );
 
+        let nextCompanions = prev.companions || [];
+        if (didClassChange) {
+          const ref = systemConfig?.referenceData || {};
+          const nextClassName = String(nextDescriptors?.class || '')
+            .trim()
+            .toLowerCase();
+          const nextClassDef = (ref.classes || []).find(
+            (c) => c.name.toLowerCase() === nextClassName,
+          );
+          if (nextClassDef?.startingCompanion?.catalogId && nextCompanions.length === 0) {
+            const compTpl = (ref.companions || []).find(
+              (c) => c.id === nextClassDef.startingCompanion.catalogId,
+            );
+            const engine = getSystemEngine(systemConfig);
+            if (compTpl && engine.createCompanionFromTemplate) {
+              nextCompanions = [
+                engine.createCompanionFromTemplate(
+                  compTpl,
+                  {
+                    scalesWithHalfLevel: nextClassDef.startingCompanion.scalesWithHalfLevel,
+                    riderAcBonusHalfLevel: nextClassDef.startingCompanion.riderAcBonusHalfLevel,
+                  },
+                  { characterLevel: nextDescriptors?.level ?? prev.descriptors?.level ?? 1 },
+                ),
+              ];
+            }
+          }
+        }
+
         return {
           ...prev,
           ...(prev.characterName !== undefined && characterName !== undefined
@@ -289,6 +324,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
             ...(prev.resources || {}),
             hp: nextHpResource,
           },
+          ...(nextCompanions !== prev.companions ? { companions: nextCompanions } : {}),
         };
       });
     },
@@ -487,6 +523,79 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
   );
 
   // --- INVENTORY & SHOPPING ---
+  const findMatchingEquipLimit = (item, equipLimits = []) => {
+    if (!item || !Array.isArray(equipLimits) || equipLimits.length === 0) return null;
+    const itemCat = String(item.category || '')
+      .trim()
+      .toLowerCase();
+    const itemProps = Array.isArray(item.properties)
+      ? item.properties.map((p) => String(p).toLowerCase())
+      : [];
+
+    return (
+      equipLimits.find((rule) => {
+        if (rule.matchCategory && String(rule.matchCategory).toLowerCase() !== itemCat) {
+          return false;
+        }
+        if (
+          Array.isArray(rule.requireProperties) &&
+          rule.requireProperties.some((req) => !itemProps.includes(String(req).toLowerCase()))
+        ) {
+          return false;
+        }
+        if (
+          Array.isArray(rule.excludeProperties) &&
+          rule.excludeProperties.some((ex) => itemProps.includes(String(ex).toLowerCase()))
+        ) {
+          return false;
+        }
+        if (rule.requireBaseAc === true && (item.baseAc === null || item.baseAc === undefined)) {
+          return false;
+        }
+        if (rule.requireBaseAc === false && item.baseAc !== null && item.baseAc !== undefined) {
+          return false;
+        }
+        return true;
+      }) || null
+    );
+  };
+
+  const applyInventoryEquipLimits = useCallback((inventory = [], activeIndex, equipLimits = []) => {
+    if (
+      activeIndex < 0 ||
+      activeIndex >= inventory.length ||
+      !Array.isArray(equipLimits) ||
+      equipLimits.length === 0
+    ) {
+      return inventory;
+    }
+
+    const targetItem = inventory[activeIndex];
+    if (!targetItem?.equipped) return inventory;
+
+    const matchedRule = findMatchingEquipLimit(targetItem, equipLimits);
+    if (!matchedRule || !(Number(matchedRule.max) > 0)) return inventory;
+
+    const maxAllowed = Math.floor(Number(matchedRule.max));
+    const equippedInSlot = inventory
+      .map((item, idx) => ({ item, idx }))
+      .filter(
+        ({ item, idx }) =>
+          idx !== activeIndex &&
+          Boolean(item.equipped) &&
+          findMatchingEquipLimit(item, equipLimits)?.id === matchedRule.id,
+      );
+
+    const overflow = equippedInSlot.length + 1 - maxAllowed;
+    if (overflow <= 0) return inventory;
+
+    const indicesToUnequip = new Set(equippedInSlot.slice(0, overflow).map((entry) => entry.idx));
+
+    return inventory.map((item, idx) =>
+      indicesToUnequip.has(idx) ? { ...item, equipped: false } : item,
+    );
+  }, []);
+
   const handleQuantityChange = useCallback(
     (itemId, nextQuantity) => {
       setCharacterData((prev) => ({
@@ -504,19 +613,36 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
   const handleEquipToggle = useCallback(
     (itemId, nextEquipped) => {
       setCharacterData((prev) => {
+        const inv = prev.inventory || [];
+        const targetIdx = inv.findIndex((item, idx) => (item.id ?? item.name ?? idx) === itemId);
+        if (targetIdx === -1) return prev;
+
+        const equipLimits = systemConfig?.inventory?.equipLimits || [];
+        let updatedInventory = inv.map((item, idx) =>
+          idx === targetIdx ? { ...item, equipped: Boolean(nextEquipped) } : item,
+        );
+
+        if (nextEquipped) {
+          updatedInventory = applyInventoryEquipLimits(updatedInventory, targetIdx, equipLimits);
+        }
+
         const nextState = {
           ...prev,
-          inventory: (prev.inventory || []).map((item, idx) =>
-            (item.id ?? item.name ?? idx) === itemId ? { ...item, equipped: nextEquipped } : item,
-          ),
+          inventory: updatedInventory,
         };
+
         return {
           ...nextState,
           resources: syncMaxHpResource(prev, nextState),
         };
       });
     },
-    [setCharacterData, syncMaxHpResource],
+    [
+      setCharacterData,
+      systemConfig?.inventory?.equipLimits,
+      syncMaxHpResource,
+      applyInventoryEquipLimits,
+    ],
   );
 
   const handleAdjustWeaponAmmo = useCallback(
@@ -544,16 +670,36 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       const count = Math.max(1, parseInt(qty, 10) || 1);
       setCharacterData((prev) => {
         const list = prev.inventory || [];
+        const equipLimits = systemConfig?.inventory?.equipLimits || [];
         const existingIdx = list.findIndex(
           (i) => i.name?.toLowerCase() === itemData.name?.toLowerCase(),
         );
 
-        const nextInventory =
-          existingIdx > -1
-            ? list.map((it, idx) =>
-                idx === existingIdx ? { ...it, quantity: (it.quantity || 1) + count } : it,
-              )
-            : [...list, buildInventoryItemRecord(itemData, count)];
+        let nextInventory;
+        let activeIdx = -1;
+
+        if (existingIdx > -1) {
+          activeIdx = existingIdx;
+          nextInventory = list.map((it, idx) =>
+            idx === existingIdx
+              ? {
+                  ...it,
+                  quantity: (it.quantity || 1) + count,
+                  ...(itemData.equipped !== undefined
+                    ? { equipped: Boolean(itemData.equipped) }
+                    : {}),
+                }
+              : it,
+          );
+        } else {
+          const newRecord = buildInventoryItemRecord(itemData, count);
+          nextInventory = [...list, newRecord];
+          activeIdx = nextInventory.length - 1;
+        }
+
+        if (activeIdx > -1 && nextInventory[activeIdx]?.equipped) {
+          nextInventory = applyInventoryEquipLimits(nextInventory, activeIdx, equipLimits);
+        }
 
         const nextState = { ...prev, inventory: nextInventory };
         return {
@@ -562,7 +708,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
         };
       });
     },
-    [setCharacterData, syncMaxHpResource],
+    [setCharacterData, systemConfig, syncMaxHpResource],
   );
 
   const handleBuyItem = useCallback(
@@ -706,6 +852,27 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       });
     },
     [setCharacterData, currencies],
+  );
+
+  const handleRemoveItem = useCallback(
+    (itemId) => {
+      setCharacterData((prev) => {
+        const inv = prev.inventory || [];
+        const nextInventory = inv.filter((item, idx) => (item.id ?? item.name ?? idx) !== itemId);
+        if (nextInventory.length === inv.length) return prev;
+
+        const nextState = {
+          ...prev,
+          inventory: nextInventory,
+        };
+
+        return {
+          ...nextState,
+          resources: syncMaxHpResource(prev, nextState),
+        };
+      });
+    },
+    [setCharacterData, syncMaxHpResource],
   );
 
   // --- VAULT / BANK TRANSFERS (GEAR & WEALTH) ---
@@ -1736,6 +1903,173 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
     [setCharacterData, systemConfig],
   );
 
+  // --- COMPANIONS & MOUNTS ---
+  const handleAddCompanion = useCallback(
+    (companionData) => {
+      setCharacterData((prev) => {
+        const engine = getSystemEngine(systemConfig);
+        const list = Array.isArray(prev.companions) ? prev.companions : [];
+        const record = engine.createCompanionFromTemplate
+          ? engine.createCompanionFromTemplate(companionData, companionData, {
+              characterLevel: prev.descriptors?.level ?? 1,
+            })
+          : {
+              id: `comp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              ...companionData,
+              hp: {
+                current: Number(companionData.hp?.max ?? companionData.hp ?? 1),
+                max: Number(companionData.hp?.max ?? companionData.hp ?? 1),
+              },
+              inventory: [],
+            };
+        return {
+          ...prev,
+          companions: [...list, record],
+        };
+      });
+    },
+    [setCharacterData, systemConfig],
+  );
+
+  const handleUpdateCompanion = useCallback(
+    (companionId, patch) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        companions: (prev.companions || []).map((c) => {
+          if (c.id !== companionId) return c;
+          const nextHp =
+            patch.hp && typeof patch.hp === 'object' ? { ...(c.hp || {}), ...patch.hp } : c.hp;
+          return {
+            ...c,
+            ...patch,
+            ...(nextHp ? { hp: nextHp } : {}),
+          };
+        }),
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleRemoveCompanion = useCallback(
+    (companionId) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        companions: (prev.companions || []).filter((c) => c.id !== companionId),
+      }));
+    },
+    [setCharacterData],
+  );
+
+  const handleTransferItemToCompanion = useCallback(
+    (invItemId, companionId, qty = 1) => {
+      setCharacterData((prev) => {
+        const inv = prev.inventory || [];
+        const itemIdx = inv.findIndex((it, i) => (it.id ?? it.name ?? i) === invItemId);
+        if (itemIdx === -1) return prev;
+
+        const target = inv[itemIdx];
+        const available = Math.max(1, Number(target.quantity) || 1);
+        const moveQty = Math.min(available, Math.max(1, Number(qty) || 1));
+        const remaining = available - moveQty;
+
+        const nextInventory =
+          remaining > 0
+            ? inv.map((it, i) => (i === itemIdx ? { ...it, quantity: remaining } : it))
+            : inv.filter((_, i) => i !== itemIdx);
+
+        const nextCompanions = (prev.companions || []).map((comp) => {
+          if (comp.id !== companionId) return comp;
+          const bag = Array.isArray(comp.inventory) ? comp.inventory : [];
+          const existingIdx = bag.findIndex(
+            (b) => b.name?.toLowerCase() === target.name?.toLowerCase(),
+          );
+          const nextBag =
+            existingIdx > -1
+              ? bag.map((b, i) =>
+                  i === existingIdx ? { ...b, quantity: (Number(b.quantity) || 1) + moveQty } : b,
+                )
+              : [
+                  ...bag,
+                  {
+                    ...target,
+                    id: `cbag_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    quantity: moveQty,
+                    equipped: false,
+                  },
+                ];
+          return { ...comp, inventory: nextBag };
+        });
+
+        const nextState = {
+          ...prev,
+          inventory: nextInventory,
+          companions: nextCompanions,
+        };
+        return {
+          ...nextState,
+          resources: syncMaxHpResource(prev, nextState),
+        };
+      });
+    },
+    [setCharacterData, syncMaxHpResource],
+  );
+
+  const handleRetrieveItemFromCompanion = useCallback(
+    (companionId, compItemId, qty = 1) => {
+      setCharacterData((prev) => {
+        let movedItem = null;
+        let moveQty = 1;
+
+        const nextCompanions = (prev.companions || []).map((comp) => {
+          if (comp.id !== companionId) return comp;
+          const bag = Array.isArray(comp.inventory) ? comp.inventory : [];
+          const idx = bag.findIndex((b, i) => (b.id ?? b.name ?? i) === compItemId);
+          if (idx === -1) return comp;
+
+          const target = bag[idx];
+          const available = Math.max(1, Number(target.quantity) || 1);
+          moveQty = Math.min(available, Math.max(1, Number(qty) || 1));
+          movedItem = target;
+          const remaining = available - moveQty;
+
+          const nextBag =
+            remaining > 0
+              ? bag.map((b, i) => (i === idx ? { ...b, quantity: remaining } : b))
+              : bag.filter((_, i) => i !== idx);
+          return { ...comp, inventory: nextBag };
+        });
+
+        if (!movedItem) return prev;
+
+        const inv = prev.inventory || [];
+        const existingIdx = inv.findIndex(
+          (it) => it.name?.toLowerCase() === movedItem.name?.toLowerCase(),
+        );
+        const nextInventory =
+          existingIdx > -1
+            ? inv.map((it, i) =>
+                i === existingIdx ? { ...it, quantity: (Number(it.quantity) || 1) + moveQty } : it,
+              )
+            : [
+                ...inv,
+                {
+                  ...movedItem,
+                  id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                  quantity: moveQty,
+                  equipped: false,
+                },
+              ];
+
+        return {
+          ...prev,
+          inventory: nextInventory,
+          companions: nextCompanions,
+        };
+      });
+    },
+    [setCharacterData],
+  );
+
   // --- CALLBACKS ---
   const widgetCallbacks = useMemo(
     () => ({
@@ -1750,6 +2084,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       onLootItem: handleLootItem,
       onBuyItem: handleBuyItem,
       onSellItem: handleSellItem,
+      onRemoveItem: handleRemoveItem,
       onDepositItem: handleDepositItem,
       onWithdrawItem: handleWithdrawItem,
       onDepositWealth: handleDepositWealth,
@@ -1781,6 +2116,11 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       onAddNote: handleAddNote,
       onSaveNote: handleSaveNote,
       onDeleteNote: handleDeleteNote,
+      onAddCompanion: handleAddCompanion,
+      onUpdateCompanion: handleUpdateCompanion,
+      onRemoveCompanion: handleRemoveCompanion,
+      onTransferItemToCompanion: handleTransferItemToCompanion,
+      onRetrieveItemFromCompanion: handleRetrieveItemFromCompanion,
       onResolveAdvancement: handleResolveAdvancement,
       formatCoinValue: (baseAmount) => formatBaseToCoins(baseAmount, currencies),
       parseCoinValue: (costInput) => parseCostToBase(costInput, currencies),
@@ -1807,6 +2147,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       handleLootItem,
       handleBuyItem,
       handleSellItem,
+      handleRemoveItem,
       handleDepositItem,
       handleWithdrawItem,
       handleDepositWealth,
@@ -1835,6 +2176,11 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       handleAddNote,
       handleSaveNote,
       handleDeleteNote,
+      handleAddCompanion,
+      handleUpdateCompanion,
+      handleRemoveCompanion,
+      handleTransferItemToCompanion,
+      handleRetrieveItemFromCompanion,
       handleResolveAdvancement,
       handleSetLootCurrency,
       handleAdjustLootCurrency,

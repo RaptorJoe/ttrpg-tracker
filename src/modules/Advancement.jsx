@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FiAward, FiPlus, FiArrowUpCircle, FiChevronDown, FiChevronUp } from 'react-icons/fi';
+import { FiAward, FiPlus, FiChevronDown, FiChevronUp } from 'react-icons/fi';
 
 const LevelMilestoneCard = ({
   milestone,
@@ -12,6 +12,7 @@ const LevelMilestoneCard = ({
 }) => {
   const [expandedItems, setExpandedItems] = useState({});
   const [selectedValues, setSelectedValues] = useState({});
+  const [multiValuesByItem, setMultiValuesByItem] = useState({});
 
   const toggleDetail = (idx) => {
     setExpandedItems((prev) => ({ ...prev, [idx]: !prev[idx] }));
@@ -112,6 +113,33 @@ const LevelMilestoneCard = ({
               const isPending = Boolean(normalized.isPending);
               const hasDetail = Boolean(normalized.detail);
               const isOpen = isPending || Boolean(expandedItems[idx]);
+
+              const selector = normalized.controls?.selector;
+              const chosenOpt = selectedValues[idx]
+                ? (selector?.options || []).find(
+                    (o) => String(o.id) === String(selectedValues[idx]),
+                  )
+                : null;
+
+              const subSelectors =
+                normalized.controls?.subSelectors || chosenOpt?.subSelectors || null;
+              const subSubmitPayload =
+                normalized.controls?.subSubmitPayload || chosenOpt?.subSubmitPayload || null;
+              const subSubmitLabel =
+                normalized.controls?.subSubmitLabel || chosenOpt?.subSubmitLabel || 'Confirm';
+              const currentMultiValues = multiValuesByItem[idx] || [];
+              const requireDistinct = Boolean(
+                normalized.controls?.requireDistinctSelections ||
+                chosenOpt?.requireDistinctSelections,
+              );
+              const resolvedSubValues = Array.isArray(subSelectors)
+                ? subSelectors.map(
+                    (sel, sIdx) =>
+                      currentMultiValues[sIdx] ?? sel.defaultValue ?? sel.options?.[0]?.value ?? '',
+                  )
+                : [];
+              const hasDuplicateSubValues =
+                requireDistinct && new Set(resolvedSubValues).size !== resolvedSubValues.length;
 
               return (
                 <div
@@ -217,7 +245,7 @@ const LevelMilestoneCard = ({
                           <button
                             key={bIdx}
                             type='button'
-                            onClick={() => onResolveAdvancement(btn.payload)}
+                            onClick={() => btn.payload && onResolveAdvancement(btn.payload)}
                             style={{
                               padding: '6px 12px',
                               borderRadius: 'var(--radius-sm)',
@@ -233,15 +261,19 @@ const LevelMilestoneCard = ({
                           </button>
                         ))}
 
-                        {normalized.controls.selector?.options?.length > 0 && (
+                        {selector?.options?.length > 0 && (
                           <select
                             value={selectedValues[idx] || ''}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               setSelectedValues((prev) => ({
                                 ...prev,
                                 [idx]: e.target.value,
-                              }))
-                            }
+                              }));
+                              setMultiValuesByItem((prev) => ({
+                                ...prev,
+                                [idx]: [],
+                              }));
+                            }}
                             style={{
                               padding: '6px 8px',
                               borderRadius: 'var(--radius-sm)',
@@ -254,10 +286,9 @@ const LevelMilestoneCard = ({
                             }}
                           >
                             <option value=''>
-                              {normalized.controls.selector.placeholder ||
-                                'Select an option to preview...'}
+                              {selector.placeholder || 'Select an option to preview...'}
                             </option>
-                            {normalized.controls.selector.options.map((opt) => (
+                            {selector.options.map((opt) => (
                               <option key={opt.id} value={opt.id}>
                                 {opt.name}
                               </option>
@@ -266,78 +297,229 @@ const LevelMilestoneCard = ({
                         )}
                       </div>
 
-                      {/* Live Preview Card + Confirm Button for Highlighted Option */}
-                      {selectedValues[idx] &&
-                        (() => {
-                          const selector = normalized.controls.selector;
-                          const chosenOpt = (selector?.options || []).find(
-                            (o) => String(o.id) === String(selectedValues[idx]),
-                          );
-                          if (!chosenOpt) return null;
+                      {/* Direct Multi-Dropdown Controls (when not nested under a primary selector) */}
+                      {!chosenOpt &&
+                        Array.isArray(subSelectors) &&
+                        subSelectors.length > 0 &&
+                        subSubmitPayload && (
+                          <div
+                            style={{
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              gap: '8px',
+                              alignItems: 'center',
+                            }}
+                          >
+                            {subSelectors.map((sel, sIdx) => {
+                              return (
+                                <select
+                                  key={sel.id || sIdx}
+                                  value={resolvedSubValues[sIdx]}
+                                  onChange={(e) => {
+                                    const nextArr = [...resolvedSubValues];
+                                    nextArr[sIdx] = e.target.value;
+                                    setMultiValuesByItem((prev) => ({
+                                      ...prev,
+                                      [idx]: nextArr,
+                                    }));
+                                  }}
+                                  style={{
+                                    padding: '6px 8px',
+                                    borderRadius: 'var(--radius-sm)',
+                                    border: '1px solid var(--border-color)',
+                                    backgroundColor: 'var(--bg-app)',
+                                    color: 'var(--text-primary)',
+                                    fontSize: '0.82rem',
+                                  }}
+                                >
+                                  {(sel.options || []).map((opt) => {
+                                    const takenElsewhere =
+                                      requireDistinct &&
+                                      resolvedSubValues.some(
+                                        (val, otherIdx) => otherIdx !== sIdx && val === opt.value,
+                                      );
+                                    return (
+                                      <option
+                                        key={opt.value}
+                                        value={opt.value}
+                                        disabled={takenElsewhere}
+                                      >
+                                        {opt.label}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              );
+                            })}
 
-                          const handleConfirmChoice = () => {
-                            setSelectedValues((prev) => ({
-                              ...prev,
-                              [idx]: '',
-                            }));
-                            onResolveAdvancement(chosenOpt.payload);
-                          };
-
-                          return (
-                            <div
+                            <button
+                              type='button'
+                              onClick={() => {
+                                const resolvedSelections = subSelectors.map(
+                                  (sel, sIdx) =>
+                                    currentMultiValues[sIdx] ?? sel.options?.[0]?.value ?? '',
+                                );
+                                setMultiValuesByItem((prev) => ({ ...prev, [idx]: [] }));
+                                onResolveAdvancement({
+                                  ...subSubmitPayload,
+                                  selections: resolvedSelections,
+                                });
+                              }}
                               style={{
-                                padding: '10px 12px',
+                                padding: '6px 14px',
                                 borderRadius: 'var(--radius-sm)',
-                                backgroundColor: 'var(--bg-surface)',
-                                border: `1px solid ${colorTheme}`,
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '6px',
+                                border: 'none',
+                                backgroundColor: colorTheme,
+                                color: '#fff',
+                                fontWeight: 'bold',
+                                fontSize: '0.82rem',
+                                cursor: 'pointer',
                               }}
                             >
-                              <div
+                              {subSubmitLabel}
+                            </button>
+                          </div>
+                        )}
+
+                      {/* Live Preview Card + Confirm Button (or Nested Sub-Selectors) for Highlighted Option */}
+                      {chosenOpt && (
+                        <div
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: 'var(--radius-sm)',
+                            backgroundColor: 'var(--bg-surface)',
+                            border: `1px solid ${colorTheme}`,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: '8px',
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <strong
+                              style={{
+                                color: 'var(--text-primary)',
+                                fontSize: '0.92rem',
+                              }}
+                            >
+                              {chosenOpt.name}
+                            </strong>
+                            {chosenOpt.meta && (
+                              <span
                                 style={{
-                                  display: 'flex',
-                                  justifyContent: 'space-between',
-                                  alignItems: 'center',
-                                  gap: '8px',
-                                  flexWrap: 'wrap',
+                                  fontSize: '0.75rem',
+                                  color: colorTheme,
+                                  fontWeight: 'bold',
                                 }}
                               >
-                                <strong
-                                  style={{
-                                    color: 'var(--text-primary)',
-                                    fontSize: '0.92rem',
-                                  }}
-                                >
-                                  {chosenOpt.name}
-                                </strong>
-                                {chosenOpt.meta && (
-                                  <span
+                                {chosenOpt.meta}
+                              </span>
+                            )}
+                          </div>
+
+                          {chosenOpt.description && (
+                            <p
+                              style={{
+                                margin: 0,
+                                fontSize: '0.84rem',
+                                lineHeight: 1.45,
+                                color: 'var(--text-secondary)',
+                              }}
+                            >
+                              {chosenOpt.description}
+                            </p>
+                          )}
+
+                          {Array.isArray(subSelectors) &&
+                          subSelectors.length > 0 &&
+                          subSubmitPayload ? (
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                gap: '8px',
+                                alignItems: 'center',
+                                justifyContent: 'flex-end',
+                              }}
+                            >
+                              {subSelectors.map((sel, sIdx) => {
+                                return (
+                                  <select
+                                    key={sel.id || sIdx}
+                                    value={resolvedSubValues[sIdx]}
+                                    onChange={(e) => {
+                                      const nextArr = [...resolvedSubValues];
+                                      nextArr[sIdx] = e.target.value;
+                                      setMultiValuesByItem((prev) => ({
+                                        ...prev,
+                                        [idx]: nextArr,
+                                      }));
+                                    }}
                                     style={{
-                                      fontSize: '0.75rem',
-                                      color: colorTheme,
-                                      fontWeight: 'bold',
+                                      padding: '6px 8px',
+                                      borderRadius: 'var(--radius-sm)',
+                                      border: '1px solid var(--border-color)',
+                                      backgroundColor: 'var(--bg-app)',
+                                      color: 'var(--text-primary)',
+                                      fontSize: '0.82rem',
                                     }}
                                   >
-                                    {chosenOpt.meta}
-                                  </span>
-                                )}
-                              </div>
+                                    {(sel.options || []).map((opt) => {
+                                      const takenElsewhere =
+                                        requireDistinct &&
+                                        resolvedSubValues.some(
+                                          (val, otherIdx) => otherIdx !== sIdx && val === opt.value,
+                                        );
+                                      return (
+                                        <option
+                                          key={opt.value}
+                                          value={opt.value}
+                                          disabled={takenElsewhere}
+                                        >
+                                          {opt.label}
+                                        </option>
+                                      );
+                                    })}
+                                  </select>
+                                );
+                              })}
 
-                              {chosenOpt.description && (
-                                <p
-                                  style={{
-                                    margin: 0,
-                                    fontSize: '0.84rem',
-                                    lineHeight: 1.45,
-                                    color: 'var(--text-secondary)',
-                                  }}
-                                >
-                                  {chosenOpt.description}
-                                </p>
-                              )}
-
+                              <button
+                                type='button'
+                                disabled={hasDuplicateSubValues}
+                                onClick={() => {
+                                  if (hasDuplicateSubValues) return;
+                                  setSelectedValues((prev) => ({ ...prev, [idx]: '' }));
+                                  setMultiValuesByItem((prev) => ({ ...prev, [idx]: [] }));
+                                  onResolveAdvancement({
+                                    ...subSubmitPayload,
+                                    selections: resolvedSubValues,
+                                  });
+                                }}
+                                style={{
+                                  padding: '6px 14px',
+                                  borderRadius: 'var(--radius-sm)',
+                                  border: 'none',
+                                  backgroundColor: colorTheme,
+                                  color: '#fff',
+                                  fontWeight: 'bold',
+                                  fontSize: '0.82rem',
+                                  cursor: hasDuplicateSubValues ? 'not-allowed' : 'pointer',
+                                  opacity: hasDuplicateSubValues ? 0.55 : 1,
+                                }}
+                              >
+                                {subSubmitLabel}
+                              </button>
+                            </div>
+                          ) : (
+                            chosenOpt.payload && (
                               <div
                                 style={{
                                   display: 'flex',
@@ -346,7 +528,13 @@ const LevelMilestoneCard = ({
                               >
                                 <button
                                   type='button'
-                                  onClick={handleConfirmChoice}
+                                  onClick={() => {
+                                    setSelectedValues((prev) => ({
+                                      ...prev,
+                                      [idx]: '',
+                                    }));
+                                    onResolveAdvancement(chosenOpt.payload);
+                                  }}
                                   style={{
                                     padding: '6px 14px',
                                     borderRadius: 'var(--radius-sm)',
@@ -362,9 +550,10 @@ const LevelMilestoneCard = ({
                                     `${selector?.confirmPrefix || 'Confirm'} ${chosenOpt.name}`}
                                 </button>
                               </div>
-                            </div>
-                          );
-                        })()}
+                            )
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -376,6 +565,7 @@ const LevelMilestoneCard = ({
     </div>
   );
 };
+
 export const Advancement = ({
   data,
   colorTheme = 'var(--accent)',
