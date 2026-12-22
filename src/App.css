@@ -274,6 +274,9 @@ background-color: var(--bg-app);
         align-items: start;
     }
 }
+.tab-content-grid> :only-child {
+    grid-column: 1 / -1;
+}
 
 /* Mobile Layout Override */
 @media (max-width: 767px) {

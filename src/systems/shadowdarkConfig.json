@@ -5548,6 +5548,7 @@
           "name": "Hawk Eye",
           "category": "Class Feature",
           "usesPerDay": 3,
+          "costText": "3/Day",
           "description": "Three times per day, add 1 + half your level (round down) to your next ranged attack and its damage roll."
         },
         {

@@ -154,7 +154,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     const engineContext = {
       stats: scoresMap,
       mods: modsMap,
-      effectiveSystemConfig,
+      systemConfig: effectiveSystemConfig,
     };
 
     // 2. Process Saving Throws (returns [] when systemMetadata.usesSaves === false)
