@@ -90,7 +90,7 @@ export const ResourceTracker = ({
   const styles = {
     // --- Card Styles ---
     card: {
-      backgroundColor: 'var(--bg-panel)',
+      backgroundColor: 'var(--bg-app)',
       padding: isCompactMode ? '6px 8px' : 'var(--spacing-xs)',
       borderRadius: 'var(--radius-md)',
       flexGrow: 1,

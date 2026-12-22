@@ -24,12 +24,19 @@ import shadowdarkConfig from './systems/shadowdarkConfig.json';
 const SYSTEM_REGISTRY = {
   [shadowdarkConfig.systemMetadata.id]: shadowdarkConfig,
 };
+const ACTIVE_TAB_STORAGE_KEY = 'ttrpg_active_tab_id';
 
 function AppContent() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authModalView, setAuthModalView] = useState('login');
   const [showHeaderStatus, setShowHeaderStatus] = useState(false);
-  const [activeTabId, setActiveTabId] = useState('combat');
+  const [activeTabId, setActiveTabId] = useState(() => {
+    try {
+      return localStorage.getItem(ACTIVE_TAB_STORAGE_KEY) || 'combat';
+    } catch {
+      return 'combat';
+    }
+  });
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [refDrawerOpen, setRefDrawerOpen] = useState(false);
   const [activeRefId, setActiveRefId] = useState(null);
@@ -63,6 +70,7 @@ function AppContent() {
     deleteLegacyCharacter,
   } = useCharacterStorage(currentUser, SYSTEM_REGISTRY);
   const hasNoCharacters = isStorageReady && characterList.length === 0;
+
   useEffect(() => {
     if (saveStatus === 'saving' || saveStatus === 'error') {
       setShowHeaderStatus(true);
@@ -78,6 +86,15 @@ function AppContent() {
     setShowHeaderStatus(false);
     return undefined;
   }, [saveStatus]);
+
+  useEffect(() => {
+    if (!activeTabId) return;
+    try {
+      localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, activeTabId);
+    } catch {
+      // Ignore storage quota / private browsing errors
+    }
+  }, [activeTabId]);
 
   const renderHeaderSaveStatus = () => {
     if (saveStatus === 'idle') return null;
@@ -750,6 +767,7 @@ function AppContent() {
         <CarouseModal
           isOpen={Boolean(activeCarouseAction)}
           actionConfig={activeCarouseAction}
+          systemConfig={activeSystemConfig}
           characterData={characterData}
           currencies={activeSystemConfig?.wealth?.currencies || []}
           colorTheme={systemAccentColor}

@@ -84,7 +84,7 @@ export const MiniStatCard = ({
 
   const styles = {
     card: {
-      backgroundColor: 'var(--bg-panel)',
+      backgroundColor: 'var(--bg-surface)',
       border: `1px solid var(--border-color)`,
       borderRadius: 'var(--radius-md)',
       padding: isCompactMode ? 'var(--spacing-xs) var(--spacing-sm)' : 'var(--spacing-md) 0',

@@ -25,6 +25,8 @@ const SECTIONS = [
   { id: 'languages', label: 'Languages' },
   { id: 'conditions', label: 'Conditions & Skills' },
   { id: 'advancement', label: 'Advancement Logs' },
+  { id: 'companions', label: 'Companions & Mounts' },
+  { id: 'notes', label: 'Notes' },
   { id: 'overrides', label: 'Overrides & Buffs' },
 ];
 
@@ -212,6 +214,7 @@ export const AdvancedCharacterEditorModal = ({
       { list: refData.gear, defaultCat: 'Gear' },
       { list: refData.weapons, defaultCat: 'Weapon' },
       { list: refData.armor, defaultCat: 'Armor' },
+      { list: refData.magicItems, defaultCat: 'Magic Item' },
     ];
 
     candidateArrays.forEach(({ list, defaultCat }) => {
@@ -429,11 +432,76 @@ export const AdvancedCharacterEditorModal = ({
     }));
   };
 
-  const removeDraftAbility = (idx) => {
+  const updateDraftAbilityUses = (idx, key, rawVal) => {
     setDraft((prev) => ({
       ...prev,
-      abilities: (prev.abilities || []).filter((_, i) => i !== idx),
+      abilities: (prev.abilities || []).map((ab, i) => {
+        if (i !== idx) return ab;
+        const nextUses = { ...(ab.uses || { current: 0, max: 0 }) };
+        if (key === 'label') {
+          nextUses.label = rawVal;
+        } else {
+          nextUses[key] = rawVal === '' ? 0 : Math.max(0, toSafeInt(rawVal, 0));
+        }
+        if ((nextUses.max || 0) === 0 && !nextUses.label) {
+          const { uses: _ignored, ...rest } = ab;
+          return rest;
+        }
+        return { ...ab, uses: nextUses };
+      }),
     }));
+  };
+
+  const updateDraftAdvancement = (idx, patch) => {
+    setDraft((prev) => {
+      const existing = Array.isArray(prev.advancement) ? prev.advancement : [];
+      return {
+        ...prev,
+        advancement: existing.map((entry, i) => (i === idx ? { ...entry, ...patch } : entry)),
+      };
+    });
+  };
+
+  const removeDraftAbility = (idx) => {
+    setDraft((prev) => {
+      const prevAbilities = prev.abilities || [];
+      const target = prevAbilities[idx];
+      if (!target) return prev;
+
+      const expectedMilestone = `${target.category || 'Boon'}: ${target.name}`;
+      const nextAdvancement = Array.isArray(prev.advancement)
+        ? prev.advancement.filter((entry) => {
+            if (entry.abilityId && entry.abilityId === target.id) return false;
+            if (
+              !entry.abilityId &&
+              target.name &&
+              (entry.milestone === expectedMilestone || entry.milestone === target.name)
+            ) {
+              return false;
+            }
+            return true;
+          })
+        : prev.advancement;
+
+      const nextActiveBuffs = Array.isArray(prev.activeBuffs)
+        ? prev.activeBuffs.filter((b) => b.abilityId !== target.id)
+        : prev.activeBuffs;
+
+      return {
+        ...prev,
+        abilities: prevAbilities.filter((_, i) => i !== idx),
+        advancement: nextAdvancement,
+        ...(nextActiveBuffs !== prev.activeBuffs ? { activeBuffs: nextActiveBuffs } : {}),
+      };
+    });
+  };
+
+  const handleDeleteAllTalents = () => {
+    setDraft((prev) => ({
+      ...prev,
+      abilities: (prev.abilities || []).filter((ab) => Boolean(ab.isForced)),
+    }));
+    setStatusNotice('Removed all talents and boons from draft (forced features kept).');
   };
 
   // --- SPELLS HANDLERS ---
@@ -613,13 +681,37 @@ export const AdvancedCharacterEditorModal = ({
   };
 
   const removeDraftLanguage = (pool, langName) => {
-    setDraft((prev) => ({
-      ...prev,
-      languages: {
-        ...(prev.languages || {}),
-        [pool]: (prev.languages?.[pool] || []).filter((l) => l !== langName),
-      },
-    }));
+    const targetLower = String(langName || '')
+      .trim()
+      .toLowerCase();
+
+    setDraft((prev) => {
+      const nextLanguages = { ...(prev.languages || {}) };
+
+      // 1. Remove from the targeted pool (and catch case-insensitive matches)
+      if (Array.isArray(nextLanguages[pool])) {
+        nextLanguages[pool] = nextLanguages[pool].filter(
+          (l) => String(l).trim().toLowerCase() !== targetLower,
+        );
+      }
+
+      // 2. Also scrub matching entry from descriptors.languages so calcLanguageSummary
+      //    does not re-add it on save
+      const nextDescriptors = { ...(prev.descriptors || {}) };
+      if (typeof nextDescriptors.languages === 'string' && nextDescriptors.languages.trim()) {
+        const cleaned = nextDescriptors.languages
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s) => s && s.toLowerCase() !== targetLower);
+        nextDescriptors.languages = cleaned.join(', ');
+      }
+
+      return {
+        ...prev,
+        languages: nextLanguages,
+        descriptors: nextDescriptors,
+      };
+    });
   };
 
   // --- CONDITIONS & SKILLS HANDLERS ---
@@ -1099,7 +1191,18 @@ export const AdvancedCharacterEditorModal = ({
                       </div>
                       {res.hasMax && (
                         <div>
-                          <label style={styles.label}>Max Override</label>
+                          <div style={styles.fieldLabelRow}>
+                            <label style={styles.label}>Max Override</label>
+                            {state.max !== undefined && state.max !== null && state.max !== '' && (
+                              <button
+                                type='button'
+                                onClick={() => updateResourceField(res.id, 'max', null)}
+                                style={styles.miniActionBtn}
+                              >
+                                Auto
+                              </button>
+                            )}
+                          </div>
                           <input
                             type='number'
                             value={state.max ?? ''}
@@ -1320,7 +1423,25 @@ export const AdvancedCharacterEditorModal = ({
                   + Add Ability
                 </button>
               </div>
-
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <span
+                  style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}
+                >
+                  Current Abilities &amp; Talents ({(draft.abilities || []).length})
+                </span>
+                {(draft.abilities || []).some((ab) => !ab.isForced) && (
+                  <button type='button' onClick={handleDeleteAllTalents} style={styles.dangerBtn}>
+                    Delete All Talents
+                  </button>
+                )}
+              </div>
               {(draft.abilities || []).length === 0 ? (
                 <div style={styles.emptyState}>No abilities or talents on this character.</div>
               ) : (
@@ -1478,6 +1599,124 @@ export const AdvancedCharacterEditorModal = ({
                           style={styles.input}
                         />
                       </div>
+
+                      <details style={{ marginTop: '8px' }}>
+                        <summary
+                          style={{
+                            cursor: 'pointer',
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            color: 'var(--text-secondary)',
+                          }}
+                        >
+                          More Fields (Source, Cost, Formula, Uses, Defenses)
+                        </summary>
+                        <div style={{ ...styles.gridThree, marginTop: '8px' }}>
+                          <div>
+                            <label style={styles.label}>Source</label>
+                            <input
+                              type='text'
+                              placeholder='e.g., Core, Patron'
+                              value={ab.source || ''}
+                              onChange={(e) => updateDraftAbility(idx, { source: e.target.value })}
+                              style={styles.input}
+                            />
+                          </div>
+                          <div>
+                            <label style={styles.label}>Cost / Frequency</label>
+                            <input
+                              type='text'
+                              placeholder='e.g., 1/Day'
+                              value={ab.costText || ''}
+                              onChange={(e) =>
+                                updateDraftAbility(idx, { costText: e.target.value })
+                              }
+                              style={styles.input}
+                            />
+                          </div>
+                          <div>
+                            <label style={styles.label}>Roll Formula</label>
+                            <input
+                              type='text'
+                              placeholder='e.g., 1d20+CHA_MOD'
+                              value={ab.rollFormula || ''}
+                              onChange={(e) =>
+                                updateDraftAbility(idx, { rollFormula: e.target.value })
+                              }
+                              style={styles.input}
+                            />
+                          </div>
+                          <div>
+                            <label style={styles.label}>Granted At Level</label>
+                            <input
+                              type='number'
+                              min={0}
+                              value={ab.grantedAtLevel ?? ''}
+                              onChange={(e) =>
+                                updateDraftAbility(idx, {
+                                  grantedAtLevel:
+                                    e.target.value === '' ? null : toSafeInt(e.target.value, 0),
+                                })
+                              }
+                              style={styles.input}
+                            />
+                          </div>
+                          <div>
+                            <label style={styles.label}>Uses Current</label>
+                            <input
+                              type='number'
+                              min={0}
+                              value={ab.uses?.current ?? 0}
+                              onChange={(e) =>
+                                updateDraftAbilityUses(idx, 'current', e.target.value)
+                              }
+                              style={styles.input}
+                            />
+                          </div>
+                          <div>
+                            <label style={styles.label}>Uses Max</label>
+                            <input
+                              type='number'
+                              min={0}
+                              value={ab.uses?.max ?? 0}
+                              onChange={(e) => updateDraftAbilityUses(idx, 'max', e.target.value)}
+                              style={styles.input}
+                            />
+                          </div>
+                          <div style={{ gridColumn: '1 / -1' }}>
+                            <label style={styles.label}>Resistances (comma-separated)</label>
+                            <input
+                              type='text'
+                              value={(ab.resistances || []).join(', ')}
+                              onChange={(e) =>
+                                updateDraftAbility(idx, {
+                                  resistances: e.target.value
+                                    .split(',')
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                })
+                              }
+                              style={styles.input}
+                            />
+                          </div>
+                          <div style={{ gridColumn: '1 / -1' }}>
+                            <label style={styles.label}>Immunities (comma-separated)</label>
+                            <input
+                              type='text'
+                              value={(ab.immunities || []).join(', ')}
+                              onChange={(e) =>
+                                updateDraftAbility(idx, {
+                                  immunities: e.target.value
+                                    .split(',')
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                })
+                              }
+                              style={styles.input}
+                            />
+                          </div>
+                        </div>
+                      </details>
                     </div>
                   );
                 })
@@ -1686,6 +1925,66 @@ export const AdvancedCharacterEditorModal = ({
                         />
                       </div>
                     </div>
+
+                    <details style={{ marginTop: '8px' }}>
+                      <summary
+                        style={{
+                          cursor: 'pointer',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        Spell Details (School, Cast Time, Range, Description)
+                      </summary>
+                      <div style={{ ...styles.gridTwo, marginTop: '8px' }}>
+                        <div>
+                          <label style={styles.label}>School / Tradition</label>
+                          <input
+                            type='text'
+                            value={sp.school || ''}
+                            onChange={(e) => updateDraftSpell(idx, { school: e.target.value })}
+                            style={styles.input}
+                          />
+                        </div>
+                        <div>
+                          <label style={styles.label}>Casting Time / Duration</label>
+                          <input
+                            type='text'
+                            value={sp.castingTime || ''}
+                            onChange={(e) => updateDraftSpell(idx, { castingTime: e.target.value })}
+                            style={styles.input}
+                          />
+                        </div>
+                        <div>
+                          <label style={styles.label}>Range</label>
+                          <input
+                            type='text'
+                            value={sp.range || ''}
+                            onChange={(e) => updateDraftSpell(idx, { range: e.target.value })}
+                            style={styles.input}
+                          />
+                        </div>
+                        <div>
+                          <label style={styles.label}>Cost Text</label>
+                          <input
+                            type='text'
+                            value={sp.costText || ''}
+                            onChange={(e) => updateDraftSpell(idx, { costText: e.target.value })}
+                            style={styles.input}
+                          />
+                        </div>
+                        <div style={{ gridColumn: '1 / -1' }}>
+                          <label style={styles.label}>Description</label>
+                          <textarea
+                            rows={2}
+                            value={sp.description || ''}
+                            onChange={(e) => updateDraftSpell(idx, { description: e.target.value })}
+                            style={{ ...styles.input, resize: 'vertical' }}
+                          />
+                        </div>
+                      </div>
+                    </details>
                   </div>
                 ))
               )}
@@ -1836,73 +2135,217 @@ export const AdvancedCharacterEditorModal = ({
                     <div style={styles.emptyState}>No items in {pool.title.toLowerCase()}.</div>
                   ) : (
                     (draft[pool.key] || []).map((item, idx) => (
-                      <div key={item.id || idx} style={styles.rowCard}>
-                        <input
-                          type='text'
-                          value={item.name || ''}
-                          onChange={(e) => updateDraftItem(pool.key, idx, { name: e.target.value })}
-                          style={{ ...styles.input, flex: 2, minWidth: '140px' }}
-                        />
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                            Qty
-                          </span>
+                      <div key={item.id || idx} style={styles.card}>
+                        <div style={styles.rowCard}>
                           <input
-                            type='number'
-                            min={1}
-                            value={item.quantity ?? 1}
+                            type='text'
+                            value={item.name || ''}
                             onChange={(e) =>
-                              updateDraftItem(pool.key, idx, {
-                                quantity: Math.max(1, toSafeInt(e.target.value, 1)),
-                              })
+                              updateDraftItem(pool.key, idx, { name: e.target.value })
                             }
-                            style={{ ...styles.input, width: '64px' }}
+                            style={{ ...styles.input, flex: 2, minWidth: '140px' }}
                           />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                            Slots
-                          </span>
-                          <input
-                            type='number'
-                            min={0}
-                            step='0.5'
-                            value={item.slots ?? 1}
-                            onChange={(e) =>
-                              updateDraftItem(pool.key, idx, {
-                                slots: Math.max(0, Number(e.target.value) || 0),
-                              })
-                            }
-                            style={{ ...styles.input, width: '64px' }}
-                          />
-                        </div>
-                        {allowEquip && pool.key === 'inventory' && (
-                          <label style={styles.inlineCheck}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                              Qty
+                            </span>
                             <input
-                              type='checkbox'
-                              checked={Boolean(item.equipped)}
+                              type='number'
+                              min={1}
+                              value={item.quantity ?? 1}
                               onChange={(e) =>
-                                updateDraftItem(pool.key, idx, { equipped: e.target.checked })
+                                updateDraftItem(pool.key, idx, {
+                                  quantity: Math.max(1, toSafeInt(e.target.value, 1)),
+                                })
                               }
+                              style={{ ...styles.input, width: '64px' }}
                             />
-                            <span>Eq</span>
-                          </label>
-                        )}
-                        <button
-                          type='button'
-                          onClick={() => moveDraftItemBetweenPools(pool.key, idx)}
-                          style={styles.toolbarBtn}
-                          title='Move between Carried and Vault'
-                        >
-                          {pool.key === 'inventory' ? '→ Vault' : '← Carry'}
-                        </button>
-                        <button
-                          type='button'
-                          onClick={() => removeDraftItem(pool.key, idx)}
-                          style={styles.dangerBtn}
-                        >
-                          ✕
-                        </button>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                              Slots
+                            </span>
+                            <input
+                              type='number'
+                              min={0}
+                              step='0.5'
+                              value={item.slots ?? 1}
+                              onChange={(e) =>
+                                updateDraftItem(pool.key, idx, {
+                                  slots: Math.max(0, Number(e.target.value) || 0),
+                                })
+                              }
+                              style={{ ...styles.input, width: '64px' }}
+                            />
+                          </div>
+                          {allowEquip && pool.key === 'inventory' && (
+                            <label style={styles.inlineCheck}>
+                              <input
+                                type='checkbox'
+                                checked={Boolean(item.equipped)}
+                                onChange={(e) =>
+                                  updateDraftItem(pool.key, idx, { equipped: e.target.checked })
+                                }
+                              />
+                              <span>Eq</span>
+                            </label>
+                          )}
+                          <button
+                            type='button'
+                            onClick={() => moveDraftItemBetweenPools(pool.key, idx)}
+                            style={styles.toolbarBtn}
+                            title='Move between Carried and Vault'
+                          >
+                            {pool.key === 'inventory' ? '→ Vault' : '← Carry'}
+                          </button>
+                          <button
+                            type='button'
+                            onClick={() => removeDraftItem(pool.key, idx)}
+                            style={styles.dangerBtn}
+                          >
+                            ✕
+                          </button>
+                        </div>
+
+                        <details style={{ marginTop: '8px' }}>
+                          <summary
+                            style={{
+                              cursor: 'pointer',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              color: 'var(--text-secondary)',
+                            }}
+                          >
+                            Properties &amp; Magic Fields
+                          </summary>
+                          <div style={{ ...styles.gridThree, marginTop: '8px' }}>
+                            <div>
+                              <label style={styles.label}>Category</label>
+                              <input
+                                type='text'
+                                value={item.category || ''}
+                                onChange={(e) =>
+                                  updateDraftItem(pool.key, idx, { category: e.target.value })
+                                }
+                                style={styles.input}
+                              />
+                            </div>
+                            <div>
+                              <label style={styles.label}>Value</label>
+                              <input
+                                type='text'
+                                value={item.value || ''}
+                                onChange={(e) =>
+                                  updateDraftItem(pool.key, idx, { value: e.target.value })
+                                }
+                                style={styles.input}
+                              />
+                            </div>
+                            <div>
+                              <label style={styles.label}>Damage</label>
+                              <input
+                                type='text'
+                                placeholder='e.g., 1d8'
+                                value={item.damage || ''}
+                                onChange={(e) =>
+                                  updateDraftItem(pool.key, idx, { damage: e.target.value })
+                                }
+                                style={styles.input}
+                              />
+                            </div>
+                            <div>
+                              <label style={styles.label}>Magic Bonus</label>
+                              <input
+                                type='number'
+                                value={item.magicBonus ?? ''}
+                                onChange={(e) =>
+                                  updateDraftItem(pool.key, idx, {
+                                    magicBonus:
+                                      e.target.value === '' ? null : toSafeInt(e.target.value, 0),
+                                  })
+                                }
+                                style={styles.input}
+                              />
+                            </div>
+                            <div>
+                              <label style={styles.label}>Base AC</label>
+                              <input
+                                type='number'
+                                value={item.baseAc ?? ''}
+                                onChange={(e) =>
+                                  updateDraftItem(pool.key, idx, {
+                                    baseAc:
+                                      e.target.value === '' ? null : toSafeInt(e.target.value, 0),
+                                  })
+                                }
+                                style={styles.input}
+                              />
+                            </div>
+                            <div>
+                              <label style={styles.label}>AC Bonus</label>
+                              <input
+                                type='number'
+                                value={item.acBonus ?? ''}
+                                onChange={(e) =>
+                                  updateDraftItem(pool.key, idx, {
+                                    acBonus:
+                                      e.target.value === '' ? null : toSafeInt(e.target.value, 0),
+                                  })
+                                }
+                                style={styles.input}
+                              />
+                            </div>
+                            <div style={{ gridColumn: '1 / -1' }}>
+                              <label style={styles.label}>Properties (comma-separated)</label>
+                              <input
+                                type='text'
+                                value={(item.properties || []).join(', ')}
+                                onChange={(e) =>
+                                  updateDraftItem(pool.key, idx, {
+                                    properties: e.target.value
+                                      .split(',')
+                                      .map((s) => s.trim())
+                                      .filter(Boolean),
+                                  })
+                                }
+                                style={styles.input}
+                              />
+                            </div>
+                            <div style={{ gridColumn: '1 / -1' }}>
+                              <label style={styles.label}>Benefit</label>
+                              <textarea
+                                rows={2}
+                                value={item.benefit || ''}
+                                onChange={(e) =>
+                                  updateDraftItem(pool.key, idx, { benefit: e.target.value })
+                                }
+                                style={{ ...styles.input, resize: 'vertical' }}
+                              />
+                            </div>
+                            <div style={{ gridColumn: '1 / -1' }}>
+                              <label style={styles.label}>Curse</label>
+                              <textarea
+                                rows={2}
+                                value={item.curse || ''}
+                                onChange={(e) =>
+                                  updateDraftItem(pool.key, idx, { curse: e.target.value })
+                                }
+                                style={{ ...styles.input, resize: 'vertical' }}
+                              />
+                            </div>
+                            <div style={{ gridColumn: '1 / -1' }}>
+                              <label style={styles.label}>Description</label>
+                              <textarea
+                                rows={2}
+                                value={item.description || ''}
+                                onChange={(e) =>
+                                  updateDraftItem(pool.key, idx, { description: e.target.value })
+                                }
+                                style={{ ...styles.input, resize: 'vertical' }}
+                              />
+                            </div>
+                          </div>
+                        </details>
                       </div>
                     ))
                   )}
@@ -2267,25 +2710,12 @@ export const AdvancedCharacterEditorModal = ({
                 advancementList.map((entry, idx) => (
                   <div key={entry.id || idx} style={styles.card}>
                     <div style={styles.rowHeader}>
-                      <div>
-                        <strong>
-                          {entry.level !== undefined && entry.level !== ''
-                            ? `Level ${entry.level}: `
-                            : ''}
-                          {entry.milestone || entry.title || 'Milestone'}
-                        </strong>
-                        {entry.date && (
-                          <span
-                            style={{
-                              fontSize: '0.75rem',
-                              color: 'var(--text-secondary)',
-                              marginLeft: '8px',
-                            }}
-                          >
-                            {entry.date}
-                          </span>
-                        )}
-                      </div>
+                      <strong>
+                        {entry.level !== undefined && entry.level !== null && entry.level !== ''
+                          ? `Level ${entry.level}: `
+                          : ''}
+                        {entry.milestone || entry.title || 'Milestone'}
+                      </strong>
                       <button
                         type='button'
                         onClick={() => removeAdvancementEntry(idx)}
@@ -2294,13 +2724,62 @@ export const AdvancedCharacterEditorModal = ({
                         Delete
                       </button>
                     </div>
-                    {Array.isArray(entry.changes) && entry.changes.length > 0 && (
-                      <ul style={{ margin: '6px 0 0 18px', padding: 0, fontSize: '0.84rem' }}>
-                        {entry.changes.map((c, ci) => (
-                          <li key={ci}>{c}</li>
-                        ))}
-                      </ul>
-                    )}
+                    <div style={{ ...styles.gridThree, marginTop: '8px' }}>
+                      <div>
+                        <label style={styles.label}>Level</label>
+                        <input
+                          type='number'
+                          min={0}
+                          value={entry.level ?? ''}
+                          onChange={(e) =>
+                            updateDraftAdvancement(idx, {
+                              level: e.target.value === '' ? null : toSafeInt(e.target.value, 0),
+                            })
+                          }
+                          style={styles.input}
+                        />
+                      </div>
+                      <div>
+                        <label style={styles.label}>Milestone Title</label>
+                        <input
+                          type='text'
+                          value={entry.milestone || entry.title || ''}
+                          onChange={(e) =>
+                            updateDraftAdvancement(idx, { milestone: e.target.value })
+                          }
+                          style={styles.input}
+                        />
+                      </div>
+                      <div>
+                        <label style={styles.label}>Date</label>
+                        <input
+                          type='text'
+                          value={entry.date || ''}
+                          onChange={(e) => updateDraftAdvancement(idx, { date: e.target.value })}
+                          style={styles.input}
+                        />
+                      </div>
+                      <div style={{ gridColumn: '1 / -1' }}>
+                        <label style={styles.label}>Changes (One per line)</label>
+                        <textarea
+                          rows={2}
+                          value={
+                            Array.isArray(entry.changes)
+                              ? entry.changes.join('\n')
+                              : entry.changes || ''
+                          }
+                          onChange={(e) =>
+                            updateDraftAdvancement(idx, {
+                              changes: e.target.value
+                                .split('\n')
+                                .map((s) => s.trim())
+                                .filter(Boolean),
+                            })
+                          }
+                          style={{ ...styles.input, resize: 'vertical' }}
+                        />
+                      </div>
+                    </div>
                   </div>
                 ))
               )}
@@ -2400,12 +2879,25 @@ export const AdvancedCharacterEditorModal = ({
                     <label style={styles.label}>Target Stat</label>
                     <select
                       value={newBuff.targetId}
-                      onChange={(e) => setNewBuff((p) => ({ ...p, targetId: e.target.value }))}
+                      onChange={(e) => {
+                        const targetId = e.target.value;
+                        const isAttr = attributeDefs.some((a) => a.id === targetId);
+                        setNewBuff((p) => ({
+                          ...p,
+                          targetId,
+                          targetType: isAttr ? 'attribute' : 'derivedStat',
+                        }));
+                      }}
                       style={styles.input}
                     >
-                      {[...derivedStatDefs, ...attributeDefs].map((st) => (
-                        <option key={st.id} value={st.id}>
+                      {derivedStatDefs.map((st) => (
+                        <option key={`ds_${st.id}`} value={st.id}>
                           {st.name} ({st.id})
+                        </option>
+                      ))}
+                      {attributeDefs.map((st) => (
+                        <option key={`attr_${st.id}`} value={st.id}>
+                          {st.name} ({st.abbreviation || st.id})
                         </option>
                       ))}
                     </select>
@@ -2582,7 +3074,7 @@ const styles = {
     gap: '6px',
     padding: '10px var(--spacing-md)',
     borderBottom: '1px solid var(--border-color)',
-    backgroundColor: 'var(--bg-surface)',
+    backgroundColor: 'var(--bg-panel)',
   },
   tabBtn: {
     padding: '5px 10px',
@@ -2595,6 +3087,7 @@ const styles = {
     flex: 1,
     overflowY: 'auto',
     padding: 'var(--spacing-md)',
+    backgroundColor: 'var(--bg-panel)',
   },
   footer: {
     display: 'flex',
@@ -2602,7 +3095,7 @@ const styles = {
     gap: '10px',
     padding: 'var(--spacing-md)',
     borderTop: '1px solid var(--border-color)',
-    backgroundColor: 'var(--bg-surface)',
+    backgroundColor: 'var(--bg-panel)',
   },
   gridTwo: {
     display: 'grid',

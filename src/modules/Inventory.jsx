@@ -17,14 +17,10 @@ import {
   FiAlertCircle,
 } from 'react-icons/fi';
 import { calculateItemEncumbrance, calculateCoinEncumbrance } from '../utils/encumbranceUtils';
-import {
-  parseCostToBase,
-  formatBaseToCoins,
-  normalizeWealthMap,
-  calculateTotalBaseValue,
-} from '../utils/currencyUtils';
+import { parseCostToBase, formatBaseToCoins, normalizeWealthMap } from '../utils/currencyUtils';
 import { ModalContext } from '../contexts/ModalContext';
 import { CustomEquipmentModal } from '../components/common/CustomEquipmentModal';
+import { ItemCatalogModal } from '../components/common/ItemCatalogModal';
 
 const RESALE_TIERS = [
   { label: '100% (Full Value)', mult: 1 },
@@ -423,15 +419,8 @@ export const Inventory = ({
 }) => {
   const { openLedger } = useContext(ModalContext) || {};
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [customSeedItem, setCustomSeedItem] = useState(null);
   const [isCustomCreatorOpen, setIsCustomCreatorOpen] = useState(false);
-  const [modalMode, setModalMode] = useState('catalog');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [categoryFilters, setCategoryFilters] = useState({});
-  const [filterLogic, setFilterLogic] = useState('OR');
-  const [costRange, setCostRange] = useState({ min: '', max: '' });
-  const [selectedCatalogItem, setSelectedCatalogItem] = useState(null);
-  const [actionQtyInput, setActionQtyInput] = useState('1');
-  const [feedbackMsg, setFeedbackMsg] = useState(null);
   const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
 
   // Vault Modal state
@@ -440,18 +429,6 @@ export const Inventory = ({
   // "Use your last [Item]?" confirmation modal state
   const [lastItemTarget, setLastItemTarget] = useState(null);
 
-  // Custom item form state
-  const [customForm, setCustomForm] = useState({
-    name: '',
-    category: 'gear',
-    quantity: '1',
-    slots: '1',
-    perSlot: '',
-    weight: '0',
-    value: '',
-    description: '',
-  });
-
   // Resale / Trash Modal state
   const [itemActionTarget, setItemActionTarget] = useState(null);
   const [actionTargetQtyInput, setActionTargetQtyInput] = useState('1');
@@ -459,8 +436,6 @@ export const Inventory = ({
   // Drag-and-drop reorder state
   const [draggedItemId, setDraggedItemId] = useState(null);
   const [dragOverItemId, setDragOverItemId] = useState(null);
-
-  const parsedActionQty = Math.max(1, parseInt(actionQtyInput, 10) || 1);
 
   const handleDragStart = (e, itemId) => {
     setDraggedItemId(itemId);
@@ -580,195 +555,8 @@ export const Inventory = ({
   const trackWealth =
     (systemConfig?.wealth?.trackWealth ?? currencies.length > 0) && currencies.length > 0;
 
-  // Catalog items
-  const catalogItems = useMemo(() => {
-    const ref = systemConfig?.referenceData || {};
-    return [
-      ...(ref.items || []),
-      ...(ref.gear || []),
-      ...(ref.weapons || []),
-      ...(ref.armor || []),
-      ...(systemConfig?.catalog?.items || []),
-    ];
-  }, [systemConfig]);
-
-  const catalogById = useMemo(
-    () => new Map(catalogItems.filter((i) => i.id).map((i) => [i.id, i])),
-    [catalogItems],
-  );
-
-  const availableCategories = useMemo(() => {
-    const set = new Set();
-    catalogItems.forEach((item) => {
-      const cat = item.category || item.type;
-      if (cat) set.add(cat);
-    });
-    return [...set].sort();
-  }, [catalogItems]);
-
-  const filteredCatalog = useMemo(() => {
-    const activeEntries = Object.entries(categoryFilters);
-
-    return catalogItems.filter((item) => {
-      if (searchTerm) {
-        const q = searchTerm.toLowerCase();
-        const matchesName = item.name?.toLowerCase().includes(q);
-        const matchesDesc = (item.description || item.desc || '').toLowerCase().includes(q);
-        if (!matchesName && !matchesDesc) return false;
-      }
-
-      const itemBaseCost = parseCostToBase(item.value, currencies);
-      if (costRange.min !== '' && !isNaN(parseFloat(costRange.min))) {
-        if (itemBaseCost < parseFloat(costRange.min)) return false;
-      }
-      if (costRange.max !== '' && !isNaN(parseFloat(costRange.max))) {
-        if (itemBaseCost > parseFloat(costRange.max)) return false;
-      }
-
-      if (activeEntries.length > 0) {
-        const itemCat = item.category || item.type;
-        const evaluate = ([cat, state]) =>
-          state === 'include' ? itemCat === cat : itemCat !== cat;
-
-        const passes =
-          filterLogic === 'AND' ? activeEntries.every(evaluate) : activeEntries.some(evaluate);
-        if (!passes) return false;
-      }
-
-      return true;
-    });
-  }, [catalogItems, searchTerm, categoryFilters, filterLogic, costRange, currencies]);
-
-  const toggleCategoryTag = (cat) => {
-    setCategoryFilters((prev) => {
-      const next = { ...prev };
-      if (next[cat] === 'include') next[cat] = 'exclude';
-      else if (next[cat] === 'exclude') delete next[cat];
-      else next[cat] = 'include';
-      return next;
-    });
-  };
-
   const openAddModal = () => {
-    setModalMode(catalogItems.length > 0 ? 'catalog' : 'custom');
-    setSearchTerm('');
-    setSelectedCatalogItem(null);
-    setActionQtyInput('1');
-    setFeedbackMsg(null);
     setIsAddModalOpen(true);
-  };
-
-  // Expands equipment packs (e.g., Crawling Kit) or applies bundle multiples (e.g., Rations (3), Arrows (20))
-  const resolvePurchaseGrant = (catalogItem, bundleCount) => {
-    if (Array.isArray(catalogItem.contents) && catalogItem.contents.length > 0) {
-      return catalogItem.contents
-        .map((entry) => {
-          const childTemplate = catalogById.get(entry.itemId);
-          if (!childTemplate) return null;
-          const { slots: _ignoredPackSlots, ...cleanTemplate } = childTemplate;
-          return {
-            item: cleanTemplate,
-            totalQty: (Number(entry.quantity) || 1) * bundleCount,
-          };
-        })
-        .filter(Boolean);
-    }
-
-    const packMultiplier = Math.max(1, Number(catalogItem.quantity) || 1);
-    return [
-      {
-        item: catalogItem,
-        totalQty: bundleCount * packMultiplier,
-      },
-    ];
-  };
-
-  const handleConfirmLoot = () => {
-    if (!selectedCatalogItem || !onLootItem) return;
-    const qty = parsedActionQty;
-    setActionQtyInput(String(qty));
-
-    const grants = resolvePurchaseGrant(selectedCatalogItem, qty);
-    grants.forEach(({ item, totalQty }) => {
-      onLootItem(item, totalQty);
-    });
-
-    const totalAdded = grants.reduce((sum, g) => sum + g.totalQty, 0);
-    setFeedbackMsg({
-      type: 'success',
-      text:
-        grants.length > 1
-          ? `Looted ${qty}x ${selectedCatalogItem.name} (${totalAdded} items added)`
-          : totalAdded !== qty
-            ? `Looted ${qty}x ${selectedCatalogItem.name} (+${totalAdded})`
-            : `Looted ${qty}x ${selectedCatalogItem.name}`,
-    });
-  };
-
-  const handleConfirmBuy = () => {
-    if (!selectedCatalogItem || !onBuyItem) return;
-    const qty = parsedActionQty;
-    setActionQtyInput(String(qty));
-
-    const totalCostBase = parseCostToBase(selectedCatalogItem.value, currencies) * qty;
-    const carriedBase = calculateTotalBaseValue(heldWealthMap, currencies);
-    const stashBase = calculateTotalBaseValue(storedWealthMap, currencies);
-
-    if (totalCostBase > 0 && carriedBase + stashBase < totalCostBase) {
-      setFeedbackMsg({
-        type: 'error',
-        text: 'Insufficient funds across carried wealth and stash.',
-      });
-      return;
-    }
-
-    const usedStash = totalCostBase > carriedBase;
-    const ok = onBuyItem(selectedCatalogItem, qty);
-    if (ok === false) {
-      setFeedbackMsg({
-        type: 'error',
-        text: 'Insufficient funds for that purchase.',
-      });
-      return;
-    }
-
-    const grants = resolvePurchaseGrant(selectedCatalogItem, qty);
-    const totalAdded = grants.reduce((sum, g) => sum + g.totalQty, 0);
-    const detailSuffix =
-      grants.length > 1 ? ` (${totalAdded} items)` : totalAdded !== qty ? ` (+${totalAdded})` : '';
-
-    setFeedbackMsg({
-      type: 'success',
-      text: `Purchased ${qty}x ${selectedCatalogItem.name}${detailSuffix}${usedStash ? ' — pulled remainder from Stash' : ''}`,
-    });
-  };
-
-  const handleCreateCustomItem = (e) => {
-    e.preventDefault();
-    if (!customForm.name.trim() || !onLootItem) return;
-    const cleanQty = Math.max(1, parseInt(customForm.quantity, 10) || 1);
-    onLootItem(
-      {
-        ...customForm,
-        quantity: cleanQty,
-        slots: customForm.perSlot ? 1 : Number(customForm.slots) || 0,
-        perSlot: customForm.perSlot ? Math.max(2, parseInt(customForm.perSlot, 10)) : undefined,
-        weight: parseFloat(customForm.weight) || 0,
-        isCustom: true,
-      },
-      cleanQty,
-    );
-    setCustomForm({
-      name: '',
-      category: 'gear',
-      quantity: '1',
-      slots: '1',
-      perSlot: '',
-      weight: '0',
-      value: '',
-      description: '',
-    });
-    setIsAddModalOpen(false);
   };
 
   const handleConfirmUseLast = () => {
@@ -1062,16 +850,6 @@ export const Inventory = ({
               >
                 {vaultList.length + (totalStoredCoins > 0 ? 1 : 0)}
               </span>
-            </button>
-          )}
-          {onLootItem && (
-            <button
-              type='button'
-              className='interactive-item'
-              style={styles.addBtn}
-              onClick={() => setIsCustomCreatorOpen(true)}
-            >
-              + Custom Item / Magic Gear
             </button>
           )}
           <button
@@ -1608,452 +1386,23 @@ export const Inventory = ({
         </div>
       )}
 
-      {/* === ADD / SHOP / CUSTOM ITEM MODAL === */}
-      {isAddModalOpen && (
-        <div style={styles.overlay} onClick={() => setIsAddModalOpen(false)}>
-          <div style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
-            <div style={styles.modalHeader}>
-              <div style={{ display: 'flex', gap: 'var(--spacing-sm)' }}>
-                {catalogItems.length > 0 && (
-                  <button
-                    type='button'
-                    onClick={() => setModalMode('catalog')}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '6px 12px',
-                      borderRadius: 'var(--radius-sm)',
-                      border: `1px solid ${modalMode === 'catalog' ? colorTheme : 'var(--border-color)'}`,
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                      backgroundColor: modalMode === 'catalog' ? colorTheme : 'var(--bg-surface)',
-                      color: modalMode === 'catalog' ? '#fff' : 'var(--text-primary)',
-                    }}
-                  >
-                    <FiShoppingBag size={15} />
-                    Catalog
-                  </button>
-                )}
-                <button
-                  type='button'
-                  onClick={() => setModalMode('custom')}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '6px 12px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: `1px solid ${modalMode === 'custom' ? colorTheme : 'var(--border-color)'}`,
-                    fontWeight: 'bold',
-                    cursor: 'pointer',
-                    backgroundColor: modalMode === 'custom' ? colorTheme : 'var(--bg-surface)',
-                    color: modalMode === 'custom' ? '#fff' : 'var(--text-primary)',
-                  }}
-                >
-                  <FiPlus size={15} />
-                  Custom
-                </button>
-              </div>
-              <button
-                type='button'
-                onClick={() => setIsAddModalOpen(false)}
-                aria-label='Close Modal'
-                style={{
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '4px',
-                  color: 'var(--text-primary)',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                }}
-              >
-                <FiX size={18} />
-              </button>
-            </div>
-
-            <div style={styles.modalBody}>
-              {feedbackMsg && (
-                <div
-                  style={{
-                    padding: 'var(--spacing-xs) var(--spacing-sm)',
-                    borderRadius: 'var(--radius-sm)',
-                    fontWeight: 'bold',
-                    fontSize: '0.9rem',
-                    backgroundColor:
-                      feedbackMsg.type === 'error'
-                        ? 'rgba(229, 57, 53, 0.15)'
-                        : 'rgba(39, 174, 96, 0.15)',
-                    color:
-                      feedbackMsg.type === 'error'
-                        ? 'var(--color-debuff, #e53935)'
-                        : 'var(--color-buff, #27ae60)',
-                  }}
-                >
-                  {feedbackMsg.text}
-                </div>
-              )}
-
-              {modalMode === 'catalog' ? (
-                <>
-                  <div style={{ display: 'flex', gap: 'var(--spacing-sm)', flexWrap: 'wrap' }}>
-                    <input
-                      type='text'
-                      placeholder='Search items by name or description...'
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      style={{ ...styles.input, flex: '2 1 200px' }}
-                    />
-                    {trackWealth && (
-                      <div
-                        style={{
-                          display: 'flex',
-                          gap: '4px',
-                          flex: '1 1 140px',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <input
-                          type='number'
-                          placeholder='Min Cost'
-                          value={costRange.min}
-                          onChange={(e) => setCostRange((p) => ({ ...p, min: e.target.value }))}
-                          style={styles.input}
-                        />
-                        <span style={{ color: 'var(--text-secondary)' }}>–</span>
-                        <input
-                          type='number'
-                          placeholder='Max Cost'
-                          value={costRange.max}
-                          onChange={(e) => setCostRange((p) => ({ ...p, max: e.target.value }))}
-                          style={styles.input}
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  {availableCategories.length > 0 && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: '6px',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <button
-                        type='button'
-                        onClick={() => setFilterLogic((l) => (l === 'OR' ? 'AND' : 'OR'))}
-                        style={{
-                          padding: '4px 8px',
-                          borderRadius: 'var(--radius-sm)',
-                          border: '1px solid var(--border-color)',
-                          backgroundColor: 'var(--bg-app)',
-                          color: 'var(--text-secondary)',
-                          fontSize: '0.75rem',
-                          fontWeight: 'bold',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Match: {filterLogic}
-                      </button>
-                      {availableCategories.map((cat) => {
-                        const state = categoryFilters[cat];
-                        const prefix =
-                          state === 'include' ? '[+] ' : state === 'exclude' ? '[−] ' : '';
-                        return (
-                          <button
-                            key={cat}
-                            type='button'
-                            style={styles.tagBtn(state)}
-                            onClick={() => toggleCategoryTag(cat)}
-                          >
-                            {prefix}
-                            {cat}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 'var(--spacing-xs)',
-                      maxHeight: '280px',
-                      overflowY: 'auto',
-                    }}
-                  >
-                    {filteredCatalog.length === 0 ? (
-                      <div
-                        style={{
-                          color: 'var(--text-secondary)',
-                          textAlign: 'center',
-                          padding: 'var(--spacing-md)',
-                        }}
-                      >
-                        No matching items found.
-                      </div>
-                    ) : (
-                      filteredCatalog.map((item, idx) => {
-                        const isSelected = selectedCatalogItem === item;
-                        const sizeLabel =
-                          encumbranceMode === 'slots'
-                            ? isBackpackItem(item)
-                              ? '0 slots (1st)'
-                              : item.perSlot
-                                ? `1 slot per ${item.perSlot}`
-                                : `${item.slots ?? 1} ${(item.slots ?? 1) === 1 ? 'slot' : 'slots'}`
-                            : `${item.weight ?? 0} wt`;
-
-                        return (
-                          <div
-                            key={item.id ?? item.name ?? idx}
-                            style={styles.catalogItem(isSelected)}
-                            onClick={() => {
-                              setSelectedCatalogItem(item);
-                              setFeedbackMsg(null);
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                fontWeight: 'bold',
-                              }}
-                            >
-                              <span style={{ color: 'var(--text-primary)' }}>{item.name}</span>
-                              <span style={{ color: colorTheme, fontSize: '0.9rem' }}>
-                                {item.value || 'Free'} • {sizeLabel}
-                              </span>
-                            </div>
-                            {(item.description || item.desc) && (
-                              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                                {item.description || item.desc}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-
-                  <div
-                    style={{
-                      borderTop: '1px solid var(--border-color)',
-                      paddingTop: 'var(--spacing-sm)',
-                      display: 'flex',
-                      gap: 'var(--spacing-sm)',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <label
-                      style={{
-                        fontSize: '0.85rem',
-                        fontWeight: 'bold',
-                        color: 'var(--text-secondary)',
-                      }}
-                    >
-                      Qty:
-                    </label>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <button
-                        type='button'
-                        onClick={() => setActionQtyInput(String(Math.max(1, parsedActionQty - 1)))}
-                        aria-label='Decrease purchase quantity'
-                        style={styles.qtyStepperBtn}
-                      >
-                        <FiMinus size={14} />
-                      </button>
-                      <input
-                        type='number'
-                        min='1'
-                        value={actionQtyInput}
-                        onChange={(e) => setActionQtyInput(e.target.value)}
-                        onBlur={() => setActionQtyInput(String(parsedActionQty))}
-                        style={{ ...styles.input, width: '64px', textAlign: 'center' }}
-                      />
-                      <button
-                        type='button'
-                        onClick={() => setActionQtyInput(String(parsedActionQty + 1))}
-                        aria-label='Increase purchase quantity'
-                        style={styles.qtyStepperBtn}
-                      >
-                        <FiPlus size={14} />
-                      </button>
-                    </div>
-
-                    <button
-                      type='button'
-                      disabled={!selectedCatalogItem}
-                      onClick={handleConfirmLoot}
-                      style={{
-                        flex: 1,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px',
-                        padding: 'var(--spacing-sm)',
-                        borderRadius: 'var(--radius-sm)',
-                        border: '1px solid var(--border-color)',
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        fontWeight: 'bold',
-                        cursor: selectedCatalogItem ? 'pointer' : 'not-allowed',
-                        opacity: selectedCatalogItem ? 1 : 0.5,
-                      }}
-                    >
-                      <FiPackage size={16} />
-                      Loot
-                    </button>
-
-                    {trackWealth && (
-                      <button
-                        type='button'
-                        disabled={!selectedCatalogItem}
-                        onClick={handleConfirmBuy}
-                        style={{
-                          flex: 1,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '6px',
-                          padding: 'var(--spacing-sm)',
-                          borderRadius: 'var(--radius-sm)',
-                          border: 'none',
-                          backgroundColor: colorTheme || 'var(--accent)',
-                          color: '#fff',
-                          fontWeight: 'bold',
-                          cursor: selectedCatalogItem ? 'pointer' : 'not-allowed',
-                          opacity: selectedCatalogItem ? 1 : 0.5,
-                        }}
-                      >
-                        <FiShoppingBag size={16} />
-                        Buy{' '}
-                        {selectedCatalogItem?.value
-                          ? `(${formatBaseToCoins(
-                              parseCostToBase(selectedCatalogItem.value, currencies) *
-                                parsedActionQty,
-                              currencies,
-                            )})`
-                          : ''}
-                      </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                /* === CUSTOM ITEM BUILDER === */
-                <form
-                  onSubmit={handleCreateCustomItem}
-                  style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-sm)' }}
-                >
-                  <input
-                    type='text'
-                    required
-                    placeholder='Item Name (e.g., Grappling Hook)'
-                    value={customForm.name}
-                    onChange={(e) => setCustomForm((p) => ({ ...p, name: e.target.value }))}
-                    style={styles.input}
-                  />
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(3, 1fr)',
-                      gap: 'var(--spacing-sm)',
-                    }}
-                  >
-                    <input
-                      type='number'
-                      min='1'
-                      placeholder='Qty'
-                      value={customForm.quantity}
-                      onChange={(e) => setCustomForm((p) => ({ ...p, quantity: e.target.value }))}
-                      onBlur={() =>
-                        setCustomForm((p) => ({
-                          ...p,
-                          quantity: String(Math.max(1, parseInt(p.quantity, 10) || 1)),
-                        }))
-                      }
-                      style={styles.input}
-                    />
-                    {encumbranceMode === 'slots' ? (
-                      <>
-                        <input
-                          type='number'
-                          min='0'
-                          step='1'
-                          disabled={Boolean(customForm.perSlot)}
-                          placeholder='Slots (default 1)'
-                          value={customForm.slots}
-                          onChange={(e) => setCustomForm((p) => ({ ...p, slots: e.target.value }))}
-                          style={styles.input}
-                        />
-                        <input
-                          type='number'
-                          min='2'
-                          step='1'
-                          placeholder='Or Qty / Slot'
-                          value={customForm.perSlot}
-                          onChange={(e) =>
-                            setCustomForm((p) => ({ ...p, perSlot: e.target.value }))
-                          }
-                          style={styles.input}
-                        />
-                      </>
-                    ) : (
-                      <input
-                        type='number'
-                        step='0.1'
-                        min='0'
-                        placeholder='Weight (wt)'
-                        value={customForm.weight}
-                        onChange={(e) => setCustomForm((p) => ({ ...p, weight: e.target.value }))}
-                        style={styles.input}
-                      />
-                    )}
-                  </div>
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: 'var(--spacing-sm)',
-                    }}
-                  >
-                    <input
-                      type='text'
-                      placeholder='Value (e.g., 2 gp)'
-                      value={customForm.value}
-                      onChange={(e) => setCustomForm((p) => ({ ...p, value: e.target.value }))}
-                      style={styles.input}
-                    />
-                    <input
-                      type='text'
-                      placeholder='Category (e.g., weapon, gear)'
-                      value={customForm.category}
-                      onChange={(e) => setCustomForm((p) => ({ ...p, category: e.target.value }))}
-                      style={styles.input}
-                    />
-                  </div>
-                  <textarea
-                    rows='3'
-                    placeholder='Item description / notes...'
-                    value={customForm.description}
-                    onChange={(e) => setCustomForm((p) => ({ ...p, description: e.target.value }))}
-                    style={styles.input}
-                  />
-                  <button type='submit' style={styles.addBtn}>
-                    <FiPlus size={16} />
-                    Add Custom Item
-                  </button>
-                </form>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <ItemCatalogModal
+        isOpen={isAddModalOpen}
+        lockedCategory={null}
+        systemConfig={uiData?.systemConfig || systemConfig}
+        currencies={currencies}
+        heldWealthMap={heldWealthMap}
+        storedWealthMap={storedWealthMap}
+        colorTheme={colorTheme || 'var(--theme-color)'}
+        onClose={() => setIsAddModalOpen(false)}
+        onLootItem={onLootItem}
+        onBuyItem={onBuyItem}
+        onOpenCustom={(templateItem) => {
+          setIsAddModalOpen(false);
+          setCustomSeedItem(templateItem || null);
+          setIsCustomCreatorOpen(true);
+        }}
+      />
 
       {/* === RESALE / TRASH MODAL === */}
       {itemActionTarget && (
@@ -2208,7 +1557,9 @@ export const Inventory = ({
         allowedKinds={['Gear', 'Weapon', 'Armor', 'Magic Item']}
         defaultKind='Gear'
         allowEquip={allowEquip}
-        systemConfig={systemConfig}
+        initialItem={customSeedItem}
+        onBuy={onBuyItem}
+        systemConfig={uiData?.systemConfig || systemConfig}
         colorTheme={colorTheme}
         onClose={() => setIsCustomCreatorOpen(false)}
         onSave={(newItem, qty = 1) => onLootItem?.(newItem, qty)}

@@ -19,7 +19,7 @@ export const PipTracker = ({
       gap: 'var(--spacing-xs)',
       padding: 'var(--spacing-sm)',
       borderRadius: 'var(--radius-md)',
-      backgroundColor: 'var(--bg-panel)',
+      backgroundColor: 'var(--bg-app)',
     },
     header: {
       fontSize: '0.9rem',

@@ -7,7 +7,6 @@ const STEP_VALUES = [-10, -1, 1, 10];
 export const WealthTracker = ({
   data = {},
   currencies = [],
-  onSetCurrency,
   onAdjustCurrency,
   onBulkAdjust,
   onSimplify,
@@ -140,7 +139,7 @@ export const WealthTracker = ({
         borderRadius: 'var(--radius-md)',
         border:
           isCompactMode && isSelected
-            ? `2px solid ${accent}`
+            ? `1px solid ${accent}`
             : `1px solid ${color || 'var(--border-color)'}`,
         padding: isCompactMode ? 'var(--spacing-xs) var(--spacing-sm)' : 'var(--spacing-sm)',
         display: 'flex',
@@ -326,11 +325,7 @@ export const WealthTracker = ({
                   : `${curr.name}${curr.symbol ? ` (${curr.symbol})` : ''}`}
               </div>
 
-              <input
-                type='text'
-                inputMode='decimal'
-                min='0'
-                value={wealthMap[curr.id] ?? 0}
+              <span
                 style={styles.valueInput(curr.color, isSelected)}
                 onClick={(e) => {
                   if (isCompactMode) {
@@ -339,13 +334,9 @@ export const WealthTracker = ({
                     setSelectedCurrencyId(curr.id);
                   }
                 }}
-                onChange={(e) => {
-                  const parsed = parseInt(e.target.value, 10);
-                  if (onSetCurrency) {
-                    onSetCurrency(curr.id, isNaN(parsed) ? 0 : Math.max(0, parsed));
-                  }
-                }}
-              />
+              >
+                {wealthMap[curr.id] ?? 0}
+              </span>
 
               {/* Standard Mode: Individual Per-Currency Step Controls */}
               {!isCompactMode && (

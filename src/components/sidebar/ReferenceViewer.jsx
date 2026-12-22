@@ -2,13 +2,27 @@ import React, { useMemo } from 'react';
 
 /**
  * Renders inline Markdown syntax (**bold**, __bold__, *italic*, _italic_, `code`)
- * into React elements.
+ * into React elements, properly handling backslash-escaped characters (e.g. \*).
  */
 const renderInlineMarkdown = (text) => {
   if (!text) return null;
 
-  const tokens = text.split(/(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|(?<!\w)_[^_]+_(?!\w))/g);
+  // 1. Temporarily replace backslash-escaped punctuation with safe placeholders
+  const escapes = [];
+  const shielded = text.replace(/\\([\\`*_{}[\]()#+\-.!~])/g, (_, ch) => {
+    const idx = escapes.push(ch) - 1;
+    return `\uE000${idx}\uE001`;
+  });
 
+  const restoreEscapes = (str) =>
+    str.replace(/\uE000(\d+)\uE001/g, (_, idx) => escapes[Number(idx)]);
+
+  // 2. Split on inline markdown tokens (now safe from escaped delimiters)
+  const tokens = shielded.split(
+    /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|(?<!\w)_[^_]+_(?!\w))/g,
+  );
+
+  // 3. Render elements and restore literal escaped characters inside each token
   return tokens.map((token, idx) => {
     if (!token) return null;
 
@@ -25,7 +39,7 @@ const renderInlineMarkdown = (text) => {
             fontFamily: 'monospace',
           }}
         >
-          {token.slice(1, -1)}
+          {restoreEscapes(token.slice(1, -1))}
         </code>
       );
     }
@@ -35,7 +49,7 @@ const renderInlineMarkdown = (text) => {
         (token.startsWith('__') && token.endsWith('__'))) &&
       token.length > 4
     ) {
-      return <strong key={idx}>{token.slice(2, -2)}</strong>;
+      return <strong key={idx}>{restoreEscapes(token.slice(2, -2))}</strong>;
     }
 
     if (
@@ -43,10 +57,10 @@ const renderInlineMarkdown = (text) => {
         (token.startsWith('_') && token.endsWith('_'))) &&
       token.length > 2
     ) {
-      return <em key={idx}>{token.slice(1, -1)}</em>;
+      return <em key={idx}>{restoreEscapes(token.slice(1, -1))}</em>;
     }
 
-    return token;
+    return restoreEscapes(token);
   });
 };
 

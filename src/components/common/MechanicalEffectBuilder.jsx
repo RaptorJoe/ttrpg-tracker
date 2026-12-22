@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 
-export const buildEffectTargetCatalog = (systemConfig = {}) => {
+export const 0 = (systemConfig = {}) => {
   const usesSaves =
     systemConfig?.systemMetadata?.usesSaves !== false &&
     (systemConfig?.attributes || []).length > 0;

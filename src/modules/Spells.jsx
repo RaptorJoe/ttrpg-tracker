@@ -10,10 +10,95 @@ import {
   FiX,
   FiCheckCircle,
   FiAlertTriangle,
+  FiHelpCircle,
 } from 'react-icons/fi';
 import { ThemeContext } from '../contexts/ThemeContext';
 import { ModalContext } from '../contexts/ModalContext';
 import { evaluatePrerequisites, formatPrerequisiteSummary } from '../utils/prerequisiteUtils';
+
+const SpellField = ({
+  id,
+  label,
+  tooltip,
+  required = false,
+  activeTooltip,
+  onToggleTooltip,
+  colorTheme,
+  children,
+}) => {
+  const isTipOpen = activeTooltip === id;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '6px',
+        }}
+      >
+        <label
+          htmlFor={`custom_spell_${id}`}
+          style={{
+            fontSize: '0.73rem',
+            fontWeight: 800,
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          {label}
+          {required && (
+            <span style={{ color: 'var(--color-debuff, #e53935)', marginLeft: '3px' }}>*</span>
+          )}
+        </label>
+
+        {tooltip && (
+          <button
+            type='button'
+            onClick={() => onToggleTooltip(isTipOpen ? null : id)}
+            title={tooltip}
+            aria-label={`Help for ${label}`}
+            aria-expanded={isTipOpen}
+            style={{
+              background: isTipOpen ? `${colorTheme}22` : 'transparent',
+              border: `1px solid ${isTipOpen ? colorTheme : 'transparent'}`,
+              borderRadius: '999px',
+              color: isTipOpen ? colorTheme : 'var(--text-secondary)',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '2px',
+              lineHeight: 1,
+            }}
+          >
+            <FiHelpCircle size={13} />
+          </button>
+        )}
+      </div>
+
+      {isTipOpen && tooltip && (
+        <div
+          style={{
+            fontSize: '0.76rem',
+            lineHeight: 1.4,
+            padding: '6px 8px',
+            borderRadius: 'var(--radius-sm)',
+            backgroundColor: 'var(--bg-app)',
+            border: `1px solid ${colorTheme}`,
+            color: 'var(--text-primary)',
+          }}
+        >
+          {tooltip}
+        </div>
+      )}
+
+      {children}
+    </div>
+  );
+};
 
 const formatSpellLevel = (level) => {
   const num = Number(level) || 0;
@@ -372,16 +457,17 @@ export const Spells = ({
   const [modalMode, setModalMode] = useState('catalog');
   const [searchTerm, setSearchTerm] = useState('');
   const [levelFilter, setLevelFilter] = useState('ALL');
+  const [catalogClass, setCatalogClass] = useState('ALL');
   const [catalogSchool, setCatalogSchool] = useState('ALL');
-  const [onlyQualified, setOnlyQualified] = useState(false);
+  const [onlyQualified, setOnlyQualified] = useState(true);
+  const [activeTooltip, setActiveTooltip] = useState(null);
   const [customForm, setCustomForm] = useState({
     name: '',
     level: 1,
     school: '',
     castingTime: '1 Action',
     range: 'Near',
-    costText: '',
-    rollFormula: '1d20+INT_MOD',
+    duration: 'Instant',
     effectLabel: 'Damage',
     effectFormula: '',
     description: '',
@@ -427,6 +513,21 @@ export const Spells = ({
     return [...groups.entries()].sort((a, b) => a[0] - b[0]);
   }, [spells, preparedOnly, schoolFilter]);
 
+  const catalogClasses = useMemo(() => {
+    const set = new Set();
+    catalogSpells.forEach((s) => {
+      const clsPrereq = s.prerequisites?.descriptors?.class;
+      if (Array.isArray(clsPrereq)) {
+        clsPrereq.forEach((c) => {
+          if (c) set.add(String(c).trim());
+        });
+      } else if (clsPrereq) {
+        set.add(String(clsPrereq).trim());
+      }
+    });
+    return set.size > 0 ? ['ALL', ...[...set].sort((a, b) => a.localeCompare(b))] : [];
+  }, [catalogSpells]);
+
   const filteredCatalog = useMemo(() => {
     return catalogSpells
       .map((item) => ({
@@ -446,7 +547,12 @@ export const Spells = ({
           if (!matchName && !matchDesc) return false;
         }
         return true;
-      });
+      })
+      .sort((a, b) =>
+        String(a.name || '').localeCompare(String(b.name || ''), undefined, {
+          sensitivity: 'base',
+        }),
+      );
   }, [
     catalogSpells,
     characterData,
@@ -473,7 +579,8 @@ export const Spells = ({
     if (!customForm.name.trim() || !onAddSpell) return;
     onAddSpell({
       ...customForm,
-      level: Number(customForm.level) || 0,
+      name: customForm.name.trim(),
+      level: Math.max(0, Number(customForm.level) || 0),
     });
     setCustomForm({
       name: '',
@@ -481,12 +588,12 @@ export const Spells = ({
       school: '',
       castingTime: '1 Action',
       range: 'Near',
-      costText: '',
-      rollFormula: '1d20+INT_MOD',
+      duration: 'Instant',
       effectLabel: 'Damage',
       effectFormula: '',
       description: '',
     });
+    setActiveTooltip(null);
     setIsModalOpen(false);
   };
 
@@ -712,7 +819,10 @@ export const Spells = ({
                     />
                     <button
                       type='button'
-                      onClick={() => setOnlyQualified((q) => !q)}
+                      onClick={() => {
+                        setCatalogClass('ALL');
+                        setOnlyQualified((q) => !q);
+                      }}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -720,12 +830,18 @@ export const Spells = ({
                         padding: 'var(--spacing-xs) var(--spacing-sm)',
                         borderRadius: 'var(--radius-sm)',
                         border: `1px solid ${
-                          onlyQualified ? 'var(--color-buff, #27ae60)' : 'var(--border-color)'
+                          onlyQualified && catalogClass === 'ALL'
+                            ? 'var(--color-buff, #27ae60)'
+                            : 'var(--border-color)'
                         }`,
-                        backgroundColor: onlyQualified
-                          ? 'rgba(39, 174, 96, 0.14)'
-                          : 'var(--bg-surface)',
-                        color: onlyQualified ? 'var(--color-buff, #27ae60)' : 'var(--text-primary)',
+                        backgroundColor:
+                          onlyQualified && catalogClass === 'ALL'
+                            ? 'rgba(39, 174, 96, 0.14)'
+                            : 'var(--bg-surface)',
+                        color:
+                          onlyQualified && catalogClass === 'ALL'
+                            ? 'var(--color-buff, #27ae60)'
+                            : 'var(--text-primary)',
                         fontWeight: 'bold',
                         fontSize: '0.82rem',
                         cursor: 'pointer',
@@ -736,7 +852,7 @@ export const Spells = ({
                     </button>
                   </div>
 
-                  {/* Level & School Filters */}
+                  {/* Level Filters */}
                   <div style={{ display: 'flex', gap: 'var(--spacing-xs)', flexWrap: 'wrap' }}>
                     {catalogLevels.map((lvl) => (
                       <button
@@ -750,7 +866,24 @@ export const Spells = ({
                     ))}
                   </div>
 
-                  {catalogSchools.length > 2 && (
+                  {/* Class Prerequisite Filters */}
+                  {catalogClasses.length > 1 && (
+                    <div style={{ display: 'flex', gap: 'var(--spacing-xs)', flexWrap: 'wrap' }}>
+                      {catalogClasses.map((cls) => (
+                        <button
+                          key={cls}
+                          type='button'
+                          style={styles.pillBtn(catalogClass === cls)}
+                          onClick={() => setCatalogClass(cls)}
+                        >
+                          {cls === 'ALL' ? 'All Classes' : cls}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* School Filters (hidden when no schools are present in catalog) */}
+                  {catalogSchools.length > 1 && (
                     <div style={{ display: 'flex', gap: 'var(--spacing-xs)', flexWrap: 'wrap' }}>
                       {catalogSchools.map((sch) => (
                         <button
@@ -759,7 +892,7 @@ export const Spells = ({
                           style={styles.pillBtn(catalogSchool === sch)}
                           onClick={() => setCatalogSchool(sch)}
                         >
-                          {sch}
+                          {sch === 'ALL' ? `All ${schoolLabel}s` : sch}
                         </button>
                       ))}
                     </div>
@@ -788,6 +921,12 @@ export const Spells = ({
                       filteredCatalog.map((item, idx) => {
                         const { met, reasons } = item.prereqStatus;
                         const prereqText = formatPrerequisiteSummary(item.prerequisites);
+                        const tierNum = Number(item.level) || 0;
+                        const metaParts = [
+                          tierNum > 0 ? `DC ${10 + tierNum}` : null,
+                          item.range ? `Range: ${item.range}` : null,
+                          item.duration ? `Duration: ${item.duration}` : null,
+                        ].filter(Boolean);
 
                         return (
                           <div
@@ -825,6 +964,17 @@ export const Spells = ({
                                   ({formatSpellLevel(item.level)}
                                   {item.school ? ` • ${item.school}` : ''})
                                 </span>
+                                {metaParts.length > 0 && (
+                                  <div
+                                    style={{
+                                      fontSize: '0.75rem',
+                                      color: 'var(--text-secondary)',
+                                      marginTop: '2px',
+                                    }}
+                                  >
+                                    {metaParts.join(' • ')}
+                                  </div>
+                                )}
                               </div>
 
                               <button
@@ -845,6 +995,7 @@ export const Spells = ({
                                   fontWeight: 'bold',
                                   fontSize: '0.8rem',
                                   cursor: 'pointer',
+                                  flexShrink: 0,
                                 }}
                               >
                                 <FiPlus size={14} />
@@ -894,125 +1045,277 @@ export const Spells = ({
               ) : (
                 <form
                   onSubmit={handleCreateCustom}
-                  style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-sm)' }}
+                  style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
                 >
-                  <input
-                    type='text'
-                    required
-                    placeholder='Spell Name (e.g., Fireball, Eldritch Blast)'
-                    value={customForm.name}
-                    onChange={(e) => setCustomForm((p) => ({ ...p, name: e.target.value }))}
-                    style={styles.input}
-                  />
+                  {/* Section 1: Identity & Tier */}
                   <div
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: 'var(--spacing-sm)',
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-color)',
+                      backgroundColor: 'var(--bg-surface)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
                     }}
                   >
-                    <input
-                      type='number'
-                      min='0'
-                      max='9'
-                      placeholder='Level (0 = Cantrip)'
-                      value={customForm.level}
-                      onChange={(e) => setCustomForm((p) => ({ ...p, level: e.target.value }))}
-                      style={styles.input}
-                    />
-                    <input
-                      type='text'
-                      placeholder='School (e.g., Evocation, Arcane)'
-                      value={customForm.school}
-                      onChange={(e) => setCustomForm((p) => ({ ...p, school: e.target.value }))}
-                      style={styles.input}
-                    />
+                    <SpellField
+                      id='name'
+                      label='Spell Name'
+                      required
+                      tooltip='The name of your spell as it appears in your spellbook (e.g., Fireball, Eldritch Blast, or Shadow Hex).'
+                      activeTooltip={activeTooltip}
+                      onToggleTooltip={setActiveTooltip}
+                      colorTheme={colorTheme}
+                    >
+                      <input
+                        id='custom_spell_name'
+                        type='text'
+                        required
+                        placeholder='e.g., Fireball, Shadow Hex'
+                        value={customForm.name}
+                        onChange={(e) => setCustomForm((p) => ({ ...p, name: e.target.value }))}
+                        style={styles.input}
+                      />
+                    </SpellField>
+
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: catalogSchools.length > 1 ? '1fr 1fr' : '1fr',
+                        gap: '10px',
+                      }}
+                    >
+                      <SpellField
+                        id='level'
+                        label='Spell Tier / Level'
+                        tooltip='Enter 1–5 for tiered spells (automatically sets casting DC to 10 + Tier), or 0 for a cantrip / innate magic.'
+                        activeTooltip={activeTooltip}
+                        onToggleTooltip={setActiveTooltip}
+                        colorTheme={colorTheme}
+                      >
+                        <input
+                          id='custom_spell_level'
+                          type='number'
+                          min='0'
+                          max='9'
+                          value={customForm.level}
+                          onChange={(e) => setCustomForm((p) => ({ ...p, level: e.target.value }))}
+                          style={styles.input}
+                        />
+                      </SpellField>
+
+                      {catalogSchools.length > 1 && (
+                        <SpellField
+                          id='school'
+                          label={schoolLabel}
+                          tooltip={`Optional ${schoolLabel.toLowerCase()} or tradition used to filter spells on your sheet.`}
+                          activeTooltip={activeTooltip}
+                          onToggleTooltip={setActiveTooltip}
+                          colorTheme={colorTheme}
+                        >
+                          <input
+                            id='custom_spell_school'
+                            type='text'
+                            placeholder={`e.g., Evocation, Arcane`}
+                            value={customForm.school}
+                            onChange={(e) =>
+                              setCustomForm((p) => ({ ...p, school: e.target.value }))
+                            }
+                            style={styles.input}
+                          />
+                        </SpellField>
+                      )}
+                    </div>
                   </div>
+
+                  {/* Section 2: Casting & Range */}
                   <div
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: 'var(--spacing-sm)',
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-color)',
+                      backgroundColor: 'var(--bg-surface)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
                     }}
                   >
-                    <input
-                      type='text'
-                      placeholder='Casting Time (e.g., 1 Action)'
-                      value={customForm.castingTime}
-                      onChange={(e) =>
-                        setCustomForm((p) => ({ ...p, castingTime: e.target.value }))
-                      }
-                      style={styles.input}
-                    />
-                    <input
-                      type='text'
-                      placeholder='Range (e.g., 60 ft, Touch)'
-                      value={customForm.range}
-                      onChange={(e) => setCustomForm((p) => ({ ...p, range: e.target.value }))}
-                      style={styles.input}
-                    />
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                        gap: '10px',
+                      }}
+                    >
+                      <SpellField
+                        id='castingTime'
+                        label='Casting Time'
+                        tooltip='Action required to invoke the spell (e.g., 1 Action, 1 Action (Reaction), 1 Round).'
+                        activeTooltip={activeTooltip}
+                        onToggleTooltip={setActiveTooltip}
+                        colorTheme={colorTheme}
+                      >
+                        <input
+                          id='custom_spell_castingTime'
+                          type='text'
+                          placeholder='e.g., 1 Action'
+                          value={customForm.castingTime}
+                          onChange={(e) =>
+                            setCustomForm((p) => ({ ...p, castingTime: e.target.value }))
+                          }
+                          style={styles.input}
+                        />
+                      </SpellField>
+
+                      <SpellField
+                        id='range'
+                        label='Range'
+                        tooltip='How far the spell reaches (e.g., Self, Close, Near, Far, or Unlimited).'
+                        activeTooltip={activeTooltip}
+                        onToggleTooltip={setActiveTooltip}
+                        colorTheme={colorTheme}
+                      >
+                        <input
+                          id='custom_spell_range'
+                          type='text'
+                          placeholder='e.g., Close, Near, Far'
+                          value={customForm.range}
+                          onChange={(e) => setCustomForm((p) => ({ ...p, range: e.target.value }))}
+                          style={styles.input}
+                        />
+                      </SpellField>
+
+                      <SpellField
+                        id='duration'
+                        label='Duration'
+                        tooltip='How long the spell lasts once cast (e.g., Instant, Focus, 5 Rounds, 10 Rounds, 1 Day).'
+                        activeTooltip={activeTooltip}
+                        onToggleTooltip={setActiveTooltip}
+                        colorTheme={colorTheme}
+                      >
+                        <input
+                          id='custom_spell_duration'
+                          type='text'
+                          placeholder='e.g., Instant, Focus, 5 Rounds'
+                          value={customForm.duration}
+                          onChange={(e) =>
+                            setCustomForm((p) => ({ ...p, duration: e.target.value }))
+                          }
+                          style={styles.input}
+                        />
+                      </SpellField>
+                    </div>
                   </div>
+
+                  {/* Section 3: Optional Effect Roll */}
                   <div
                     style={{
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-color)',
+                      backgroundColor: 'var(--bg-surface)',
                       display: 'grid',
                       gridTemplateColumns: '1fr 1fr',
-                      gap: 'var(--spacing-sm)',
+                      gap: '10px',
                     }}
                   >
-                    <input
-                      type='text'
-                      placeholder='Cost (e.g., 1 Slot, 2 Mana)'
-                      value={customForm.costText}
-                      onChange={(e) => setCustomForm((p) => ({ ...p, costText: e.target.value }))}
-                      style={styles.input}
-                    />
-                    <input
-                      type='text'
-                      placeholder='Roll Formula (e.g., 8d6 or 1d20+INT_MOD)'
-                      value={customForm.rollFormula}
-                      onChange={(e) =>
-                        setCustomForm((p) => ({ ...p, rollFormula: e.target.value }))
-                      }
-                      style={styles.input}
-                    />
+                    <SpellField
+                      id='effectLabel'
+                      label='Effect Button Label'
+                      tooltip='Label shown on the secondary roll button when Effect Dice is filled (e.g., Damage, Heal, or Duration).'
+                      activeTooltip={activeTooltip}
+                      onToggleTooltip={setActiveTooltip}
+                      colorTheme={colorTheme}
+                    >
+                      <input
+                        id='custom_spell_effectLabel'
+                        type='text'
+                        placeholder='e.g., Damage, Heal'
+                        value={customForm.effectLabel}
+                        onChange={(e) =>
+                          setCustomForm((p) => ({ ...p, effectLabel: e.target.value }))
+                        }
+                        style={styles.input}
+                      />
+                    </SpellField>
+
+                    <SpellField
+                      id='effectFormula'
+                      label='Effect Dice (Optional)'
+                      tooltip='Optional dice formula rolled when clicking the effect button (e.g., 3d6, 1d8+2, or 1d4). Leave blank for utility spells.'
+                      activeTooltip={activeTooltip}
+                      onToggleTooltip={setActiveTooltip}
+                      colorTheme={colorTheme}
+                    >
+                      <input
+                        id='custom_spell_effectFormula'
+                        type='text'
+                        placeholder='e.g., 3d6 or 1d8+2'
+                        value={customForm.effectFormula}
+                        onChange={(e) =>
+                          setCustomForm((p) => ({ ...p, effectFormula: e.target.value }))
+                        }
+                        style={styles.input}
+                      />
+                    </SpellField>
                   </div>
+
+                  {/* Section 4: Rules & Description */}
                   <div
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: 'var(--spacing-sm)',
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-color)',
+                      backgroundColor: 'var(--bg-surface)',
                     }}
                   >
-                    <input
-                      type='text'
-                      placeholder='Effect Label (e.g., Damage, Heal)'
-                      value={customForm.effectLabel}
-                      onChange={(e) =>
-                        setCustomForm((p) => ({ ...p, effectLabel: e.target.value }))
-                      }
-                      style={styles.input}
-                    />
-                    <input
-                      type='text'
-                      placeholder='Effect Dice (e.g., 3d6 or 1d8+2)'
-                      value={customForm.effectFormula}
-                      onChange={(e) =>
-                        setCustomForm((p) => ({ ...p, effectFormula: e.target.value }))
-                      }
-                      style={styles.input}
-                    />
+                    <SpellField
+                      id='description'
+                      label='Rules & Description'
+                      tooltip='Describe what the spell does, target limits, saving checks, and critical success or failure effects.'
+                      activeTooltip={activeTooltip}
+                      onToggleTooltip={setActiveTooltip}
+                      colorTheme={colorTheme}
+                    >
+                      <textarea
+                        id='custom_spell_description'
+                        rows='3'
+                        placeholder='Describe targets, checks, and spell effects...'
+                        value={customForm.description}
+                        onChange={(e) =>
+                          setCustomForm((p) => ({ ...p, description: e.target.value }))
+                        }
+                        style={{ ...styles.input, resize: 'vertical', fontFamily: 'inherit' }}
+                      />
+                    </SpellField>
                   </div>
-                  <textarea
-                    rows='3'
-                    placeholder='Spell description, saving throw, and upcast notes...'
-                    value={customForm.description}
-                    onChange={(e) => setCustomForm((p) => ({ ...p, description: e.target.value }))}
-                    style={styles.input}
-                  />
-                  <button type='submit' style={styles.addBtn}>
-                    <FiPlus size={15} />
-                    <span>Save Spell</span>
-                  </button>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                    <button
+                      type='button'
+                      onClick={() => {
+                        setActiveTooltip(null);
+                        setIsModalOpen(false);
+                      }}
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid var(--border-color)',
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-secondary)',
+                        fontWeight: 'bold',
+                        fontSize: '0.85rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button type='submit' style={styles.addBtn}>
+                      <FiPlus size={15} />
+                      <span>Save Spell</span>
+                    </button>
+                  </div>
                 </form>
               )}
             </div>

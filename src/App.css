@@ -4,6 +4,7 @@
     --font-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
 
     /* Spacing & Sizing */
+    --spacing-xxs: 2px;
     --spacing-xs: 4px;
     --spacing-sm: 8px;
     --spacing-md: 16px;
@@ -35,7 +36,7 @@
 
 /* Dark Theme Variables */
 .theme-dark {
-    --bg-app: #191e24;
+    --bg-app: #14181b;
     --bg-panel: #191e24;
     --bg-surface: #27333f;
     --accent: #4987c5;
@@ -125,8 +126,7 @@ html {
         grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
         gap: var(--spacing-md);
         padding: var(--spacing-md);
-        background-color: var(--bg-panel);
-        border-bottom: 2px solid var(--border-color);
+        background-color: var(--bg-app);
 }
 
 /* Masonry/Column layout for Sections (Tabs Content) */
@@ -135,7 +135,7 @@ html {
     grid-template-columns: 1fr;
     gap: 16px;
     padding: 16px;
-background-color: var(--bg-panel);
+background-color: var(--bg-app);
     border-color: var(--border-color);
 }
 

@@ -708,7 +708,12 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
         };
       });
     },
-    [setCharacterData, systemConfig, syncMaxHpResource],
+    [
+      setCharacterData,
+      systemConfig?.inventory?.equipLimits,
+      syncMaxHpResource,
+      applyInventoryEquipLimits,
+    ],
   );
 
   const handleBuyItem = useCallback(
@@ -852,6 +857,47 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       });
     },
     [setCharacterData, currencies],
+  );
+
+  const handleUpdateItem = useCallback(
+    (itemId, updatedFields) => {
+      setCharacterData((prev) => ({
+        ...prev,
+        inventory: (prev.inventory || []).map((item, idx) => {
+          const currentId = item.id ?? item.name ?? idx;
+          if (currentId !== itemId) return item;
+          const maxUses = Math.max(
+            0,
+            Math.floor(
+              Number(updatedFields.maxUses ?? updatedFields.uses?.max ?? item.uses?.max) || 0,
+            ),
+          );
+          const nextCurrentUses =
+            maxUses > 0
+              ? Math.min(
+                  maxUses,
+                  Number(updatedFields.uses?.current ?? item.uses?.current ?? maxUses),
+                )
+              : 0;
+          return {
+            ...item,
+            ...updatedFields,
+            id: item.id, // Preserve original id
+            ...(maxUses > 0
+              ? {
+                  uses: {
+                    ...(item.uses || {}),
+                    ...(updatedFields.uses || {}),
+                    current: nextCurrentUses,
+                    max: maxUses,
+                  },
+                }
+              : { uses: undefined }),
+          };
+        }),
+      }));
+    },
+    [setCharacterData],
   );
 
   const handleRemoveItem = useCallback(
@@ -1476,24 +1522,36 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
 
   const handleUpdateAbilityUses = useCallback(
     (abilityId, nextCurrent) => {
-      setCharacterData((prev) => ({
-        ...prev,
-        abilities: (prev.abilities || []).map((ab, idx) => {
-          if ((ab.id ?? ab.name ?? idx) !== abilityId) return ab;
-          const prevMax = Math.max(1, Number(ab.uses?.max) || 1);
-          const clamped = Math.min(prevMax, Math.max(0, Number(nextCurrent) || 0));
-          return {
-            ...ab,
-            uses: {
-              ...(ab.uses || {}),
-              current: clamped,
-              max: prevMax,
-            },
-          };
-        }),
-      }));
+      setCharacterData((prev) => {
+        const engine = getSystemEngine(systemConfig);
+        const hydrated = engine.buildAbilitiesList
+          ? engine.buildAbilitiesList(prev, buildEvalContext(prev))
+          : prev.abilities || [];
+        const targetHydrated = hydrated.find((ab, idx) => (ab.id ?? ab.name ?? idx) === abilityId);
+
+        return {
+          ...prev,
+          abilities: (prev.abilities || []).map((ab, idx) => {
+            if ((ab.id ?? ab.name ?? idx) !== abilityId) return ab;
+            const incoming = Math.max(0, Number(nextCurrent) || 0);
+            const resolvedMax = Math.max(
+              1,
+              Number(targetHydrated?.uses?.max) || Number(ab.uses?.max) || 1,
+              incoming,
+            );
+            return {
+              ...ab,
+              uses: {
+                ...(ab.uses || {}),
+                current: Math.min(resolvedMax, incoming),
+                max: resolvedMax,
+              },
+            };
+          }),
+        };
+      });
     },
-    [setCharacterData],
+    [setCharacterData, systemConfig, buildEvalContext],
   );
 
   const handleToggleAbility = useCallback(
@@ -2082,6 +2140,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       onEquipToggle: handleEquipToggle,
       onAdjustWeaponAmmo: handleAdjustWeaponAmmo,
       onLootItem: handleLootItem,
+      onUpdateItem: handleUpdateItem,
       onBuyItem: handleBuyItem,
       onSellItem: handleSellItem,
       onRemoveItem: handleRemoveItem,
@@ -2145,6 +2204,7 @@ export const useCharacterActions = (setCharacterData, systemConfig) => {
       handleEquipToggle,
       handleAdjustWeaponAmmo,
       handleLootItem,
+      handleUpdateItem,
       handleBuyItem,
       handleSellItem,
       handleRemoveItem,

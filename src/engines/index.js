@@ -22,7 +22,8 @@ const GENERIC_LAST_NAMES = [
 
 const defaultEngine = {
   id: 'default',
-
+  filterActiveAbilities: (rawData) => (Array.isArray(rawData?.abilities) ? rawData.abilities : []),
+  enrichSystemConfig: (config) => config,
   calcModifier: (score) => Math.floor(((Number(score) || 10) - 10) / 2),
 
   calcDerivedStat: (statId, rawData) => {

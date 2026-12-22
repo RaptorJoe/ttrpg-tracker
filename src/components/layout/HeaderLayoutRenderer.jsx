@@ -139,9 +139,17 @@ export const HeaderLayoutRenderer = ({
                   colorTheme={tracker.colorTheme}
                   onValueChange={(_, exactValue) => {
                     if (tracker.abilityId) {
-                      widgetCallbacks?.onUpdateAbilityUses?.(tracker.abilityId, exactValue);
+                      widgetCallbacks?.onUpdateAbilityUses?.(
+                        tracker.abilityId,
+                        exactValue,
+                        tracker.maxValue,
+                      );
                     } else if (tracker.itemId) {
-                      widgetCallbacks?.onUpdateAbilityUses?.(tracker.itemId, exactValue);
+                      widgetCallbacks?.onUpdateAbilityUses?.(
+                        tracker.itemId,
+                        exactValue,
+                        tracker.maxValue,
+                      );
                     } else if (onResourceChange) {
                       onResourceChange(tracker.id, exactValue - tracker.currentValue);
                     }

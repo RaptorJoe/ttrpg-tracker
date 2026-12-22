@@ -8,25 +8,19 @@ import {
   formatBaseToCoins,
   adjustCharacterWealth,
 } from '../utils/currencyUtils';
-
-const DAILY_BONUS_TALENT_MAP = {
-  tal_duelist_3_6_blade_or_parry: {
-    targetId: 'feat_duelist_parry',
-    requiredSubChoice: 'parry_1',
-    add: 1,
-  },
-  tal_dr_10_11_charge: { targetId: 'feat_desert_rider_charge', add: 1 },
-  tal_ka_10_11_hawk_eye: { targetId: 'feat_ka_hawk_eye', add: 1 },
-  tal_rg_10_11_smoke_step: { targetId: 'feat_rg_smoke_step', add: 1 },
-  tal_seer_3_6_omen: { targetId: 'feat_seer_omen', add: 1 },
-  tal_bw_10_11_gaze: { targetId: 'feat_bw_petrifying_gaze', add: 1 },
-  tal_myk_10_11_reflect: { targetId: 'feat_myk_sun_on_water', add: 1 },
-};
-
-const formatSigned = (num) => {
-  const n = Number(num) || 0;
-  return n >= 0 ? `+${n}` : `${n}`;
-};
+import {
+  shadowdarkTreasureTables,
+  shadowdarkGemstones,
+  shadowdarkUniqueFeatures,
+  shadowdarkLuxuryItems,
+  shadowdarkMagicItemTables,
+  shadowdarkMagicItems,
+} from '../systems/shadowdarkTreasureData';
+import {
+  generateRandomMagicItem,
+  generateRandomTreasure,
+  generateRandomLuxuryOrGem,
+} from '../utils/treasureGenerator';
 
 const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -69,6 +63,107 @@ export const generateRandomName = (systemConfig, descriptors = {}) => {
   const lastName = useIdentifier ? pickRandom(identifiers) : buildSyllableName(namesRef.bySyllable);
 
   return `${firstName} ${lastName}`.trim();
+};
+
+const withTreasureReferenceData = (systemConfig = {}) => ({
+  ...systemConfig,
+  referenceData: {
+    ...(systemConfig.referenceData || {}),
+    treasureTables: systemConfig?.referenceData?.treasureTables || shadowdarkTreasureTables,
+    gemstones: systemConfig?.referenceData?.gemstones || shadowdarkGemstones,
+    uniqueFeatures: systemConfig?.referenceData?.uniqueFeatures || shadowdarkUniqueFeatures,
+    luxuryItems: systemConfig?.referenceData?.luxuryItems || shadowdarkLuxuryItems,
+    magicItemTables: systemConfig?.referenceData?.magicItemTables || shadowdarkMagicItemTables,
+    magicItems: systemConfig?.referenceData?.magicItems || shadowdarkMagicItems,
+  },
+});
+
+export const enrichSystemConfig = withTreasureReferenceData;
+
+export const rollRandomTreasure = (systemConfig, tableKey = '0-3') =>
+  generateRandomTreasure(withTreasureReferenceData(systemConfig), tableKey);
+
+export const rollRandomMagicItem = (systemConfig, options = {}) =>
+  generateRandomMagicItem(withTreasureReferenceData(systemConfig), options);
+
+export const rollRandomLuxuryOrGem = (systemConfig, kind = 'luxury') =>
+  generateRandomLuxuryOrGem(withTreasureReferenceData(systemConfig), kind);
+
+// Warlock Advancement BS
+const getSelectedPatron = (rawData, ref = {}) => {
+  const patronAbility = (rawData?.abilities || []).find(
+    (ab) => (ab.catalogId || ab.id?.replace(/^ab_/, '')) === 'feat_warlock_patron',
+  );
+  if (!patronAbility?.subChoice) return null;
+  return (ref.patrons || []).find((p) => p.id === patronAbility.subChoice) || null;
+};
+
+const getSubTableGrantFromEntry = (entry) => {
+  const grant = entry?.subTableGrant;
+  if (!grant || !grant.table) return null;
+  return {
+    subTable: grant.table,
+    count: Math.max(1, Number(grant.count) || 1),
+    anyPatron: Boolean(grant.anyPatron),
+    patronId: grant.patronId || null,
+    badge: grant.badge || 'Sub-Table',
+  };
+};
+
+const getSubTableEntries = (subTableType, rawData, ref = {}, options = {}) => {
+  if (subTableType === 'corruption') return ref.corruptionTable || [];
+  if (subTableType === 'blackLotus') return ref.blackLotusTable || [];
+  if (subTableType === 'patronBoon') {
+    if (options.patronId) {
+      const explicitPatron = (ref.patrons || []).find((p) => p.id === options.patronId);
+      return explicitPatron?.boonTable || [];
+    }
+    if (options.anyPatron) {
+      return (ref.patrons || []).flatMap((p) =>
+        (p.boonTable || []).map((b) => ({
+          ...b,
+          name: `${b.name} (${p.name})`,
+        })),
+      );
+    }
+    const patron = getSelectedPatron(rawData, ref);
+    return patron?.boonTable || [];
+  }
+  return [];
+};
+
+const rollSubTableEntry = (entries = [], existingAbilities = [], excludeAbilityId = null) => {
+  if (!Array.isArray(entries) || entries.length === 0) return null;
+
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const totalWeight = entries.reduce((sum, e) => sum + (Number(e.weighting) || 1), 0);
+    let cursor = Math.random() * totalWeight;
+    let picked = entries[entries.length - 1];
+
+    for (const entry of entries) {
+      cursor -= Number(entry.weighting) || 1;
+      if (cursor <= 0) {
+        picked = entry;
+        break;
+      }
+    }
+
+    const isDup =
+      Boolean(picked?.rerollIfDuplicate) &&
+      hasDuplicateAbility(
+        existingAbilities,
+        picked.id,
+        picked.name,
+        excludeAbilityId,
+        picked?.maxCopies ?? 1,
+      );
+
+    if (!isDup || attempt === 24) {
+      return picked;
+    }
+  }
+
+  return entries[entries.length - 1];
 };
 
 export const onDescriptorChange = (changedFieldId, _newValue, nextDescriptors, systemConfig) => {
@@ -481,6 +576,67 @@ export const resolveDescriptor = (fieldId, rawData, systemConfig) => {
  * - Shield: +2 AC
  * - Fighter "Armor Specialization" talent: +1 AC when wearing armor
  */
+const normalizeArmorName = (name) =>
+  String(name || '')
+    .toLowerCase()
+    .replace(/\bmithral\b/g, '')
+    .replace(/[,()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const getConditionalAcBonuses = (itemName, rawData, context = {}) => {
+  const { mods = {}, systemConfig = {} } = context;
+  const ref = systemConfig?.referenceData || {};
+  const armorCatalog = ref.armor || [];
+  const abilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
+  const normalizedItem = normalizeArmorName(itemName);
+  if (!normalizedItem) return [];
+
+  const matches = [];
+
+  abilities.forEach((ab) => {
+    if (ab.isActive === false) return;
+    const tpl = findAbilityTemplate(ab, ref);
+    const chosenOpt = ab.subChoice
+      ? (tpl?.subChoice?.options || []).find((o) => o.id === ab.subChoice)
+      : null;
+
+    const acEffects = getAbilityActiveEffects(ab, ref).filter(
+      (eff) =>
+        eff.targetType === 'derivedStat' && eff.targetId === 'ac' && eff.when?.matchesSelfChoice,
+    );
+    if (acEffects.length === 0) return;
+
+    const selectedLabel = String(ab.subChoiceLabel || chosenOpt?.label || '').trim();
+    const selectedId = String(ab.subChoice || '')
+      .trim()
+      .toLowerCase();
+    if (!selectedLabel && !selectedId) return;
+
+    const catMatch = armorCatalog.find((c) => c.id?.toLowerCase() === selectedId);
+    const targetName = normalizeArmorName(
+      (catMatch?.name || selectedLabel || selectedId).replace(/\s*\(\+\d+\s*ac\)\s*$/i, ''),
+    );
+
+    if (
+      normalizedItem === targetName ||
+      (targetName.length > 0 && normalizedItem.includes(targetName))
+    ) {
+      acEffects.forEach((eff) => {
+        const bonus = evaluateEffectValue(eff, rawData, { mods, systemConfig });
+        if (bonus !== 0) {
+          matches.push({
+            source: `${ab.name} (${catMatch?.name || selectedLabel})`,
+            value: bonus,
+          });
+        }
+      });
+    }
+  });
+
+  return matches;
+};
+
 const calcArmorClass = (rawData, mods, systemConfig) => {
   const dexMod = mods.dex || 0;
   const inventory = Array.isArray(rawData?.inventory) ? rawData.inventory : [];
@@ -560,16 +716,55 @@ const calcArmorClass = (rawData, mods, systemConfig) => {
   });
 
   const abilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
-  const armorSpecTalents = abilities.filter(
-    (ab) =>
-      ab.isActive !== false &&
-      (ab.catalogId || ab.id?.replace(/^ab_/, '')) === 'tal_fighter_10_11_armor_specialization',
-  );
-  if (armorSpecTalents.length > 0 && (bodyArmors.length > 0 || shields.length > 0)) {
-    const bonus = armorSpecTalents.length;
-    totalAc += bonus;
-    ledger.push({ source: 'Armor Specialization', value: bonus });
-  }
+
+  const ref = systemConfig?.referenceData || {};
+
+  abilities.forEach((ab) => {
+    if (ab.isActive === false) return;
+    const tpl = findAbilityTemplate(ab, ref);
+    const chosenOpt = ab.subChoice
+      ? (tpl?.subChoice?.options || []).find((o) => o.id === ab.subChoice)
+      : null;
+
+    const acEffects = getAbilityActiveEffects(ab, ref).filter(
+      (eff) =>
+        eff.targetType === 'derivedStat' && eff.targetId === 'ac' && eff.when?.matchesSelfChoice,
+    );
+    if (acEffects.length === 0) return;
+
+    const selectedLabel = String(ab.subChoiceLabel || chosenOpt?.label || '')
+      .trim()
+      .toLowerCase();
+    const selectedId = String(ab.subChoice || '')
+      .trim()
+      .toLowerCase();
+    if (!selectedLabel && !selectedId) return;
+
+    // Resolve catalog name if stored by id (e.g., "arm_chainmail" -> "chainmail")
+    const catMatch = armorCatalog.find((c) => c.id?.toLowerCase() === selectedId);
+
+    const targetName = normalizeArmorName(
+      (catMatch?.name || selectedLabel || selectedId).replace(/\s*\(\+\d+\s*ac\)\s*$/i, ''),
+    );
+
+    const isWearingSelected = activeArmorItems.some((item) => {
+      const itemName = normalizeArmorName(item.name);
+      return itemName === targetName || (targetName.length > 0 && itemName.includes(targetName));
+    });
+
+    if (isWearingSelected) {
+      acEffects.forEach((eff) => {
+        const bonus = evaluateEffectValue(eff, rawData, { mods, systemConfig });
+        if (bonus !== 0) {
+          totalAc += bonus;
+          ledger.push({
+            source: `${ab.name} (${catMatch?.name || ab.subChoiceLabel})`,
+            value: bonus,
+          });
+        }
+      });
+    }
+  });
 
   const activeCompanions = buildCompanions(rawData, { systemConfig });
   activeCompanions.forEach((comp) => {
@@ -599,23 +794,53 @@ export const calcEquipmentProficiencies = (rawData, systemConfig) => {
 
   const weapons = normalizeList(classDef?.weaponsAllowed);
   const armor = normalizeList(classDef?.armorAllowed);
+  const weaponCatalog = ref.weapons || [];
+  const armorCatalog = ref.armor || [];
 
-  // Append any weapon/armor proficiencies granted by active boons or talents
-  const abilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
-  abilities.forEach((ab) => {
+  (rawData?.abilities || []).forEach((ab) => {
     if (ab.isActive === false) return;
-    const catId = ab.catalogId || ab.id?.replace(/^ab_/, '');
-    if (
-      catId === 'boon_titania_3_7' &&
-      !weapons.some((w) => w.toLowerCase().includes('all') || w.toLowerCase().includes('longbow'))
-    ) {
-      weapons.push('Longbow (Court Archer)');
-    }
-    normalizeList(ab.grantsWeapons).forEach((w) => {
-      if (!weapons.includes(w)) weapons.push(w);
+    const tpl = findAbilityTemplate(ab, ref);
+    const chosenOpt = ab.subChoice
+      ? (tpl?.subChoice?.options || []).find((o) => o.id === ab.subChoice)
+      : null;
+
+    [ab.grantProficiency, tpl?.grantProficiency, chosenOpt?.grantProficiency]
+      .filter(Boolean)
+      .forEach((gp) => {
+        if (gp.fromSubChoice && ab.subChoice) {
+          const isArmor = armorCatalog.some(
+            (a) =>
+              a.id === ab.subChoice ||
+              a.name.toLowerCase() === String(ab.subChoiceLabel || '').toLowerCase(),
+          );
+          const label = ab.subChoiceLabel || ab.subChoice;
+          if (isArmor) {
+            if (!armor.includes(label)) armor.push(label);
+          } else if (
+            weaponCatalog.some(
+              (w) => w.id === ab.subChoice || w.name.toLowerCase() === label.toLowerCase(),
+            )
+          ) {
+            if (!weapons.includes(label)) weapons.push(label);
+          }
+        }
+        normalizeList(gp.weapons).forEach((w) => {
+          if (!weapons.includes(w)) weapons.push(w);
+        });
+        normalizeList(gp.armor).forEach((a) => {
+          if (!armor.includes(a)) armor.push(a);
+        });
+      });
+
+    [ab.grantsWeapons, tpl?.grantsWeapons, chosenOpt?.grantsWeapons].forEach((list) => {
+      normalizeList(list).forEach((w) => {
+        if (!weapons.includes(w)) weapons.push(w);
+      });
     });
-    normalizeList(ab.grantsArmor).forEach((a) => {
-      if (!armor.includes(a)) armor.push(a);
+    [ab.grantsArmor, tpl?.grantsArmor, chosenOpt?.grantsArmor].forEach((list) => {
+      normalizeList(list).forEach((a) => {
+        if (!armor.includes(a)) armor.push(a);
+      });
     });
   });
 
@@ -631,7 +856,7 @@ export const calcEquipmentProficiencies = (rawData, systemConfig) => {
   };
 };
 
-const formatAbilityOrigin = (ab) => {
+const formatAbilityOrigin = (ab, tpl = null) => {
   if (ab.slotKey) {
     const lvlMatch = ab.slotKey.match(/^lvl_(\d+)_talent_(\d+)$/);
     if (lvlMatch) {
@@ -639,8 +864,19 @@ const formatAbilityOrigin = (ab) => {
       return idx === '1' && lvl === '1' ? 'Lv 1 Ambitious Talent' : `Lv ${lvl} Talent`;
     }
     if (ab.slotKey.startsWith('bonus_talent_')) return 'Bonus Talent';
+    if (ab.slotKey.includes('_patron_boon')) return 'Patron Boon';
   }
-  return ab.source || ab.category || '';
+
+  const cat = String(ab.category || tpl?.category || '').trim();
+  const catLower = cat.toLowerCase();
+  if (catLower === 'class feature') return 'Class Feature';
+  if (catLower === 'ancestry trait' || catLower === 'ancestry') return 'Ancestry';
+
+  const src = String(ab.source || tpl?.source || '').trim();
+  if (cat && src && catLower !== src.toLowerCase()) {
+    return `${cat} • ${src}`;
+  }
+  return cat || src || '';
 };
 
 const formatLedgerSource = (ab, detailOverride = '') => {
@@ -655,6 +891,7 @@ const formatLedgerSource = (ab, detailOverride = '') => {
  * (spellcasting check bonus & per-spell advantage).
  */
 export const calcCombatBonuses = (rawData, systemConfig = {}) => {
+  const ref = systemConfig?.referenceData || {};
   const abilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
   const inventory = Array.isArray(rawData?.inventory) ? rawData.inventory : [];
   const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
@@ -712,9 +949,12 @@ export const calcCombatBonuses = (rawData, systemConfig = {}) => {
   abilities.forEach((ab) => {
     if (ab.isActive === false) return;
     const catId = ab.catalogId || ab.id?.replace(/^ab_/, '');
-    const sourceLabel = ab.source ? `${ab.name} [${ab.source}]` : ab.name;
+    const sourceLabel = formatLedgerSource(ab);
 
-    (ab.effects || []).forEach((eff) => applyCombatEffect(eff, sourceLabel));
+    getAbilityActiveEffects(ab, ref).forEach((eff) => {
+      if (eff.when) return; // conditional weapon effects handled per-weapon in buildCombatWeapons
+      applyCombatEffect(eff, sourceLabel);
+    });
 
     // Keep existing hardcoded Shadowdark class/ancestry combat rules:
     if (catId === 'trait_halforc_mighty') {
@@ -822,28 +1062,13 @@ export const calcMaxEncumbrance = (rawData, stats, mods, systemConfig) => {
 
   let totalSlots = baseSlots;
 
-  const isFighter = (rawData?.descriptors?.class || '').trim().toLowerCase() === 'fighter';
-  const hasHauler = (rawData?.abilities || []).some(
-    (ab) =>
-      ab.isActive !== false &&
-      (ab.id === 'ab_feat_fighter_hauler' ||
-        ab.catalogId === 'feat_fighter_hauler' ||
-        ab.name?.trim().toLowerCase() === 'hauler'),
-  );
-
   const conMod = mods?.con || 0;
-  if ((isFighter || hasHauler) && conMod > 0) {
-    totalSlots += conMod;
-    ledger.push({ source: 'Hauler (CON Modifier)', value: conMod });
-  }
-
-  const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
-
+  const ref = systemConfig?.referenceData || {};
   (rawData?.abilities || []).forEach((ab) => {
     if (ab.isActive === false) return;
-    (ab.effects || []).forEach((eff) => {
+    getAbilityActiveEffects(ab, ref).forEach((eff) => {
       if (eff.targetType === 'derivedStat' && eff.targetId === 'maxEncumbrance') {
-        const val = Number(eff.value) || 0;
+        const val = evaluateEffectValue(eff, rawData, { mods: { con: conMod }, systemConfig });
         if (val !== 0) {
           totalSlots += val;
           ledger.push({ source: ab.name, value: val });
@@ -851,6 +1076,8 @@ export const calcMaxEncumbrance = (rawData, stats, mods, systemConfig) => {
       }
     });
   });
+
+  const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
 
   (rawData?.inventory || []).forEach((item) => {
     if (allowEquip && !item.equipped) return;
@@ -871,8 +1098,25 @@ export const calcMaxEncumbrance = (rawData, stats, mods, systemConfig) => {
 /**
  * Calculates all Shadowdark derived stats (AC, Initiative, Movement).
  */
-export const calcDerivedStat = (statId, rawData, context) => {
-  const { mods, systemConfig } = context;
+const hasAdvantageFlag = (rawData, targetFlag, ref = {}) => {
+  return (rawData?.abilities || []).some((ab) => {
+    if (ab.isActive === false) return false;
+    const tpl = findAbilityTemplate(ab, ref);
+    const chosenOpt = ab.subChoice
+      ? (tpl?.subChoice?.options || []).find((o) => o.id === ab.subChoice)
+      : null;
+    const flags = [
+      ...(Array.isArray(ab.advantageOn) ? ab.advantageOn : []),
+      ...(Array.isArray(tpl?.advantageOn) ? tpl.advantageOn : []),
+      ...(Array.isArray(chosenOpt?.advantageOn) ? chosenOpt.advantageOn : []),
+    ];
+    return flags.includes(targetFlag);
+  });
+};
+
+export const calcDerivedStat = (statId, rawData, context = {}) => {
+  const { mods = {}, systemConfig = {} } = context;
+  const ref = systemConfig?.referenceData || {};
 
   if (statId === 'ac') {
     return calcArmorClass(rawData, mods, systemConfig);
@@ -880,19 +1124,18 @@ export const calcDerivedStat = (statId, rawData, context) => {
 
   if (statId === 'initiative') {
     const dexMod = mods.dex || 0;
-    const hasLightningReflexes = (rawData?.abilities || []).some(
-      (ab) => ab.id === 'tal_thief_2_reflexes',
-    );
+    const hasInitAdv = hasAdvantageFlag(rawData, 'initiative', ref);
     const ledger = [{ source: 'DEX Modifier', value: dexMod }];
-    if (hasLightningReflexes) {
-      ledger.push({ source: 'Lightning Reflexes', value: 'Advantage' });
+    if (hasInitAdv) {
+      ledger.push({ source: 'Class / Talent Feature', value: 'Advantage' });
     }
 
     return {
       value: dexMod,
       formatValue: (num) => (num >= 0 ? `+${num}` : `${num}`),
-      augmentValue: hasLightningReflexes ? 'ADV' : null,
-      augmentType: hasLightningReflexes ? 'buff' : null,
+      augmentValue: hasInitAdv ? 'ADV' : null,
+      augmentType: hasInitAdv ? 'buff' : null,
+      rollMode: hasInitAdv ? 'advantage' : null,
       ledger,
     };
   }
@@ -916,23 +1159,28 @@ export const calcDerivedStat = (statId, rawData, context) => {
  * Calculates Saving Throw modifier (in Shadowdark, saves use the raw stat modifier,
  * plus proficiency bonus if toggled on).
  */
-export const calcSave = (saveId, rawData, context) => {
-  const { mods } = context;
+export const calcSave = (saveId, rawData, context = {}) => {
+  const { mods = {}, systemConfig = {} } = context;
+  const ref = systemConfig?.referenceData || {};
   const baseMod = mods?.[saveId] ?? 0;
   const isProficient = Boolean(rawData?.saves?.[saveId]?.isProficient);
   const level = Math.max(1, Number(rawData?.descriptors?.level) || 1);
   const profBonus = isProficient ? Math.max(1, Math.floor(level / 2)) : 0;
   const total = baseMod + profBonus;
+  const hasSaveAdv = hasAdvantageFlag(rawData, `save:${saveId}`, ref);
 
   const ledger = [
     { source: `${saveId.toUpperCase()} Modifier`, value: baseMod },
     ...(isProficient ? [{ source: 'Proficiency', value: profBonus }] : []),
+    ...(hasSaveAdv ? [{ source: 'Feature / Talent', value: 'Advantage' }] : []),
   ];
 
   return {
     value: total,
-    displayValue: total >= 0 ? `+${total}` : `${total}`,
-    isProficient,
+    formatValue: (num) => (num >= 0 ? `+${num}` : `${num}`),
+    augmentValue: hasSaveAdv ? 'ADV' : null,
+    augmentType: hasSaveAdv ? 'buff' : null,
+    rollMode: hasSaveAdv ? 'advantage' : null,
     ledger,
   };
 };
@@ -1044,236 +1292,292 @@ export const calcLanguageSummary = (rawData, systemConfig) => {
 };
 
 /**
- * Enriches inventory weapons with resolved Shadowdark attack bonuses, damage formulas,
- * versatile 2H profiles, range/type metadata, and Calculation Ledgers.
+ * Enriches inventory weapons, armor, magic items, and feature-granted signature weapons
+ * with resolved Shadowdark attack bonuses, damage formulas, die overrides, and Ledgers.
  */
-export const buildCombatWeapons = (rawData, context) => {
-  const { mods = {}, systemConfig = {} } = context || {};
+export const buildCombatWeapons = (rawData, context = {}) => {
+  const { mods = {}, systemConfig = {} } = context;
   const ref = systemConfig?.referenceData || {};
   const inventory = Array.isArray(rawData?.inventory) ? rawData.inventory : [];
-  const bonuses = calcCombatBonuses(rawData);
+  const abilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
+  const usesModifiers = systemConfig?.systemMetadata?.usesModifiers !== false;
+  const level = Math.max(1, Number(rawData?.descriptors?.level) || 1);
+  const bonuses = calcCombatBonuses(rawData, systemConfig);
 
   const strMod = mods.str ?? 0;
   const dexMod = mods.dex ?? 0;
+  const formatSigned = (n) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : '');
 
-  return inventory
-    .filter((item) => {
-      const cat = (item.category || '').toLowerCase();
-      return cat === 'weapon' || cat === 'armor' || cat === 'magic item';
-    })
-    .map((item) => {
-      const catLower = (item.category || '').toLowerCase();
+  // 1. Collect declarative grantWeapon, weaponDieOverride, and conditional weapon effects
+  const virtualWeapons = [];
+  const dieOverrides = [];
+  const conditionalWeaponEffects = [];
 
-      // 1. Wondrous / Magic Item
-      if (catLower === 'magic item') {
-        const resolvedAbility = item.attackFormula
-          ? resolveRollFormula(item.attackFormula, rawData, context)
-          : '';
-        return {
-          ...item,
-          attackFormula: resolvedAbility,
-          attackDisplay: resolvedAbility || 'Activate',
-        };
-      }
+  abilities.forEach((ab) => {
+    if (ab.isActive === false) return;
+    const tpl = findAbilityTemplate(ab, ref);
+    const chosenOpt = ab.subChoice
+      ? (tpl?.subChoice?.options || []).find((o) => o.id === ab.subChoice)
+      : null;
+    if (inventory.some((it) => it.grantedByAbilityId === ab.id)) return;
 
-      // 2. Armor / Shield
-      if (catLower === 'armor') {
-        const armorMatch = (ref.armor || []).find(
-          (a) => a.name.toLowerCase() === (item.name || '').toLowerCase(),
-        );
-        const properties = Array.isArray(item.properties)
-          ? item.properties
-          : Array.isArray(armorMatch?.properties)
-            ? armorMatch.properties
-            : [];
+    [ab.grantWeapon, tpl?.grantWeapon, chosenOpt?.grantWeapon].filter(Boolean).forEach((gw) => {
+      if (inventory.some((it) => it.grantedByAbilityId === ab.id)) return;
+      const resolvedName = gw.fromSubChoice
+        ? `${ab.name} (${ab.subChoiceLabel || gw.name})`
+        : gw.name;
+      if (!resolvedName) return;
 
-        const baseAc = item.baseAc ?? armorMatch?.baseAc ?? null;
-        const addsDex = Boolean(item.addsDex ?? armorMatch?.addsDex);
-        const acBonus = Number(item.acBonus ?? armorMatch?.acBonus ?? 0);
-        const magicBonus = Number(item.magicBonus) || 0;
-
-        let acDisplay = '';
-        const acLedger = [];
-
-        if (baseAc !== null && baseAc !== undefined) {
-          const total = Number(baseAc) + (addsDex ? dexMod : 0) + magicBonus;
-          acDisplay = `${total} AC`;
-          acLedger.push({ source: `${item.name} Base`, value: Number(baseAc) });
-          if (magicBonus !== 0) {
-            acLedger.push({
-              source: `${item.name} (Magic Bonus)`,
-              value: formatSigned(magicBonus),
-            });
+      let magicBonus = Number(gw.magicBonus) || 0;
+      if (gw.magicBonusByLevel && typeof gw.magicBonusByLevel === 'object') {
+        Object.entries(gw.magicBonusByLevel).forEach(([lvlKey, bonusVal]) => {
+          if (level >= Number(lvlKey)) {
+            magicBonus = Number(bonusVal) || 0;
           }
-          if (addsDex && dexMod !== 0) {
-            acLedger.push({ source: 'DEX Modifier', value: dexMod });
-          }
-        } else if (acBonus !== 0 || magicBonus !== 0) {
-          const totalBonus = acBonus + magicBonus;
-          acDisplay = `${formatSigned(totalBonus)} AC`;
-          if (acBonus !== 0) {
-            acLedger.push({ source: `${item.name} Base`, value: formatSigned(acBonus) });
-          }
-          if (magicBonus !== 0) {
-            acLedger.push({
-              source: `${item.name} (Magic Bonus)`,
-              value: formatSigned(magicBonus),
-            });
-          }
-        } else if (item.acText || armorMatch?.acText) {
-          acDisplay = item.acText || armorMatch.acText;
-        }
-
-        return {
-          ...item,
-          isArmor: true,
-          type: baseAc !== null ? 'Body Armor' : 'Shield / Upgrade',
-          properties,
-          acDisplay: acDisplay || 'Armor',
-          acLedger,
-        };
-      }
-      // --- WEAPON ITEMS ---
-      const catalogMatch = (ref.weapons || []).find(
-        (w) => w.name.toLowerCase() === (item.name || '').toLowerCase(),
-      );
-
-      const properties = Array.isArray(item.properties)
-        ? item.properties
-        : Array.isArray(catalogMatch?.properties)
-          ? catalogMatch.properties
-          : [];
-      const propsLower = properties.map((p) => String(p).toLowerCase());
-
-      const weaponType = item.type || catalogMatch?.type || 'Melee';
-      const range = item.range || catalogMatch?.range || 'Close';
-      const damageType = item.damageType || catalogMatch?.damageType || 'Physical';
-      const isFinesse = propsLower.some((p) => p.includes('finesse'));
-      const isRangedOnly = weaponType.toLowerCase() === 'ranged';
-      const isMeleeCapable = weaponType.toLowerCase().includes('melee');
-
-      let statLabel = 'STR';
-      let statMod = strMod;
-      if (isFinesse) {
-        if (dexMod > strMod) {
-          statLabel = 'DEX (Finesse)';
-          statMod = dexMod;
-        } else {
-          statLabel = 'STR (Finesse)';
-          statMod = strMod;
-        }
-      } else if (isRangedOnly) {
-        statLabel = 'DEX';
-        statMod = dexMod;
-      }
-
-      // Match all Weapon Mastery entries for this weapon (Lv 1 feature + any Roll 2 talents)
-      const matchingMasteries = bonuses.weaponMasteries.filter((m) =>
-        (item.name || '').toLowerCase().includes(m.weaponNameLower),
-      );
-      const masteryBonus = matchingMasteries.reduce((sum, m) => sum + m.bonus, 0);
-
-      const magicBonus = Number(item.magicBonus) || 0;
-
-      // Attack Bonus & Ledger
-      let totalAttackMod = statMod + masteryBonus + magicBonus;
-      const attackLedger = [{ source: `${statLabel} Modifier`, value: statMod }];
-
-      if (magicBonus !== 0) {
-        attackLedger.push({ source: `${item.name} (Magic Bonus)`, value: magicBonus });
-      }
-      matchingMasteries.forEach((m) => {
-        attackLedger.push({ source: m.source, value: m.bonus });
-      });
-      if (isMeleeCapable && !isRangedOnly) {
-        totalAttackMod += bonuses.meleeAttackBonus;
-        attackLedger.push(...bonuses.meleeAttackEntries);
-      } else if (isRangedOnly) {
-        totalAttackMod += bonuses.rangedAttackBonus;
-        attackLedger.push(...bonuses.rangedAttackEntries);
-      }
-
-      const signedAttack = formatSigned(totalAttackMod);
-      const attackFormula = `1d20${signedAttack}`.replace(/\+\s*-/g, '-');
-
-      // Damage Bonus, Elemental Dice & Ledger
-      let flatDamageBonus = masteryBonus + magicBonus;
-      const damageLedger = [];
-
-      if (magicBonus !== 0) {
-        damageLedger.push({ source: `${item.name} (Magic Bonus)`, value: magicBonus });
-      }
-      matchingMasteries.forEach((m) => {
-        damageLedger.push({ source: m.source, value: m.bonus });
-      });
-      if (isMeleeCapable && !isRangedOnly) {
-        flatDamageBonus += bonuses.meleeDamageBonus;
-        damageLedger.push(...bonuses.meleeDamageEntries);
-      } else if (isRangedOnly) {
-        flatDamageBonus += bonuses.rangedDamageBonus;
-        damageLedger.push(...bonuses.rangedDamageEntries);
-      }
-
-      const rawDamage = String(item.damage || catalogMatch?.damage || '1d6');
-      const [oneHandDie, twoHandDie] = rawDamage.includes('/')
-        ? rawDamage.split('/').map((s) => s.trim())
-        : [rawDamage, item.versatileDamage || catalogMatch?.versatileDamage || ''];
-
-      const suffix = flatDamageBonus !== 0 ? formatSigned(flatDamageBonus) : '';
-      const bonusDie = String(item.bonusDamage || '').trim();
-      const bonusDieSuffix = bonusDie ? `+${bonusDie}` : '';
-
-      const damageFormula = `${oneHandDie}${suffix}${bonusDieSuffix}`;
-      const versatileDamageFormula = twoHandDie ? `${twoHandDie}${suffix}${bonusDieSuffix}` : '';
-
-      if (bonusDie) {
-        damageLedger.push({
-          source: item.bonusDamageType ? `Bonus (${item.bonusDamageType})` : 'Bonus Magic Damage',
-          value: `+${bonusDie}`,
         });
       }
 
-      const hands =
-        item.hands ||
-        catalogMatch?.hands ||
-        (twoHandDie ? '1H / 2H' : propsLower.includes('2h') ? '2H' : '1H');
+      virtualWeapons.push({
+        id: `virt_${ab.id}`,
+        name: resolvedName,
+        category: 'Weapon',
+        type: gw.attackType === 'ranged' ? 'Ranged' : 'Melee',
+        attackType: gw.attackType || 'melee',
+        damage: gw.damage || '1d6',
+        damageType: gw.damageType || 'Physical',
+        range: gw.range || 'Close',
+        properties: Array.isArray(gw.properties)
+          ? gw.properties
+          : gw.properties
+            ? [gw.properties]
+            : [],
+        magicBonus,
+        isMagical: magicBonus > 0,
+        equipped: true,
+        isVirtual: true,
+        sourceFeature: ab.name,
+      });
+    });
 
-      const displayProperties = [...properties];
-      if (masteryBonus > 0 && !displayProperties.some((p) => p.startsWith('Mastery'))) {
-        displayProperties.unshift(`Mastery ${formatSigned(masteryBonus)}`);
+    [ab.weaponDieOverride, tpl?.weaponDieOverride, chosenOpt?.weaponDieOverride]
+      .filter(Boolean)
+      .forEach((wdo) => {
+        const targetWeapon = wdo.fromSubChoice ? ab.subChoiceLabel : wdo.weaponName;
+        if (targetWeapon && wdo.die) {
+          dieOverrides.push({
+            weaponName: String(targetWeapon).trim().toLowerCase(),
+            die: String(wdo.die).trim(),
+            source: ab.name,
+          });
+        }
+      });
+
+    getAbilityActiveEffects(ab, ref).forEach((eff) => {
+      if (
+        eff.targetType === 'combat' &&
+        (eff.targetId === 'weaponAttack' || eff.targetId === 'weaponDamage')
+      ) {
+        conditionalWeaponEffects.push({
+          source: ab.name,
+          eff,
+          selfChoiceLabel: ab.subChoiceLabel || '',
+        });
+      }
+    });
+  });
+
+  const combinedItems = [
+    ...virtualWeapons,
+    ...inventory.filter((item) => {
+      const cat = (item.category || '').toLowerCase();
+      return cat === 'weapon' || cat === 'armor' || cat === 'magic item';
+    }),
+  ];
+
+  return combinedItems.map((item) => {
+    const cat = (item.category || '').toLowerCase();
+
+    // 2. Armor & Shields
+    if (cat === 'armor') {
+      const armorMatch = (ref.armor || []).find(
+        (a) => a.name.toLowerCase() === (item.name || '').toLowerCase(),
+      );
+      const properties = Array.isArray(item.properties)
+        ? item.properties
+        : Array.isArray(armorMatch?.properties)
+          ? armorMatch.properties
+          : [];
+
+      const baseAc = item.baseAc ?? armorMatch?.baseAc ?? null;
+      const addsDex = Boolean(item.addsDex ?? armorMatch?.addsDex);
+      const acBonus = Number(item.acBonus ?? armorMatch?.acBonus ?? 0);
+      const magicBonus = Number(item.magicBonus) || 0;
+
+      const specBonuses = getConditionalAcBonuses(item.name, rawData, { mods, systemConfig });
+      const specTotal = specBonuses.reduce((sum, b) => sum + b.value, 0);
+
+      let acDisplay = '';
+      const acLedger = [];
+
+      if (baseAc !== null && baseAc !== undefined) {
+        const total = Number(baseAc) + (addsDex ? dexMod : 0) + magicBonus + specTotal;
+        acDisplay = `${total} AC`;
+        acLedger.push({ source: `${item.name} Base`, value: Number(baseAc) });
+        if (magicBonus !== 0) {
+          acLedger.push({ source: 'Magic Enhancement', value: formatSigned(magicBonus) });
+        }
+        if (addsDex && dexMod !== 0) {
+          acLedger.push({ source: 'DEX Modifier', value: dexMod });
+        }
+        specBonuses.forEach((b) =>
+          acLedger.push({ source: b.source, value: formatSigned(b.value) }),
+        );
+      } else if (acBonus !== 0 || magicBonus !== 0 || specTotal !== 0) {
+        const totalBonus = acBonus + magicBonus + specTotal;
+        acDisplay = `${formatSigned(totalBonus)} AC`;
+        if (acBonus !== 0) {
+          acLedger.push({ source: `${item.name} Base`, value: formatSigned(acBonus) });
+        }
+        if (magicBonus !== 0) {
+          acLedger.push({ source: 'Magic Enhancement', value: formatSigned(magicBonus) });
+        }
+        specBonuses.forEach((b) =>
+          acLedger.push({ source: b.source, value: formatSigned(b.value) }),
+        );
+      } else if (item.acText || armorMatch?.acText) {
+        acDisplay = item.acText || armorMatch.acText;
       }
 
       return {
         ...item,
-        type: weaponType,
-        range,
-        hands,
-        damageType,
-        properties: displayProperties,
-        attackDisplay: signedAttack,
-        attackFormula,
-        attackLedger,
-        damage: damageFormula,
-        damageDisplay: damageFormula,
-        versatileDamage: versatileDamageFormula,
-        versatileDamageDisplay: versatileDamageFormula,
-        damageLedger: [
-          { source: `Base Weapon Die (${oneHandDie})`, value: oneHandDie },
-          ...damageLedger,
-        ],
-        ...(twoHandDie
-          ? {
-              versatileDamageLedger: [
-                {
-                  source: `Base Weapon Die (2H: ${twoHandDie})`,
-                  value: twoHandDie,
-                },
-                ...damageLedger,
-              ],
-            }
-          : {}),
+        isArmor: true,
+        type: baseAc !== null ? 'Body Armor' : 'Shield / Upgrade',
+        properties,
+        acDisplay: acDisplay || 'Armor',
+        acLedger,
       };
+    }
+
+    // 3. Weapons & Magic Items
+    const itemNameLower = String(item.name || '')
+      .trim()
+      .toLowerCase();
+    const propsLower = (Array.isArray(item.properties) ? item.properties : [item.properties || ''])
+      .join(' ')
+      .toLowerCase();
+    const typeLower = String(item.type || item.attackType || '').toLowerCase();
+    const isRangedOnly = typeLower === 'ranged';
+    const isFinesse = propsLower.includes('finesse');
+
+    // Determine governing stat modifier
+    let statMod = strMod;
+    let statLabel = 'STR Modifier';
+    if (isRangedOnly) {
+      statMod = dexMod;
+      statLabel = 'DEX Modifier';
+    } else if (isFinesse && dexMod > strMod) {
+      statMod = dexMod;
+      statLabel = 'DEX Modifier (Finesse)';
+    }
+
+    const magicBonus = Number(item.magicBonus) || 0;
+    const globalAtkBonus = isRangedOnly
+      ? bonuses.rangedAttackBonus || 0
+      : bonuses.meleeAttackBonus || 0;
+    const globalDmgBonus = isRangedOnly
+      ? bonuses.rangedDamageBonus || 0
+      : bonuses.meleeDamageBonus || 0;
+
+    let condAtkBonus = 0;
+    let condDmgBonus = 0;
+    const condAtkLedger = [];
+    const condDmgLedger = [];
+
+    conditionalWeaponEffects.forEach(({ source, eff, selfChoiceLabel }) => {
+      if (!matchesEffectCondition(eff.when, { weaponName: item.name, selfChoiceLabel })) return;
+      const val = evaluateEffectValue(eff, rawData, { mods, systemConfig });
+      if (val === 0) return;
+      if (eff.targetId === 'weaponAttack') {
+        condAtkBonus += val;
+        condAtkLedger.push({ source, value: val });
+      } else if (eff.targetId === 'weaponDamage') {
+        condDmgBonus += val;
+        condDmgLedger.push({ source, value: val });
+      }
     });
+
+    const totalAttackBonus = statMod + magicBonus + globalAtkBonus + condAtkBonus;
+    const totalDamageBonus = magicBonus + globalDmgBonus + condDmgBonus;
+
+    // Apply weaponDieOverride if this weapon matches a chosen override (e.g., Heavy Draw 1d10)
+    const matchedOverride = dieOverrides.find((ov) => itemNameLower.includes(ov.weaponName));
+    const baseDie = matchedOverride ? matchedOverride.die : item.damage || '1d6';
+
+    const attackFormula = `1d20${formatSigned(totalAttackBonus)}`;
+    const attackDisplay = usesModifiers
+      ? totalAttackBonus >= 0
+        ? `+${totalAttackBonus}`
+        : `${totalAttackBonus}`
+      : attackFormula;
+
+    const bonusDamageExtra = item.bonusDamage
+      ? ` + ${item.bonusDamage}${item.bonusDamageType ? ` ${item.bonusDamageType}` : ''}`
+      : '';
+    const resolvedDamage = baseDie
+      ? `${resolveRollFormula(baseDie, rawData, context)}${formatSigned(totalDamageBonus)}${bonusDamageExtra}`
+      : '';
+
+    const resolvedVersatile = item.versatileDamage
+      ? `${resolveRollFormula(item.versatileDamage, rawData, context)}${formatSigned(totalDamageBonus)}${bonusDamageExtra}`
+      : '';
+
+    const attackLedger = [
+      { source: statLabel, value: statMod },
+      ...(magicBonus !== 0
+        ? [{ source: `${item.name} (Magic)`, value: formatSigned(magicBonus) }]
+        : []),
+      ...(isRangedOnly ? bonuses.rangedAttackEntries || [] : bonuses.meleeAttackEntries || []),
+      ...condAtkLedger,
+    ];
+
+    const damageLedger = [
+      ...(baseDie
+        ? [
+            {
+              source: matchedOverride ? `Base Die (${matchedOverride.source})` : 'Weapon Die',
+              value: baseDie,
+            },
+          ]
+        : []),
+      ...(magicBonus !== 0
+        ? [{ source: `${item.name} (Magic)`, value: formatSigned(magicBonus) }]
+        : []),
+      ...(isRangedOnly ? bonuses.rangedDamageEntries || [] : bonuses.meleeDamageEntries || []),
+      ...condDmgLedger,
+      ...(item.bonusDamage
+        ? [
+            {
+              source: item.bonusDamageType ? `Bonus (${item.bonusDamageType})` : 'Bonus Damage',
+              value: item.bonusDamage,
+            },
+          ]
+        : []),
+    ];
+
+    return {
+      ...item,
+      rawDamage: item.damage || '1d6',
+      rawVersatileDamage: item.versatileDamage || '',
+      attackFormula,
+      attackDisplay,
+      damage: resolvedDamage,
+      damageDisplay: resolvedDamage,
+      versatileDamage: resolvedVersatile,
+      versatileDamageDisplay: resolvedVersatile,
+      attackLedger,
+      damageLedger,
+    };
+  });
 };
 
 /**
@@ -1348,78 +1652,104 @@ const extractSpellEffect = (spell, catalogMatch, level) => {
   return { effectFormula: '', effectLabel: '' };
 };
 
+const buildKnownSpellEntry = (tpl, overrides = {}) => ({
+  id: overrides.id || `sp_${tpl.id}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+  catalogId: tpl.id,
+  name: tpl.name,
+  level: Number(tpl.level) || 1,
+  castingTime: tpl.castingTime || '1 Action',
+  range: tpl.range || '',
+  duration: tpl.duration || '',
+  description: tpl.description || '',
+  isPrepared: true,
+  ...overrides,
+});
+
+const matchesSpellClassAndAlignment = (sp, classLower, alignmentLower = '') => {
+  const prereqDesc = sp.prerequisites?.descriptors || {};
+  const allowedClasses = (prereqDesc.class || []).map((c) => c.toLowerCase());
+  if (classLower && !allowedClasses.includes(classLower)) return false;
+
+  const byClass = prereqDesc.alignmentByClass;
+  const classAlignments =
+    byClass && typeof byClass === 'object'
+      ? Object.entries(byClass).find(([k]) => k.toLowerCase() === classLower)?.[1]
+      : null;
+
+  const rawAlignments = classAlignments ?? prereqDesc.alignment ?? [];
+  const allowedAlignments = (Array.isArray(rawAlignments) ? rawAlignments : [rawAlignments]).map(
+    (a) => String(a).toLowerCase(),
+  );
+
+  if (
+    allowedAlignments.length > 0 &&
+    alignmentLower &&
+    !allowedAlignments.includes(alignmentLower)
+  ) {
+    return false;
+  }
+  return true;
+};
+
 export const buildCombatSpells = (rawData, context) => {
   const { mods = {}, systemConfig = {} } = context || {};
   const ref = systemConfig?.referenceData || {};
   const spells = Array.isArray(rawData?.spells) ? rawData.spells : [];
-  const bonuses = calcCombatBonuses(rawData);
+  const bonuses = calcCombatBonuses(rawData, systemConfig);
 
   const charLevel = Math.max(1, Number(rawData?.descriptors?.level) || 1);
   const classDef = findClassDef(ref, rawData?.descriptors?.class);
-  const intMod = mods.int ?? 0;
-  const wisMod = mods.wis ?? 0;
-  const chaMod = mods.cha ?? 0;
+  const defaultCast = getClassCastingStat(classDef, mods);
 
   return spells.map((sp) => {
     const catalogMatch = (ref.spells || []).find(
       (s) => s.id === sp.catalogId || s.name.toLowerCase() === (sp.name || '').toLowerCase(),
     );
 
+    const spellStatOverride = String(sp.castingStat || '')
+      .trim()
+      .toLowerCase();
+    const { label: statLabel, mod: statMod } =
+      spellStatOverride && mods[spellStatOverride] !== undefined
+        ? {
+            statKey: spellStatOverride,
+            label: spellStatOverride.toUpperCase(),
+            mod: Number(mods[spellStatOverride]) || 0,
+          }
+        : defaultCast;
+
     const tier = Number(sp.level ?? catalogMatch?.level ?? 1) || 0;
-    const school = sp.school || catalogMatch?.school || '';
     const castingTime = sp.castingTime || catalogMatch?.castingTime || '1 Action';
     const range = sp.range || catalogMatch?.range || '';
-    const rawCostText = sp.costText || catalogMatch?.costText || '';
-    const rawFormula = sp.rollFormula || catalogMatch?.rollFormula || '1d20+CAST_MOD';
+    const duration = sp.duration || catalogMatch?.duration || '';
+    const dc = sp.dc || (tier > 0 ? `DC ${10 + tier}` : '');
 
-    const costParts = rawCostText
-      .split('•')
-      .map((p) => p.trim())
-      .filter(Boolean);
-    const dcPart = costParts.find((p) => /^DC\s*\d+/i.test(p));
-    const parsedDc = dcPart
-      ? dcPart.match(/DC\s*\d+/i)[0].toUpperCase()
-      : tier > 0
-        ? `DC ${10 + tier}`
-        : '';
-    const parsedDuration = sp.duration || costParts.find((p) => !/^DC\s*\d+/i.test(p)) || '';
-
-    let { label: statLabel, mod: statMod } = getClassCastingStat(classDef, mods);
-    if (rawFormula.includes('WIS_MOD')) {
-      statLabel = 'WIS';
-      statMod = wisMod;
-    } else if (rawFormula.includes('INT_MOD')) {
-      statLabel = 'INT';
-      statMod = intMod;
-    } else if (rawFormula.includes('CHA_MOD')) {
-      statLabel = 'CHA';
-      statMod = chaMod;
-    }
-
+    // Bake 1d20 + caster's effective casting modifier directly into the engine
     const totalCastMod = statMod + bonuses.spellcastBonus;
+    const signedCast = totalCastMod >= 0 ? `+${totalCastMod}` : `${totalCastMod}`;
+    const resolvedCastFormula = sp.rollFormula
+      ? resolveRollFormula(sp.rollFormula, rawData, context)
+      : `1d20${signedCast}`;
+
     const castLedger = [
       { source: `${statLabel} Modifier`, value: statMod },
       ...bonuses.spellcastEntries,
     ];
 
-    const signedCast = formatSigned(totalCastMod);
-    const resolvedCastFormula = `1d20${signedCast}`.replace(/\+\s*-/g, '-');
-
     const hasAdvantage =
       bonuses.advantagedSpellIds.has(sp.catalogId) ||
       bonuses.advantagedSpellIds.has(sp.id) ||
-      /\(ADV\)/i.test(rawCostText);
+      Boolean(sp.hasAdvantage || catalogMatch?.hasAdvantage);
 
     const { effectFormula, effectLabel } = extractSpellEffect(sp, catalogMatch, charLevel);
 
     return {
       ...sp,
       level: tier,
-      school,
       castingTime,
       range,
-      dc: sp.dc || parsedDc,
-      duration: parsedDuration,
+      dc,
+      duration,
       hasAdvantage,
       castDisplay: signedCast,
       rollFormula: resolvedCastFormula,
@@ -1434,15 +1764,28 @@ export const buildCombatSpells = (rawData, context) => {
  * Replaces Shadowdark tokens (STR_MOD, CAST_MOD, MAX(STR_MOD,DEX_MOD), etc.)
  * with live numeric modifiers for DiceTray rolls.
  */
+const evalSafeMath = (expr) => {
+  const cleaned = String(expr || '').replace(/[^0-9+\-*/().\s]/g, '');
+  if (!cleaned.trim() || !/[0-9]/.test(cleaned)) return null;
+  try {
+    // Evaluate simple numeric expressions like "1 + 2" or "(4 / 2)"
+    const val = Function(`"use strict"; return (${cleaned});`)();
+    return Number.isFinite(val) ? val : null;
+  } catch {
+    return null;
+  }
+};
+
 export const resolveRollFormula = (formula, rawData, context = {}) => {
   if (!formula || typeof formula !== 'string') return formula;
   const { mods = {}, systemConfig = {} } = context;
   const ref = systemConfig?.referenceData || {};
   const classDef = findClassDef(ref, rawData?.descriptors?.class);
   const { mod: castMod } = getClassCastingStat(classDef, mods);
+  const level = Math.max(0, Number(rawData?.descriptors?.level ?? 1));
 
   let resolved = formula
-    .replace(/MAX\(\s*STR_MOD\s*,\s*DEX_MOD\s*\)/gi, String(Math.max(mods.str || 0, mods.dex || 0)))
+    .replace(/\bLEVEL\b/g, String(level))
     .replace(/\bCAST_MOD\b/g, String(castMod))
     .replace(/\bSTR_MOD\b/g, String(mods.str || 0))
     .replace(/\bDEX_MOD\b/g, String(mods.dex || 0))
@@ -1451,8 +1794,155 @@ export const resolveRollFormula = (formula, rawData, context = {}) => {
     .replace(/\bWIS_MOD\b/g, String(mods.wis || 0))
     .replace(/\bCHA_MOD\b/g, String(mods.cha || 0));
 
-  resolved = resolved.replace(/\+\s*-/g, '-');
-  return resolved;
+  // Resolve FLOOR(...), CEIL(...), MAX(...), MIN(...) iteratively
+  let prev;
+  do {
+    prev = resolved;
+    resolved = resolved
+      .replace(/FLOOR\(\s*([^()]+)\s*\)/gi, (_, inner) => {
+        const v = evalSafeMath(inner);
+        return v !== null ? String(Math.floor(v)) : inner;
+      })
+      .replace(/CEIL\(\s*([^()]+)\s*\)/gi, (_, inner) => {
+        const v = evalSafeMath(inner);
+        return v !== null ? String(Math.ceil(v)) : inner;
+      })
+      .replace(/MAX\(\s*([^(),]+)\s*,\s*([^(),]+)\s*\)/gi, (_, a, b) => {
+        const va = evalSafeMath(a);
+        const vb = evalSafeMath(b);
+        return va !== null && vb !== null ? String(Math.max(va, vb)) : `${a},${b}`;
+      })
+      .replace(/MIN\(\s*([^(),]+)\s*,\s*([^(),]+)\s*\)/gi, (_, a, b) => {
+        const va = evalSafeMath(a);
+        const vb = evalSafeMath(b);
+        return va !== null && vb !== null ? String(Math.min(va, vb)) : `${a},${b}`;
+      });
+  } while (resolved !== prev);
+
+  // If pure arithmetic (no dice terms), collapse to a single number
+  if (!/d\d+/i.test(resolved)) {
+    const collapsed = evalSafeMath(resolved);
+    if (collapsed !== null) return String(collapsed);
+  }
+
+  // Normalize signs and fold standalone flat modifiers (e.g., "1d20+4+1" -> "1d20+5")
+  const compact = resolved
+    .replace(/\s+/g, '')
+    .replace(/\+\s*-/g, '-')
+    .replace(/-\s*-/g, '+');
+  const terms = compact.match(/[+-]?[^+-]+/g);
+  if (terms && terms.length > 1) {
+    const diceTerms = [];
+    let flatSum = 0;
+
+    terms.forEach((term) => {
+      if (/^[+-]?\d+$/.test(term)) {
+        flatSum += Number(term);
+      } else {
+        diceTerms.push(term);
+      }
+    });
+
+    if (diceTerms.length > 0) {
+      const flatSuffix = flatSum > 0 ? `+${flatSum}` : flatSum < 0 ? `${flatSum}` : '';
+      return `${diceTerms.join('')}${flatSuffix}`;
+    }
+  }
+
+  return compact;
+};
+
+const evaluateEffectValue = (eff, rawData, context = {}) => {
+  if (!eff) return 0;
+  if (eff.formula !== undefined && eff.formula !== null && eff.formula !== '') {
+    const resolved = resolveRollFormula(String(eff.formula), rawData, context);
+    const num = Number(resolved);
+    return Number.isFinite(num) ? num : 0;
+  }
+  return Number(eff.value) || 0;
+};
+
+const matchesEffectCondition = (when, state = {}) => {
+  if (!when || typeof when !== 'object') return true;
+  if (when.unarmored && state.hasBodyArmor) return false;
+  if (when.armored && !state.hasBodyArmor && !state.hasShield) return false;
+  if (when.hasShield && !state.hasShield) return false;
+  if (when.weaponFromSelf) {
+    const target = String(state.selfChoiceLabel || '')
+      .trim()
+      .toLowerCase();
+    const current = String(state.weaponName || '')
+      .trim()
+      .toLowerCase();
+    if (!target || !current || !current.includes(target)) return false;
+  }
+  if (when.weaponName) {
+    const target = String(when.weaponName).trim().toLowerCase();
+    const current = String(state.weaponName || '')
+      .trim()
+      .toLowerCase();
+    if (!current.includes(target)) return false;
+  }
+  return true;
+};
+
+// Collects all active effect objects from abilities AND their chosen subChoice option
+const findAbilityTemplate = (ab, ref = {}) => {
+  if (!ab) return null;
+  const catId = ab.catalogId || ab.id?.replace(/^ab_/, '');
+  const nameLower = String(ab.name || '')
+    .trim()
+    .toLowerCase();
+
+  const matchEntry = (entry) =>
+    Boolean(entry) &&
+    ((catId && (entry.id === catId || entry.talentId === catId)) ||
+      (nameLower &&
+        String(entry.name || '')
+          .trim()
+          .toLowerCase() === nameLower));
+
+  for (const a of ref.abilities || []) {
+    if (matchEntry(a)) return a;
+  }
+  for (const anc of ref.ancestries || []) {
+    for (const tr of anc.traits || []) {
+      if (matchEntry(tr)) return tr;
+    }
+  }
+  for (const cls of ref.classes || []) {
+    for (const ft of cls.features || []) {
+      if (matchEntry(ft)) return ft;
+    }
+    for (const tl of cls.talentTable || []) {
+      if (matchEntry(tl)) return tl;
+    }
+  }
+  for (const p of ref.patrons || []) {
+    for (const bn of p.boonTable || []) {
+      if (matchEntry(bn)) return bn;
+    }
+  }
+  for (const c of ref.corruptionTable || []) {
+    if (matchEntry(c)) return c;
+  }
+  for (const b of ref.blackLotusTable || []) {
+    if (matchEntry(b)) return b;
+  }
+  return null;
+};
+
+const getAbilityActiveEffects = (ab, ref = {}) => {
+  if (!ab || ab.isActive === false) return [];
+  const tpl = findAbilityTemplate(ab, ref);
+  const chosenOpt = ab.subChoice
+    ? (tpl?.subChoice?.options || []).find((o) => o.id === ab.subChoice)
+    : null;
+
+  if (Array.isArray(ab.effects) && ab.effects.length > 0) return ab.effects;
+  if (Array.isArray(chosenOpt?.effects) && chosenOpt.effects.length > 0) return chosenOpt.effects;
+  if (Array.isArray(tpl?.effects) && tpl.effects.length > 0) return tpl.effects;
+  return [];
 };
 
 /**
@@ -1469,115 +1959,393 @@ export const checkVisibility = (condition, rawData, context = {}) => {
   return true;
 };
 
-const parseDailyUsesFromText = (text = '') => {
-  const match = String(text || '').match(/(\d+)\s*\/\s*day/i);
-  return match ? Number(match[1]) : 0;
+export const resolveAbilityMaxUses = (tpl, rawData, context = {}) => {
+  if (!tpl) return 0;
+  if (tpl.usesFormula) {
+    const resolved = resolveRollFormula(String(tpl.usesFormula), rawData, context);
+    const num = Number(resolved);
+    if (Number.isFinite(num)) return Math.max(0, Math.floor(num));
+  }
+  const fixed = Number(tpl.usesPerDay ?? tpl.uses?.max ?? 0);
+  return Number.isFinite(fixed) && fixed > 0 ? Math.floor(fixed) : 0;
 };
 
-const resolveAbilityMaxUses = (
-  ability,
-  template,
-  allAbilities = [],
-  rawData = {},
-  context = {},
-) => {
-  // 1. Explicit numeric override stored directly on the character's ability
+export const getAbilityUnlockLevel = (ab, allAbilities = []) => {
   if (
-    ability?.uses &&
-    typeof ability.uses === 'object' &&
-    Number(ability.uses.max) > 0 &&
-    !ability.catalogId
+    ab?.grantedAtLevel !== undefined &&
+    ab?.grantedAtLevel !== null &&
+    ab?.grantedAtLevel !== ''
   ) {
-    return Math.max(1, Math.floor(Number(ability.uses.max)));
+    const n = Number(ab.grantedAtLevel);
+    if (Number.isFinite(n)) return n;
   }
 
-  let baseMax = 0;
+  const slotKey = String(ab?.slotKey || '');
 
-  if (typeof template?.usesPerDay === 'number' && template.usesPerDay > 0) {
-    baseMax = template.usesPerDay;
-  } else if (template?.usesFormula) {
-    const formulaStr = String(template.usesFormula);
-    const maxMatch = formulaStr.match(/^MAX\(\s*(\d+)\s*,\s*([A-Z_]+)\s*\)$/i);
-    if (maxMatch) {
-      const floorVal = Number(maxMatch[1]) || 1;
-      const resolvedToken = Number(resolveRollFormula(maxMatch[2], rawData, context)) || 0;
-      baseMax = Math.max(floorVal, resolvedToken);
-    } else {
-      baseMax = Math.max(1, Number(resolveRollFormula(formulaStr, rawData, context)) || 0);
+  // Bonus talent slots (e.g. "bonus_talent_ab_tal_paladin_12_paragon_...") inherit parent's level
+  if (slotKey.startsWith('bonus_talent_')) {
+    const parentId = slotKey.replace('bonus_talent_', '');
+    const parent = allAbilities.find((other) => other.id === parentId);
+    if (parent && parent.id !== ab.id) {
+      return getAbilityUnlockLevel(parent, allAbilities);
     }
-  } else {
-    baseMax =
-      parseDailyUsesFromText(ability?.costText || template?.costText) ||
-      parseDailyUsesFromText(ability?.description || template?.description);
   }
 
-  if (baseMax <= 0) return 0;
+  // Sub-table slots (e.g. "ab_tal_..._sub_0") inherit parent's level
+  const subMatch = slotKey.match(/^(ab_.+)_sub_\d+$/);
+  if (subMatch) {
+    const parent = allAbilities.find((other) => other.id === subMatch[1]);
+    if (parent && parent.id !== ab.id) {
+      return getAbilityUnlockLevel(parent, allAbilities);
+    }
+  }
 
-  // 2. Add +1/day bonuses from owned class talents (e.g., +1 Parry/day, +1 Charge/day)
-  const targetCatId = ability?.catalogId || ability?.id?.replace(/^ab_/, '');
-  let bonusUses = 0;
+  // Matches slot keys like "lvl_1_talent_0", "lvl_7_patron_boon", "talent_3", etc.
+  const explicitLvlMatch = slotKey.match(/^lvl_(\d+)_/i);
+  if (explicitLvlMatch) return Number(explicitLvlMatch[1]);
 
-  allAbilities.forEach((other) => {
-    if (other.isActive === false) return;
-    const otherCatId = other.catalogId || other.id?.replace(/^ab_/, '');
-    const rule = DAILY_BONUS_TALENT_MAP[otherCatId];
-    if (!rule || rule.targetId !== targetCatId) return;
-    if (rule.requiredSubChoice && other.subChoice !== rule.requiredSubChoice) return;
-    bonusUses += Number(rule.add) || 1;
+  const lvlMatch = slotKey.match(/(?:^|[_-])(\d{1,2})(?:$|[_-])/);
+  if (lvlMatch) return Number(lvlMatch[1]);
+
+  return 0;
+};
+
+export const filterActiveAbilities = (rawData) => {
+  const level = Math.max(0, Number(rawData?.descriptors?.level ?? 1));
+  const rawAbilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
+  return rawAbilities.filter((ab) => getAbilityUnlockLevel(ab, rawAbilities) <= level);
+};
+
+export const getMaxSpellTierAtLevel = (classDef, level) => {
+  const lvl = Math.max(0, Number(level ?? 1));
+  const table = classDef?.knownSpellsByLevel;
+  if (!table || lvl < 1) return 0;
+
+  const row = table[String(lvl)];
+  if (!Array.isArray(row)) return 0;
+
+  let highestUnlocked = 0;
+  row.forEach((count, idx) => {
+    if (Number(count) > 0) highestUnlocked = idx + 1;
   });
-
-  return Math.max(1, baseMax + bonusUses);
+  return highestUnlocked;
 };
 
 export const buildAbilitiesList = (rawData, context = {}) => {
-  const { systemConfig = {} } = context;
+  const { mods = {}, systemConfig = {} } = context;
   const ref = systemConfig?.referenceData || {};
-  const existingAbilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
+  const level = Math.max(0, Number(rawData?.descriptors?.level ?? 1));
+  const rawAbilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
+  const abilities = rawAbilities.filter((ab) => getAbilityUnlockLevel(ab, rawAbilities) <= level);
+  const classDef = findClassDef(ref, rawData?.descriptors?.class);
+  const { label: castLabel, mod: castMod } = getClassCastingStat(classDef, mods);
+  const halfLevel = Math.floor(level / 2);
 
-  const templateMap = new Map();
-  (ref.abilities || []).forEach((a) => templateMap.set(a.id, a));
-  (ref.ancestries || []).forEach((anc) => {
-    (anc.traits || []).forEach((tr) => templateMap.set(tr.id, tr));
-  });
-  (ref.classes || []).forEach((cls) => {
-    (cls.features || []).forEach((ft) => templateMap.set(ft.id, ft));
-    (cls.talentTable || []).forEach((tl) => {
-      const id = tl.talentId || tl.id;
-      if (id) templateMap.set(id, tl);
-    });
-  });
-  (ref.corruptionTable || []).forEach((c) => templateMap.set(c.id, c));
-  (ref.blackLotusTable || []).forEach((b) => templateMap.set(b.id, b));
-  (ref.patrons || []).forEach((p) => {
-    (p.boonTable || []).forEach((bn) => templateMap.set(bn.id, bn));
+  // Delver
+  const keenScavengerCount = Math.min(
+    2,
+    abilities.filter(
+      (ab) =>
+        ab.isActive !== false &&
+        (ab.catalogId || ab.id?.replace(/^ab_/, '')) === 'tal_delver_10_11_scavenger',
+    ).length,
+  );
+  const scavengerRange = `${Math.max(3, 5 - keenScavengerCount)}–6`;
+  const trustyBonus = 1 + halfLevel;
+
+  // St. Ydris Knight
+  const darkConduitCount = abilities.filter(
+    (ab) =>
+      ab.isActive !== false &&
+      (ab.catalogId || ab.id?.replace(/^ab_/, '')) === 'tal_kydris_2_possession',
+  ).length;
+  const demonicPossessionBonus = 1 + halfLevel + darkConduitCount;
+
+  // Pit Fighter
+  const crowdPleaserCount = abilities.filter(
+    (ab) =>
+      ab.isActive !== false &&
+      (ab.catalogId || ab.id?.replace(/^ab_/, '')) === 'tal_pf_10_11_flourish',
+  ).length;
+  const flourishFormula = `${1 + crowdPleaserCount}d6`;
+
+  // Sea Wolf
+  const hasDuality = abilities.some(
+    (ab) =>
+      ab.isActive !== false &&
+      (ab.catalogId || ab.id?.replace(/^ab_/, '')) === 'tal_sw_10_11_duality',
+  );
+
+  // Seer
+  const threadsOfFateCount = abilities.filter(
+    (ab) =>
+      ab.isActive !== false &&
+      (ab.catalogId || ab.id?.replace(/^ab_/, '')) === 'tal_seer_10_11_destined',
+  ).length;
+  const destinedDieSteps = ['1d6', '1d8', '1d10', '1d12'];
+  const destinedFormula =
+    destinedDieSteps[Math.min(destinedDieSteps.length - 1, threadsOfFateCount)];
+
+  // Ranger
+  const herbalistAdvIds = new Set();
+  const herbalistAdvNames = [];
+  abilities.forEach((ab) => {
+    if (ab.isActive === false) return;
+    const id = ab.catalogId || ab.id?.replace(/^ab_/, '');
+    if (id === 'tal_ranger_10_11_herbalism' && ab.subChoice) {
+      if (!herbalistAdvIds.has(ab.subChoice)) {
+        herbalistAdvIds.add(ab.subChoice);
+        const cleanName = String(ab.subChoiceLabel || ab.subChoice).replace(/\s*\(DC\s*\d+\)/i, '');
+        herbalistAdvNames.push(cleanName);
+      }
+    }
   });
 
-  return existingAbilities.map((ab) => {
-    const originBadge = formatLedgerSource(ab);
+  // Thief
+  const lethalBackstabCount = abilities.filter(
+    (ab) =>
+      ab.isActive !== false &&
+      (ab.catalogId || ab.id?.replace(/^ab_/, '')) === 'tal_thief_3_5_backstab',
+  ).length;
+  const backstabDiceCount = 1 + halfLevel + lethalBackstabCount;
+  const equippedWeapon = (rawData?.inventory || []).find(
+    (item) => item?.equipped && item?.damage && /d\d+/i.test(String(item.damage)),
+  );
+  const backstabDieSides = String(equippedWeapon?.damage || '').match(/d(\d+)/i)?.[1] || '6';
+  const backstabFormula = `${backstabDiceCount}d${backstabDieSides}`;
+
+  // 1. Aggregate cross-ability modifiers (abilityMod) from active talents/sub-choices
+  const modMap = new Map();
+  abilities.forEach((ab) => {
+    if (ab.isActive === false) return;
+    const tpl = findAbilityTemplate(ab, ref);
+    const chosenOpt = ab.subChoice
+      ? (tpl?.subChoice?.options || []).find((o) => o.id === ab.subChoice)
+      : null;
+
+    const activeMod = ab.abilityMod || chosenOpt?.abilityMod || tpl?.abilityMod;
+    if (activeMod && activeMod.targetAbilityId) {
+      const cur = modMap.get(activeMod.targetAbilityId) || {
+        usesBonus: 0,
+        rollBonus: 0,
+        rollEntries: [],
+        extraDice: [],
+      };
+      cur.usesBonus += Number(activeMod.usesBonus) || 0;
+      const rBonus = Number(activeMod.rollBonus) || 0;
+      if (rBonus !== 0) {
+        cur.rollBonus += rBonus;
+        cur.rollEntries.push({
+          source: formatLedgerSource(ab),
+          value: rBonus > 0 ? `+${rBonus}` : `${rBonus}`,
+        });
+      }
+      if (activeMod.extraDice) cur.extraDice.push(String(activeMod.extraDice));
+      modMap.set(activeMod.targetAbilityId, cur);
+    }
+  });
+
+  const tokenMap = {
+    CAST_MOD: [`${castLabel} Modifier`, castMod],
+    STR_MOD: ['STR Modifier', Number(mods.str) || 0],
+    DEX_MOD: ['DEX Modifier', Number(mods.dex) || 0],
+    CON_MOD: ['CON Modifier', Number(mods.con) || 0],
+    INT_MOD: ['INT Modifier', Number(mods.int) || 0],
+    WIS_MOD: ['WIS Modifier', Number(mods.wis) || 0],
+    CHA_MOD: ['CHA Modifier', Number(mods.cha) || 0],
+  };
+
+  // Pre-count stackable copies per catalogId so primary never clamps current prematurely
+  const stackCountByCatId = new Map();
+  abilities.forEach((ab) => {
     const catId = ab.catalogId || ab.id?.replace(/^ab_/, '');
-    const tpl = templateMap.get(catId) || null;
-    const maxUses = resolveAbilityMaxUses(ab, tpl, existingAbilities, rawData, context);
-
-    if (maxUses <= 0) return ab;
-
-    const rawCurrent =
-      ab.uses && typeof ab.uses === 'object' && ab.uses.current !== undefined
-        ? Number(ab.uses.current)
-        : ab.isActive === false
-          ? 0
-          : maxUses;
-
-    const clampedCurrent = Math.min(maxUses, Math.max(0, rawCurrent));
-
-    return {
-      ...ab,
-      originBadge,
-      uses: {
-        current: clampedCurrent,
-        max: maxUses,
-      },
-    };
+    const tpl = findAbilityTemplate(ab, ref) || ab;
+    const baseMaxUses = resolveAbilityMaxUses(tpl, rawData, context);
+    const canStack =
+      Boolean(catId) &&
+      baseMaxUses > 0 &&
+      !(ab.rerollIfDuplicate || tpl.rerollIfDuplicate) &&
+      tpl.stackUsesOnDuplicate !== false &&
+      ab.stackUsesOnDuplicate !== false;
+    if (canStack) {
+      stackCountByCatId.set(catId, (stackCountByCatId.get(catId) || 0) + 1);
+    }
   });
+
+  // 2. Hydrate abilities and collapse duplicate daily-use talents into stacked uses
+  const seenStackableByCatId = new Map();
+  const output = [];
+
+  abilities.forEach((ab) => {
+    const catId = ab.catalogId || ab.id?.replace(/^ab_/, '');
+    const tpl = findAbilityTemplate(ab, ref) || ab;
+    const mod = modMap.get(catId) || {
+      usesBonus: 0,
+      rollBonus: 0,
+      rollEntries: [],
+      extraDice: [],
+    };
+
+    const baseMaxUses = resolveAbilityMaxUses(tpl, rawData, context);
+    const canStackUses =
+      Boolean(catId) &&
+      baseMaxUses > 0 &&
+      !(ab.rerollIfDuplicate || tpl.rerollIfDuplicate) &&
+      tpl.stackUsesOnDuplicate !== false &&
+      ab.stackUsesOnDuplicate !== false;
+
+    const stackCount = canStackUses ? stackCountByCatId.get(catId) || 1 : 1;
+    const totalMaxUses = baseMaxUses > 0 ? baseMaxUses * stackCount + mod.usesBonus : 0;
+
+    if (canStackUses && seenStackableByCatId.has(catId)) {
+      const primary = seenStackableByCatId.get(catId);
+      const nextSeen = primary._seenCount + 1;
+      const savedPrimaryMax = primary._savedMaxUses;
+      const maxAtThisCopy = baseMaxUses * nextSeen + mod.usesBonus;
+
+      // Only add uses for newly added copies not yet reflected in primary's saved max
+      if (maxAtThisCopy > savedPrimaryMax) {
+        const addedCur =
+          ab.uses?.current !== undefined
+            ? Math.min(baseMaxUses, Math.max(0, Number(ab.uses.current)))
+            : baseMaxUses;
+        const prevCur = primary.uses?.current !== undefined ? Number(primary.uses.current) : 0;
+        primary.uses = {
+          ...(primary.uses || {}),
+          max: totalMaxUses,
+          current: Math.min(totalMaxUses, Math.max(0, prevCur + addedCur)),
+        };
+      }
+
+      primary._seenCount = nextSeen;
+      primary.stackCount = stackCount;
+      primary.costText = `${totalMaxUses}/Day`;
+      return;
+    }
+
+    let nextUses = ab.uses;
+    if (totalMaxUses > 0) {
+      const prevCur = ab.uses?.current;
+      const cur =
+        prevCur === undefined || prevCur === null
+          ? totalMaxUses
+          : Math.min(totalMaxUses, Math.max(0, Number(prevCur)));
+      nextUses = { ...(ab.uses || {}), current: cur, max: totalMaxUses };
+    }
+
+    const isScavenger = catId === 'feat_delver_scavenger';
+    const isDemonicPossession = catId === 'feat_kydris_possession';
+    const isHawkEye = catId === 'feat_ka_hawk_eye';
+    const isTrustyGear = catId === 'feat_delver_trusty_gear' || catId === 'tal_delver_2_slots_gear';
+
+    const extraEffectChips = [];
+    if (isDemonicPossession) {
+      extraEffectChips.push(`+${demonicPossessionBonus} Atk & Dmg (3 Rounds)`);
+    }
+    if (isHawkEye) {
+      extraEffectChips.push(`+${1 + halfLevel} Ranged Atk & Dmg`);
+    }
+    if (isTrustyGear) {
+      extraEffectChips.push(`+${trustyBonus} Checks / Attacks`);
+    }
+    if (catId === 'feat_sw_old_gods' && hasDuality) {
+      extraEffectChips.push('Duality: Choose 2/Day');
+    }
+
+    const referenceTableHeaders = ab.referenceTableHeaders || tpl.referenceTableHeaders || null;
+    let referenceTable = Array.isArray(tpl.referenceTable) ? tpl.referenceTable : null;
+    if (catId === 'feat_ranger_herbalism' && referenceTable) {
+      referenceTable = referenceTable.map((row) => ({
+        ...row,
+        hasAdvantage: herbalistAdvIds.has(row.id),
+      }));
+      if (herbalistAdvNames.length > 0) {
+        extraEffectChips.push(`ADV: ${herbalistAdvNames.join(', ')}`);
+      }
+    }
+
+    const resolvedCostText = isScavenger
+      ? `${scavengerRange} on d6`
+      : isDemonicPossession
+        ? `${totalMaxUses || 3}/Day`
+        : totalMaxUses > 0 && !ab.costText
+          ? `${totalMaxUses}/Day`
+          : ab.costText || tpl.costText || '';
+
+    const resolvedDescription =
+      isScavenger && keenScavengerCount > 0
+        ? `When you expend the last of a consumable item you've carried since your last rest, roll a d6. On a ${scavengerRange}, you regain one use of that item.`
+        : ab.description || tpl.description || '';
+
+    const rollLabel = isScavenger ? `${scavengerRange} on d6` : '';
+
+    // Prefer template formula if it still has tokens (e.g. "1d20+CHA_MOD") so we can itemize them
+    const rawFormula =
+      tpl.rollFormula && /_MOD\b/.test(tpl.rollFormula)
+        ? tpl.rollFormula
+        : ab.rollFormula || tpl.rollFormula || '';
+
+    const ledger = [];
+    let formulaWithMods = rawFormula;
+
+    if (rawFormula) {
+      Object.entries(tokenMap).forEach(([token, [label, val]]) => {
+        if (new RegExp(`\\b${token}\\b`).test(rawFormula)) {
+          ledger.push({
+            source: label,
+            value: val >= 0 ? `+${val}` : `${val}`,
+          });
+        }
+      });
+
+      if (mod.rollBonus !== 0) {
+        formulaWithMods = `${rawFormula}${mod.rollBonus > 0 ? `+${mod.rollBonus}` : mod.rollBonus}`;
+        ledger.push(...mod.rollEntries);
+      }
+    }
+
+    let resolvedRollFormula = formulaWithMods
+      ? resolveRollFormula(formulaWithMods, rawData, context)
+      : '';
+
+    if (catId === 'feat_pf_flourish') {
+      resolvedRollFormula = flourishFormula;
+      extraEffectChips.push(`Heal ${flourishFormula} HP`);
+    }
+    if (catId === 'feat_seer_destined') {
+      resolvedRollFormula = destinedFormula;
+      extraEffectChips.push(`+${destinedFormula} on Luck Token`);
+    }
+    if (catId === 'feat_thief_backstab') {
+      resolvedRollFormula = backstabFormula;
+      extraEffectChips.push(`+${backstabFormula} Dmg (Unaware)`);
+    }
+
+    const entry = {
+      ...ab,
+      originBadge: formatAbilityOrigin(ab, tpl),
+      ...(nextUses ? { uses: nextUses } : {}),
+      ...(resolvedRollFormula ? { rollFormula: resolvedRollFormula } : {}),
+      ...(rollLabel ? { rollLabel } : {}),
+      ...(extraEffectChips.length > 0 ? { extraEffectChips } : {}),
+      ...(ledger.length > 0 ? { rollLedger: ledger } : {}),
+      ...(resolvedCostText ? { costText: resolvedCostText } : {}),
+      ...(resolvedDescription ? { description: resolvedDescription } : {}),
+      ...(referenceTable ? { referenceTable } : {}),
+      ...(referenceTableHeaders ? { referenceTableHeaders } : {}),
+    };
+
+    if (canStackUses) {
+      entry.stackCount = stackCount;
+      entry._seenCount = 1;
+      entry._savedMaxUses = Number(ab.uses?.max) || 0;
+      seenStackableByCatId.set(catId, entry);
+    }
+
+    output.push(entry);
+  });
+
+  return output;
 };
 
 /**
@@ -1678,24 +2446,17 @@ export const syncForcedSpells = (rawData, systemConfig, { clearClassSpells = fal
   const grantedSpells = forcedIds
     .map((spellId) => spellCatalog.find((s) => s.id === spellId))
     .filter(Boolean)
-    .map((tpl) => ({
-      id: `sp_${tpl.id}_innate`,
-      catalogId: tpl.id,
-      name: tpl.name,
-      level: tpl.level ?? 1,
-      school: tpl.school || classDef?.name || '',
-      castingTime: tpl.castingTime || '1 Action',
-      range: tpl.range || 'Near',
-      costText: tpl.costText || '',
-      rollFormula: tpl.rollFormula || '1d20+CAST_MOD',
-      description: tpl.description || '',
-      isPrepared: true,
-      isForced: true,
-    }));
+    .map((tpl) =>
+      buildKnownSpellEntry(tpl, {
+        id: `sp_${tpl.id}_innate`,
+        level: tpl.level ?? 1,
+        range: tpl.range || 'Near',
+        isForced: true,
+      }),
+    );
 
   return [...grantedSpells, ...preservedSpells];
 };
-
 const matchesRollRange = (rangeExpr, rollTotal) => {
   if (rangeExpr === undefined || rangeExpr === null) return false;
   const parts = String(rangeExpr)
@@ -1740,6 +2501,14 @@ const resolveTalentEntry = (row, classDef, ref = {}) => {
     rollFormula: row.rollFormula || catalogMatch?.rollFormula || '',
     description: resolvedDescription,
     subChoice: row.subChoice || catalogMatch?.subChoice || null,
+    ...(row.rerollIfDuplicate || catalogMatch?.rerollIfDuplicate
+      ? { rerollIfDuplicate: true }
+      : {}),
+    ...(row.maxCopies || catalogMatch?.maxCopies
+      ? { maxCopies: Number(row.maxCopies ?? catalogMatch.maxCopies) }
+      : {}),
+    ...(row.grantsTalentSlot || catalogMatch?.grantsTalentSlot ? { grantsTalentSlot: true } : {}),
+    ...(row.effects ? { effects: row.effects } : {}),
   };
 };
 
@@ -1793,11 +2562,20 @@ const resolveConfigSubChoice = (ability, ancestryDef, classDef, rawData, systemC
   if (!subCfg) return null;
 
   const ownedSpells = Array.isArray(rawData?.spells) ? rawData.spells : [];
+  const charLevel = Math.max(1, Number(rawData?.descriptors?.level) || 1);
+  const unlockLevel = getAbilityUnlockLevel(ability, rawData?.abilities || []);
+  const effectiveLevel = unlockLevel > 0 ? Math.min(unlockLevel, charLevel) : charLevel;
 
   if (subCfg.sourcePool === 'knownSpells') {
+    const knownTierCap = getMaxSpellTierAtLevel(classDef, effectiveLevel);
+    const eligibleSpells =
+      knownTierCap > 0
+        ? ownedSpells.filter((sp) => (Number(sp.level) || 1) <= knownTierCap)
+        : ownedSpells;
+
     return {
       prompt: subCfg.prompt,
-      options: ownedSpells.map((sp) => ({
+      options: eligibleSpells.map((sp) => ({
         id: sp.id,
         label: sp.name,
         detail: `Tier ${sp.level} • ${sp.description || ''}`.trim(),
@@ -1806,33 +2584,53 @@ const resolveConfigSubChoice = (ability, ancestryDef, classDef, rawData, systemC
   }
 
   if (subCfg.sourcePool === 'availableClassSpells') {
-    const ownedSpells = Array.isArray(rawData?.spells) ? rawData.spells : [];
-    const targetClassLower = String(subCfg.spellClass || classDef?.name || '').toLowerCase();
-    const maxTier = Math.max(1, Math.floor((Number(rawData?.descriptors?.level) || 1) / 2));
+    const anyClass = Boolean(subCfg.anyClass);
+    const targetClassName = String(subCfg.spellClass || classDef?.name || '').trim();
+    const targetClassLower = targetClassName.toLowerCase();
+    const targetClassDef = targetClassName ? findClassDef(ref, targetClassName) : classDef;
+    const alignmentLower = String(rawData?.descriptors?.alignment || '')
+      .trim()
+      .toLowerCase();
+
+    // Highest spell tier unlocked at the talent's effectiveLevel (min. 1)
+    let tierCap = null;
+    if (subCfg.maxTier) {
+      tierCap = Number(subCfg.maxTier);
+    } else if (subCfg.halfLevelTier) {
+      const knownCap = getMaxSpellTierAtLevel(targetClassDef, effectiveLevel);
+      const halfCap = Math.max(1, Math.floor(effectiveLevel / 2));
+      tierCap = knownCap > 0 ? Math.min(knownCap, halfCap) : halfCap;
+    } else if (!anyClass && targetClassDef?.knownSpellsByLevel) {
+      tierCap = Math.max(1, getMaxSpellTierAtLevel(targetClassDef, effectiveLevel));
+    }
+
     const options = (ref.spells || [])
       .filter((sp) => {
-        if (subCfg.maxTier && Number(sp.level) > subCfg.maxTier) return false;
-        if (subCfg.halfLevelTier && Number(sp.level) > maxTier) return false;
-        if (
-          targetClassLower &&
-          !(sp.prerequisites?.descriptors?.class || [])
-            .map((c) => c.toLowerCase())
-            .includes(targetClassLower)
-        ) {
+        if (tierCap !== null && Number(sp.level) > tierCap) return false;
+        if (!anyClass && !matchesSpellClassAndAlignment(sp, targetClassLower, alignmentLower)) {
           return false;
         }
         return !ownedSpells.some((owned) => (owned.catalogId || owned.name) === (sp.id || sp.name));
       })
-      .map((sp) => ({
-        id: sp.id,
-        spellId: sp.id,
-        label: `[Tier ${sp.level}] ${sp.name}`,
-        detail: sp.description || '',
-      }));
+      .sort((a, b) =>
+        String(a.name || '').localeCompare(String(b.name || ''), undefined, {
+          sensitivity: 'base',
+        }),
+      )
+      .map((sp) => {
+        const spellClasses = sp.prerequisites?.descriptors?.class || [];
+        return {
+          id: sp.id,
+          spellId: sp.id,
+          label: `[Tier ${sp.level}] ${sp.name}`,
+          detail: [spellClasses.length > 0 ? spellClasses.join(' / ') : '', sp.description || '']
+            .filter(Boolean)
+            .join(' • '),
+        };
+      });
 
     return { prompt: subCfg.prompt, options };
   }
-
   if (subCfg.sourcePool === 'weapons') {
     return {
       prompt: subCfg.prompt,
@@ -1841,6 +2639,193 @@ const resolveConfigSubChoice = (ability, ancestryDef, classDef, rawData, systemC
         label: w.name,
         detail: `${w.damage || ''} ${w.damageType || ''} (${w.range || 'Close'})`.trim(),
       })),
+    };
+  }
+
+  if (subCfg.sourcePool === 'weaponsAndArmor') {
+    return {
+      prompt: subCfg.prompt,
+      options: [
+        ...(ref.weapons || []).map((w) => ({
+          id: w.id,
+          label: w.name,
+          detail: `Weapon — ${w.damage || ''} (${w.range || 'Close'})`.trim(),
+        })),
+        ...(ref.armor || []).map((a) => ({
+          id: a.id,
+          label: a.name,
+          detail: `Armor — Base AC ${a.baseAc ?? `+${a.acBonus || 0}`}`,
+        })),
+      ],
+    };
+  }
+
+  if (subCfg.sourcePool === 'allowedWeapons') {
+    const profSummary = calcEquipmentProficiencies(rawData, systemConfig);
+    const allowedText = String(profSummary?.allowed_weapons?.value || '').toLowerCase();
+    const allowAllWeapons = allowedText === 'all weapons';
+    const allowedList = allowedText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const allowedWeapons = (ref.weapons || []).filter((w) => {
+      if (allowAllWeapons) return true;
+      const wName = String(w.name || '').toLowerCase();
+      return allowedList.some((allowed) => wName === allowed || wName.includes(allowed));
+    });
+
+    return {
+      prompt: subCfg.prompt,
+      options: allowedWeapons.map((w) => ({
+        id: w.id,
+        label: w.name,
+        detail: `${w.damage || ''} ${w.damageType || ''} (${w.range || 'Close'})`.trim(),
+      })),
+    };
+  }
+
+  if (subCfg.sourcePool === 'allowedWeaponsAndGear') {
+    const profSummary = calcEquipmentProficiencies(rawData, systemConfig);
+    const allowedText = String(profSummary?.allowed_weapons?.value || '').toLowerCase();
+    const allowAllWeapons = allowedText === 'all weapons';
+    const allowedList = allowedText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const allowedWeapons = (ref.weapons || []).filter((w) => {
+      if (allowAllWeapons) return true;
+      const wName = String(w.name || '').toLowerCase();
+      return allowedList.some((allowed) => wName === allowed || wName.includes(allowed));
+    });
+
+    const gearItems = (ref.items || ref.gear || []).filter(
+      (g) => (g.category || '').toLowerCase() === 'adventuring gear',
+    );
+
+    return {
+      prompt: subCfg.prompt,
+      options: [
+        ...allowedWeapons.map((w) => ({
+          id: w.id,
+          label: w.name,
+          detail: `Weapon — ${w.damage || ''} ${w.damageType || ''} (${w.range || 'Close'})`.trim(),
+        })),
+        ...gearItems.map((g) => ({
+          id: g.id,
+          label: g.name,
+          detail: `Gear — ${g.description || g.category || 'Adventuring Gear'}`,
+        })),
+      ],
+    };
+  }
+
+  if (subCfg.sourcePool === 'allowedArmor') {
+    const profSummary = calcEquipmentProficiencies(rawData, systemConfig);
+    const allowedText = String(profSummary?.allowed_armor?.value || '').toLowerCase();
+    const allowAllArmor = allowedText.includes('all armor');
+    const allowedList = allowedText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const allowedArmors = (ref.armor || []).filter((a) => {
+      const aName = String(a.name || '').toLowerCase();
+      if (aName.includes('mithral')) return false;
+      if (allowAllArmor) return true;
+      const aCat = String(a.category || '').toLowerCase();
+      return allowedList.some(
+        (allowed) =>
+          aName === allowed ||
+          aName.includes(allowed) ||
+          (allowed === 'shields' && aCat === 'shield'),
+      );
+    });
+
+    return {
+      prompt: subCfg.prompt,
+      options: allowedArmors
+        .sort((a, b) =>
+          String(a.name || '').localeCompare(String(b.name || ''), undefined, {
+            sensitivity: 'base',
+          }),
+        )
+        .map((a) => ({
+          id: a.id,
+          label: a.name,
+          detail:
+            a.category === 'Shield'
+              ? `Grants AC bonus when wielding ${a.name} (+${a.acBonus || 2} AC base).`
+              : `Grants AC bonus when wearing ${a.name} (AC ${a.baseAc ?? 10}${a.addsDex ? ' + DEX' : ''}).`,
+        })),
+    };
+  }
+
+  if (subCfg.sourcePool === 'unproficientEquipment') {
+    const ownedAbilities = Array.isArray(rawData?.abilities) ? rawData.abilities : [];
+    const allowedWeapons = new Set(
+      (classDef?.weaponsAllowed || []).map((w) => String(w).trim().toLowerCase()),
+    );
+    const allowedArmor = new Set(
+      (classDef?.armorAllowed || []).map((a) => String(a).trim().toLowerCase()),
+    );
+
+    // Include any weapon/armor proficiencies already granted by prior abilities
+    ownedAbilities.forEach((ab) => {
+      if (ab.isActive === false) return;
+      (Array.isArray(ab.grantsWeapons) ? ab.grantsWeapons : []).forEach((w) =>
+        allowedWeapons.add(String(w).trim().toLowerCase()),
+      );
+      (Array.isArray(ab.grantsArmor) ? ab.grantsArmor : []).forEach((a) =>
+        allowedArmor.add(String(a).trim().toLowerCase()),
+      );
+    });
+
+    const hasAllWeapons = [...allowedWeapons].some((w) => w.includes('all'));
+    const hasAllArmor = [...allowedArmor].some((a) => a.includes('all'));
+
+    const weaponOptions = hasAllWeapons
+      ? []
+      : (ref.weapons || [])
+          .filter(
+            (w) =>
+              !allowedWeapons.has(
+                String(w.name || '')
+                  .trim()
+                  .toLowerCase(),
+              ),
+          )
+          .map((w) => ({
+            id: w.id,
+            label: `${w.name} (Weapon)`,
+            detail: `${w.damage || ''} ${w.damageType || ''} (${w.range || 'Close'})`.trim(),
+            grantsWeapons: [w.name],
+          }));
+
+    const armorOptions = hasAllArmor
+      ? []
+      : (ref.armor || [])
+          .filter(
+            (a) =>
+              !allowedArmor.has(
+                String(a.name || '')
+                  .trim()
+                  .toLowerCase(),
+              ),
+          )
+          .map((a) => ({
+            id: a.id,
+            label: `${a.name} (Armor)`,
+            detail: a.acText || (a.baseAc ? `AC ${a.baseAc}` : 'Armor'),
+            grantsArmor: [a.name],
+          }));
+
+    return {
+      prompt: subCfg.prompt,
+      options: [...armorOptions, ...weaponOptions].sort((a, b) =>
+        a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }),
+      ),
     };
   }
 
@@ -1929,12 +2914,33 @@ export const rerollClassTalents = (rawData, systemConfig) => {
   return [...nonClassTalents, ...newlyRolledTalents];
 };
 
-const hasDuplicateAbility = (abilities = [], candidateId, excludeAbilityId = null) => {
-  if (!candidateId) return false;
-  return abilities.some(
-    (ab) =>
-      ab.id !== excludeAbilityId && (ab.catalogId || ab.id?.replace(/^ab_/, '')) === candidateId,
-  );
+const hasDuplicateAbility = (
+  abilities = [],
+  candidateId,
+  candidateName = '',
+  excludeAbilityId = null,
+  maxAllowedCopies = 1,
+) => {
+  const normId = String(candidateId || '')
+    .trim()
+    .toLowerCase();
+  const normName = String(candidateName || '')
+    .trim()
+    .toLowerCase();
+  if (!normId && !normName) return false;
+
+  const existingCount = abilities.filter((ab) => {
+    if (excludeAbilityId && ab.id === excludeAbilityId) return false;
+    const abCatId = String(ab.catalogId || ab.id?.replace(/^ab_/, '') || '')
+      .trim()
+      .toLowerCase();
+    const abName = String(ab.name || '')
+      .trim()
+      .toLowerCase();
+    return (normId && abCatId === normId) || (normName && abName === normName);
+  }).length;
+
+  return existingCount >= Math.max(1, Number(maxAllowedCopies) || 1);
 };
 
 export const createCompanionFromTemplate = (template, overrides = {}, context = {}) => {
@@ -2056,8 +3062,13 @@ export const buildCompanions = (rawData, context = {}) => {
     const baseSlots = Math.max(0, Number(comp.gearSlots) || 0);
     const maxGearSlots = baseSlots + (hasWagon ? 15 : 0);
 
+    const riderAcBonus = comp.isMounted && riderAcBonusHalfLevel ? halfLevel : 0;
+    const baseAc = Number(comp.ac) || 10;
+
     return {
       ...comp,
+      ac: baseAc + riderAcBonus,
+      baseAc,
       baseMaxHp,
       effectiveLevel,
       bonusLevels,
@@ -2068,7 +3079,7 @@ export const buildCompanions = (rawData, context = {}) => {
       hasWagon,
       usedSlots,
       maxGearSlots,
-      riderAcBonus: comp.isMounted && riderAcBonusHalfLevel ? halfLevel : 0,
+      riderAcBonus,
       inventory: processedInventory,
     };
   });
@@ -2078,6 +3089,16 @@ export const buildCompanions = (rawData, context = {}) => {
  * Deducts carousing gold (unless waived), applies XP, Luck Tokens, coin winnings,
  * and logs a journal/milestone entry on the character.
  */
+export const getCarouseBonus = (rawData, systemConfig = {}) => {
+  const ref = systemConfig?.referenceData || {};
+  return (rawData?.abilities || []).reduce((sum, ab) => {
+    if (ab.isActive === false) return sum;
+    const tpl = findAbilityTemplate(ab, ref);
+    const bonus = Number(ab.carouseBonus ?? tpl?.carouseBonus ?? 0);
+    return sum + (Number.isFinite(bonus) ? bonus : 0);
+  }, 0);
+};
+
 export const resolveCarouse = (
   rawData,
   { tier, partyMembers = 1, dieRoll, totalRoll, outcome, waiveCost = false, systemConfig = {} },
@@ -2129,6 +3150,10 @@ export const resolveCarouse = (
     Math.max(0, (Number(prevLuck.current) || 0) + luckDelta),
   );
 
+  const carouseBonus = getCarouseBonus(rawData, systemConfig);
+  const expectedTotal = Number(dieRoll) + (Number(tier?.bonus) || 0) + carouseBonus;
+  const resolvedTotal = Number(totalRoll) === expectedTotal ? Number(totalRoll) : expectedTotal;
+
   // 5. Log Carousing entry in Journal
   const today = new Date().toISOString().slice(0, 10);
   const shareFormatted = formatBaseToCoins(shareBaseCost, currencies);
@@ -2137,9 +3162,10 @@ export const resolveCarouse = (
       ? `${shareFormatted} share (${tier?.costGp ?? 0} gp split ${safePartySize} ways)`
       : `${shareFormatted}`;
 
+  const bonusNote = carouseBonus !== 0 ? ` + ${carouseBonus} (Talent)` : '';
   const logTitle = `Carousing (${tier?.costGp ?? 0} gp Tier) — ${today}`;
   const logBody = [
-    `Spent ${splitNote} • Rolled ${dieRoll} + ${tier?.bonus ?? 0} = ${totalRoll}.`,
+    `Spent ${splitNote} • Rolled ${dieRoll} + ${tier?.bonus ?? 0}${bonusNote} = ${resolvedTotal}.`,
     `Outcome: ${outcome?.outcome || ''}`,
     `Benefit: ${outcome?.benefit || ''}`,
   ]
@@ -2219,26 +3245,30 @@ export const resolveRest = (rawData, { actionConfig = {}, systemConfig = {} } = 
 
   const conScore = Number(rawData?.baseStats?.con ?? rawData?.baseAttributes?.con ?? 10);
   const conMod = calcModifier(conScore, systemConfig);
-  const hydratedAbilities = buildAbilitiesList(rawData, {
-    mods: { con: conMod },
-    systemConfig,
-  });
+  const hydratedById = new Map(
+    buildAbilitiesList(rawData, { mods: { con: conMod }, systemConfig }).map((ab) => [ab.id, ab]),
+  );
   const recoveredAbilityNames = [];
 
-  const nextAbilities = hydratedAbilities.map((ab) => {
+  const nextAbilities = (rawData.abilities || []).map((ab) => {
+    const hydrated = hydratedById.get(ab.id);
+    if (!hydrated) return ab; // Keep stacked duplicate rows intact in storage
+
     const wasInactive = ab.isActive === false;
     const hasDepletedUses =
-      ab.uses &&
-      typeof ab.uses === 'object' &&
-      ab.uses.max !== undefined &&
-      Number(ab.uses.current) < Number(ab.uses.max);
+      hydrated.uses &&
+      typeof hydrated.uses === 'object' &&
+      hydrated.uses.max !== undefined &&
+      Number(hydrated.uses.current) < Number(hydrated.uses.max);
 
     if (wasInactive || hasDepletedUses) {
-      recoveredAbilityNames.push(ab.name || 'Unnamed Ability');
+      recoveredAbilityNames.push(hydrated.name || ab.name || 'Unnamed Ability');
       return {
         ...ab,
         isActive: true,
-        ...(hasDepletedUses ? { uses: { ...ab.uses, current: Number(ab.uses.max) } } : {}),
+        ...(hasDepletedUses
+          ? { uses: { ...hydrated.uses, current: Number(hydrated.uses.max) } }
+          : {}),
       };
     }
     return ab;
@@ -2301,20 +3331,6 @@ export const resolveRest = (rawData, { actionConfig = {}, systemConfig = {} } = 
 
     if (level >= 2) {
       for (let lvl = 2; lvl <= level; lvl += 1) {
-        nextAbilities.forEach((ab) => {
-          if (ab.isActive === false || !ab.extraHpDie) return;
-          const boonKey = `boon_${ab.id}`;
-          const rolled = rollBonusHpDie(ab.extraHpDie, classDef, ancestryDef);
-          nextHpRolls[boonKey] = rolled;
-          const label = ab.subChoiceLabel ? `${ab.name} (${ab.subChoiceLabel})` : ab.name;
-          levelRollBreakdown.push({
-            level: label,
-            label: `${label} (d${rolled.sides}${rolled.advantage ? ' adv' : ''})`,
-            total: rolled.total,
-            rolls: rolled.rolls,
-            advantage: rolled.advantage,
-          });
-        });
         const rolled = rollLevelHitDie(classDef, ancestryDef);
         nextHpRolls[String(lvl)] = rolled;
         levelRollBreakdown.push({
@@ -2326,6 +3342,22 @@ export const resolveRest = (rawData, { actionConfig = {}, systemConfig = {} } = 
         });
       }
     }
+
+    // Reroll bonus HP dice (Toughness, Lotus Vitality, Dorsal Hump, etc.) once per rest
+    nextAbilities.forEach((ab) => {
+      if (ab.isActive === false || !ab.extraHpDie) return;
+      const boonKey = `boon_${ab.id}`;
+      const rolled = rollBonusHpDie(ab.extraHpDie, classDef, ancestryDef);
+      nextHpRolls[boonKey] = rolled;
+      const label = ab.subChoiceLabel ? `${ab.name} (${ab.subChoiceLabel})` : ab.name;
+      levelRollBreakdown.push({
+        level: label,
+        label: `${label} (d${rolled.sides}${rolled.advantage ? ' adv' : ''})`,
+        total: rolled.total,
+        rolls: rolled.rolls,
+        advantage: rolled.advantage,
+      });
+    });
   }
 
   const { maxHp: newMaxHp } = calcHitPoints(
@@ -2399,44 +3431,6 @@ export const resolveRest = (rawData, { actionConfig = {}, systemConfig = {} } = 
   };
 };
 
-// Warlock Advancement BS
-const getSelectedPatron = (rawData, ref = {}) => {
-  const patronAbility = (rawData?.abilities || []).find(
-    (ab) => (ab.catalogId || ab.id?.replace(/^ab_/, '')) === 'feat_warlock_patron',
-  );
-  if (!patronAbility?.subChoice) return null;
-  return (ref.patrons || []).find((p) => p.id === patronAbility.subChoice) || null;
-};
-
-const getSubTableEntries = (subTableType, rawData, ref = {}) => {
-  if (subTableType === 'corruption') return ref.corruptionTable || [];
-  if (subTableType === 'blackLotus') return ref.blackLotusTable || [];
-  if (subTableType === 'patronBoon') {
-    const patron = getSelectedPatron(rawData, ref);
-    return patron?.boonTable || [];
-  }
-  return [];
-};
-
-const rollSubTableEntry = (entries = []) => {
-  if (!Array.isArray(entries) || entries.length === 0) return null;
-  const totalWeight = entries.reduce((sum, e) => sum + (Number(e.weighting) || 1), 0);
-  let cursor = Math.random() * totalWeight;
-  for (const entry of entries) {
-    cursor -= Number(entry.weighting) || 1;
-    if (cursor <= 0) return entry;
-  }
-  return entries[entries.length - 1];
-};
-
-const SUBTABLE_TALENT_GRANTS = {
-  tal_wyrd_7_9_corruption: { subTable: 'corruption', count: 1, badge: 'Corruption' },
-  tal_wyrd_2_corruption_2: { subTable: 'corruption', count: 2, badge: 'Corruption' },
-  tal_rg_3_6_lotus: { subTable: 'blackLotus', count: 1, badge: 'Black Lotus' },
-  tal_warlock_2_any_boon: { subTable: 'patronBoon', count: 1, badge: 'Patron Boon' },
-  tal_warlock_10_11_dual_boon: { subTable: 'patronBoon', count: 1, badge: 'Patron Boon' },
-};
-
 export const buildAdvancementSummary = (rawData, systemConfig) => {
   const ref = systemConfig?.referenceData || {};
 
@@ -2472,8 +3466,14 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
       ? [rawData.advancement]
       : [];
 
-  const buildTalentSelectorOptions = (slotKey) =>
+  const isChooseTalentRow = (row) =>
+    Boolean(row?.grantsTalentSlot) ||
+    (Array.isArray(row?.subChoice?.options) &&
+      row.subChoice.options.some((opt) => Boolean(opt.grantsTalentSlot)));
+
+  const buildTalentSelectorOptions = (slotKey, { excludeChooseTalent = false } = {}) =>
     (classDef?.talentTable || [])
+      .filter((row) => !(excludeChooseTalent && isChooseTalentRow(row)))
       .map((row) => {
         const resolved = resolveTalentEntry(row, classDef, ref);
         if (!resolved) return null;
@@ -2507,15 +3507,66 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
 
   let pendingCount = 0;
 
-  const appendSubTableSlot = ({ items, slotKey, subTable, label, badgeLabel }) => {
+  // Support both plural altTalentActions[] (e.g., Bard) and singular altTalentAction (e.g., Warlock)
+  const altTalentButtons = (classDef?.features || []).flatMap((f) => {
+    const list = Array.isArray(f.altTalentActions)
+      ? f.altTalentActions
+      : f.altTalentAction
+        ? [f.altTalentAction]
+        : [];
+    return list.map((act) => ({
+      label: act.label,
+      variant: 'theme',
+      payload: {
+        type: act.actionType,
+        ...(act.wandClass ? { wandClass: act.wandClass } : {}),
+      },
+    }));
+  });
+
+  const buildPendingTalentSlotCard = ({ slotKey, lvl, label }) => {
+    pendingCount += 1;
+    return {
+      isPending: true,
+      label,
+      detail: 'Roll 2d6 on your class talent table or inspect & choose below.',
+      badge: 'Action Needed',
+      controls: {
+        buttons: [
+          {
+            label: '🎲 Roll 2d6 Talent',
+            payload: { type: 'roll_talent', slotKey },
+          },
+          ...altTalentButtons.map((btn) => ({
+            ...btn,
+            payload: { ...btn.payload, slotKey, level: lvl },
+          })),
+        ],
+        selector: {
+          placeholder: 'Or choose talent to preview...',
+          options: buildTalentSelectorOptions(slotKey),
+        },
+      },
+    };
+  };
+
+  const appendSubTableSlot = ({
+    items,
+    slotKey,
+    subTable,
+    label,
+    badgeLabel,
+    anyPatron = false,
+    patronId = null,
+  }) => {
     const claimed = ownedAbilities.find((ab) => ab.slotKey === slotKey);
     if (claimed) {
       items.push(...buildAbilityCards(claimed, badgeLabel, 'Boon'));
       return;
     }
 
-    const pool = getSubTableEntries(subTable, rawData, ref);
-    if (subTable === 'patronBoon' && pool.length === 0) {
+    const pool = getSubTableEntries(subTable, rawData, ref, { anyPatron, patronId });
+    if (subTable === 'patronBoon' && !anyPatron && !patronId && pool.length === 0) {
       pendingCount += 1;
       items.push({
         isPending: true,
@@ -2536,7 +3587,7 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
         buttons: [
           {
             label: `🎲 Roll ${badgeLabel}`,
-            payload: { type: 'roll_subtable', slotKey, subTable, badgeLabel },
+            payload: { type: 'roll_subtable', slotKey, subTable, badgeLabel, anyPatron, patronId },
           },
         ],
         selector: {
@@ -2552,6 +3603,8 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
               subTable,
               entryId: entry.id,
               badgeLabel,
+              anyPatron,
+              patronId,
             },
           })),
         },
@@ -2559,37 +3612,50 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
     });
   };
 
+  const normalizeStatSplit = (rawSplit) => {
+    if (Array.isArray(rawSplit)) {
+      return rawSplit.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n !== 0);
+    }
+    const count = Math.floor(Number(rawSplit) || 0);
+    return count > 0 ? Array.from({ length: count }, () => 1) : [];
+  };
+
   const buildStatSplitControls = (
-    count,
+    rawSplit,
     abilityId,
     allowedAttributes = null,
     requireDistinct = false,
   ) => {
+    const splitBonuses = normalizeStatSplit(rawSplit);
     const allowedSet =
       Array.isArray(allowedAttributes) && allowedAttributes.length > 0
         ? new Set(allowedAttributes.map((id) => String(id).toLowerCase()))
         : null;
 
-    const attrOptions = (systemConfig?.attributes || [])
-      .filter((a) => !allowedSet || allowedSet.has(String(a.id).toLowerCase()))
-      .map((a) => ({
-        value: a.id,
-        label: `+1 ${a.name} (${a.abbreviation || a.id.toUpperCase()})`,
-      }));
+    const filteredAttrs = (systemConfig?.attributes || []).filter(
+      (a) => !allowedSet || allowedSet.has(String(a.id).toLowerCase()),
+    );
 
-    const slotCount = Math.max(1, Number(count) || 2);
     return {
-      subSelectors: Array.from({ length: slotCount }, (_, i) => ({
-        id: `stat_pick_${i}`,
-        defaultValue: requireDistinct
-          ? attrOptions[i % Math.max(1, attrOptions.length)]?.value
-          : attrOptions[0]?.value,
-        options: attrOptions,
-      })),
+      subSelectors: splitBonuses.map((bonus, i) => {
+        const prefix = bonus >= 0 ? `+${bonus}` : `${bonus}`;
+        const slotOptions = filteredAttrs.map((a) => ({
+          value: a.id,
+          label: `${prefix} ${a.name} (${a.abbreviation || a.id.toUpperCase()})`,
+        }));
+        return {
+          id: `stat_pick_${i}`,
+          defaultValue: requireDistinct
+            ? slotOptions[i % Math.max(1, slotOptions.length)]?.value
+            : slotOptions[0]?.value,
+          options: slotOptions,
+        };
+      }),
       requireDistinctSelections: Boolean(requireDistinct),
       subSubmitPayload: {
         type: 'talent_stat_split',
         abilityId,
+        splitBonuses,
         requireDistinct: Boolean(requireDistinct),
       },
       subSubmitLabel: 'Apply Stat Points',
@@ -2597,41 +3663,53 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
   };
 
   const buildAbilityCards = (ability, badgeLabel, prefix = 'Talent') => {
-    const grantMeta = [
-      ability.source && `Source: ${ability.source}`,
-      ability.grantedDate && `Granted ${ability.grantedDate}`,
-    ]
-      .filter(Boolean)
-      .join(' • ');
-
-    const detailParts = [ability.description || '', grantMeta].filter(Boolean);
-
+    const tpl = findAbilityTemplate(ability, ref);
+    const shouldRerollDup = Boolean(ability.rerollIfDuplicate || tpl?.rerollIfDuplicate);
     const isDuplicate =
-      Boolean(ability.rerollIfDuplicate) &&
-      ownedAbilities.filter(
-        (other) =>
-          (other.catalogId || other.id?.replace(/^ab_/, '')) ===
-          (ability.catalogId || ability.id?.replace(/^ab_/, '')),
-      ).length > 1;
+      shouldRerollDup &&
+      hasDuplicateAbility(
+        ownedAbilities,
+        ability.catalogId || tpl?.id,
+        ability.name,
+        ability.id,
+        ability?.maxCopies ?? 1,
+      );
+
+    const isSubTableEntry = Boolean(
+      ability.slotKey?.includes('_sub_') || ability.slotKey?.includes('_patron_boon'),
+    );
+    const inferredSubTable =
+      ability.category === 'Corruption'
+        ? 'corruption'
+        : ability.category === 'Black Lotus'
+          ? 'blackLotus'
+          : 'patronBoon';
 
     const cards = [
       {
         label: `${prefix ? `${prefix}: ` : ''}${ability.name}${ability.subChoiceLabel ? ` — ${ability.subChoiceLabel}` : ''}`,
-        detail: detailParts.join(' — '),
+        detail: ability.description || '',
         badge: isDuplicate ? 'Duplicate — Reroll' : badgeLabel,
-        ...(isDuplicate && classDef
+        ...(isDuplicate && (classDef || isSubTableEntry)
           ? {
               isPending: true,
               controls: {
                 buttons: [
                   {
-                    label: 'Reroll Duplicate (2d6)',
+                    label: isSubTableEntry ? '🎲 Reroll Duplicate' : '🎲 Reroll Duplicate (2d6)',
                     primary: true,
-                    payload: {
-                      type: 'reroll_talent_slot',
-                      slotKey: ability.slotKey,
-                      replaceAbilityId: ability.id,
-                    },
+                    payload: isSubTableEntry
+                      ? {
+                          type: 'roll_subtable',
+                          slotKey: ability.slotKey,
+                          subTable: inferredSubTable,
+                          badgeLabel,
+                        }
+                      : {
+                          type: 'reroll_talent_slot',
+                          slotKey: ability.slotKey,
+                          replaceAbilityId: ability.id,
+                        },
                   },
                 ],
               },
@@ -2640,19 +3718,19 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
       },
     ];
     if (isDuplicate) pendingCount += 1;
-
     const subCfg = resolveConfigSubChoice(ability, ancestryDef, classDef, rawData, systemConfig);
 
+    const rootSplit = normalizeStatSplit(subCfg?.statSplit);
     if (subCfg && !ability.subChoice) {
-      if (subCfg.statSplit) {
+      if (rootSplit.length > 0) {
         pendingCount += 1;
         cards.push({
           isPending: true,
-          label: `${ability.name}: ${subCfg.prompt || `Distribute +${subCfg.statSplit} Stat Points`}`,
-          detail: ability.description || 'Select which attributes receive +1 each.',
+          label: `${ability.name}: ${subCfg.prompt || 'Assign Stat Points'}`,
+          detail: ability.description || 'Select the attribute(s) to increase.',
           badge: 'Choice Needed',
           controls: buildStatSplitControls(
-            subCfg.statSplit,
+            rootSplit,
             ability.id,
             subCfg.allowedAttributes,
             subCfg.requireDistinct,
@@ -2670,13 +3748,14 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
               placeholder: `${subCfg.prompt}...`,
               options: subCfg.options.map((opt) => {
                 const displayLabel = opt.label || opt.name;
-                if (opt.statSplit) {
+                const optSplit = normalizeStatSplit(opt.statSplit);
+                if (optSplit.length > 0) {
                   return {
                     id: opt.id,
                     name: displayLabel,
                     description: opt.detail || '',
                     ...buildStatSplitControls(
-                      opt.statSplit,
+                      optSplit,
                       ability.id,
                       opt.allowedAttributes ?? subCfg.allowedAttributes,
                       opt.requireDistinct ?? subCfg.requireDistinct,
@@ -2711,33 +3790,129 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
         pendingCount += 1;
         cards.push({
           isPending: true,
-          label: `${ability.name}: Select Bonus Class Talent`,
-          detail: 'Choose any talent from your class talent table.',
+          label: `${ability.name}: Roll or Select Bonus Class Talent`,
+          detail: 'Roll 2d6 or choose any talent from your class talent table.',
           badge: 'Action Needed',
           controls: {
+            buttons: [
+              {
+                label: 'Roll 2d6 Talent',
+                payload: { type: 'roll_talent', slotKey: bonusSlotKey },
+              },
+            ],
             selector: {
-              placeholder: 'Choose class talent to preview...',
-              options: buildTalentSelectorOptions(bonusSlotKey),
+              placeholder: 'Or choose class talent...',
+              options: buildTalentSelectorOptions(bonusSlotKey, { excludeChooseTalent: true }),
             },
           },
         });
       }
     }
 
-    const catId = ability.catalogId || ability.id?.replace(/^ab_/, '');
-    const subTableGrant = SUBTABLE_TALENT_GRANTS[catId];
+    // Declarative subTableGrant from talent/feature template or chosen sub-option
+    const chosenOpt = ability.subChoice
+      ? (tpl?.subChoice?.options || []).find((o) => o.id === ability.subChoice)
+      : null;
+    const rawGrant = ability.subTableGrant || tpl?.subTableGrant || chosenOpt?.subTableGrant;
+    const subTableGrant =
+      getSubTableGrantFromEntry(ability) ||
+      getSubTableGrantFromEntry(tpl) ||
+      getSubTableGrantFromEntry(chosenOpt);
+
     if (subTableGrant) {
-      for (let g = 0; g < subTableGrant.count; g += 1) {
-        appendSubTableSlot({
-          items: cards,
-          slotKey: `${ability.id}_sub_${g}`,
-          subTable: subTableGrant.subTable,
-          label:
-            subTableGrant.count > 1
-              ? `${ability.name}: Roll or Select ${subTableGrant.badge} (${g + 1} of ${subTableGrant.count})`
-              : `${ability.name}: Roll or Select ${subTableGrant.badge}`,
-          badgeLabel: subTableGrant.badge,
-        });
+      const isChooseOne = Boolean(subTableGrant.chooseOne || rawGrant?.chooseOne);
+      const explicitPatronId = subTableGrant.patronId || null;
+
+      if (isChooseOne && subTableGrant.count > 1) {
+        const slotKey = `${ability.id}_sub_0`;
+        const claimed = ownedAbilities.find((a) => a.slotKey === slotKey);
+
+        if (claimed) {
+          cards.push(...buildAbilityCards(claimed, subTableGrant.badge, 'Boon'));
+        } else if (Array.isArray(ability.pendingChoices) && ability.pendingChoices.length > 0) {
+          pendingCount += 1;
+          cards.push({
+            isPending: true,
+            label: `${ability.name}: Choose One ${subTableGrant.badge} to Keep`,
+            detail: ability.pendingChoices
+              .map((entry) => `• [${entry.roll}] ${entry.name}: ${entry.description || ''}`)
+              .join('\n'),
+            badge: 'Choice Needed',
+            controls: {
+              buttons: ability.pendingChoices.map((entry) => ({
+                label: `Keep: ${entry.name}`,
+                variant: 'theme',
+                payload: {
+                  type: 'pick_subtable_choice',
+                  sourceAbilityId: ability.id,
+                  slotKey,
+                  subTable: subTableGrant.subTable,
+                  entryId: entry.id,
+                  badgeLabel: subTableGrant.badge,
+                  anyPatron: Boolean(subTableGrant.anyPatron),
+                  patronId: explicitPatronId,
+                },
+              })),
+            },
+          });
+        } else {
+          const pool = getSubTableEntries(subTableGrant.subTable, rawData, ref, {
+            anyPatron: Boolean(subTableGrant.anyPatron),
+            patronId: explicitPatronId,
+          });
+          if (
+            subTableGrant.subTable === 'patronBoon' &&
+            !subTableGrant.anyPatron &&
+            !explicitPatronId &&
+            pool.length === 0
+          ) {
+            pendingCount += 1;
+            cards.push({
+              isPending: true,
+              label: `${ability.name} (Select Patron First)`,
+              detail: 'Choose your Warlock Patron above to unlock your Patron Boon table.',
+              badge: 'Action Needed',
+            });
+          } else {
+            pendingCount += 1;
+            cards.push({
+              isPending: true,
+              label: `${ability.name}: Roll ${subTableGrant.count} ${subTableGrant.badge}s (Keep 1)`,
+              detail: `Roll ${subTableGrant.count} random options and choose one to keep.`,
+              badge: 'Action Needed',
+              controls: {
+                buttons: [
+                  {
+                    label: `🎲 Roll ${subTableGrant.count} ${subTableGrant.badge}s`,
+                    payload: {
+                      type: 'roll_subtable_dual',
+                      sourceAbilityId: ability.id,
+                      subTable: subTableGrant.subTable,
+                      count: subTableGrant.count,
+                      anyPatron: Boolean(subTableGrant.anyPatron),
+                      patronId: explicitPatronId,
+                    },
+                  },
+                ],
+              },
+            });
+          }
+        }
+      } else {
+        for (let g = 0; g < subTableGrant.count; g += 1) {
+          appendSubTableSlot({
+            items: cards,
+            slotKey: `${ability.id}_sub_${g}`,
+            subTable: subTableGrant.subTable,
+            anyPatron: subTableGrant.anyPatron,
+            patronId: explicitPatronId,
+            label:
+              subTableGrant.count > 1
+                ? `${ability.name}: Roll or Select ${subTableGrant.badge} (${g + 1} of ${subTableGrant.count})`
+                : `${ability.name}: Roll or Select ${subTableGrant.badge}`,
+            badgeLabel: subTableGrant.badge,
+          });
+        }
       }
     }
 
@@ -2863,6 +4038,9 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
   // --- LEVELS 1 THROUGH CURRENT LEVEL ---
   let prevTitle = '';
   const storedHpRolls = rawData?.hpRolls || {};
+  const hasPatronFeature = (classDef?.features || []).some(
+    (f) => f.subTableGrant?.table === 'patronBoon',
+  );
 
   for (let lvl = 1; lvl <= level; lvl += 1) {
     const items = [];
@@ -2876,12 +4054,6 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
       });
       prevTitle = currentTitle;
     }
-
-    ownedAbilities
-      .filter((ab) => !ab.isForced && !ab.slotKey && Number(ab.grantedAtLevel) === lvl)
-      .forEach((boon) => {
-        items.push(...buildAbilityCards(boon, boon.category || 'Boon', ''));
-      });
 
     if (lvl === 1) {
       if (classDef) {
@@ -2906,37 +4078,21 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
               detail: featDef.description || '',
               badge: 'Class Feature',
             });
+            const featGrant = getSubTableGrantFromEntry(featDef);
+            if (featGrant) {
+              for (let g = 0; g < featGrant.count; g += 1) {
+                appendSubTableSlot({
+                  items,
+                  slotKey: `lvl_1_${featDef.id}_sub_${g}`,
+                  subTable: featGrant.subTable,
+                  anyPatron: featGrant.anyPatron,
+                  label: `${featDef.name}: Roll or Select ${featGrant.badge}`,
+                  badgeLabel: featGrant.badge,
+                });
+              }
+            }
           }
         });
-
-        // Level 1 class-specific sub-table rolls
-        if (classDef.id === 'class_wyrdling') {
-          appendSubTableSlot({
-            items,
-            slotKey: 'lvl_1_corruption_0',
-            subTable: 'corruption',
-            label: 'Select or Roll Level 1 Corruption (1d10)',
-            badgeLabel: 'Corruption',
-          });
-        }
-        if (classDef.id === 'class_ras_godai') {
-          appendSubTableSlot({
-            items,
-            slotKey: 'lvl_1_lotus_0',
-            subTable: 'blackLotus',
-            label: 'Select or Roll Level 1 Black Lotus Talent (1d12)',
-            badgeLabel: 'Black Lotus',
-          });
-        }
-        if (classDef.id === 'class_warlock') {
-          appendSubTableSlot({
-            items,
-            slotKey: 'lvl_1_patron_boon',
-            subTable: 'patronBoon',
-            label: 'Select or Roll Level 1 Patron Boon (2d6)',
-            badgeLabel: 'Patron Boon',
-          });
-        }
       }
 
       const slotCount = ancestryDef?.extraTalentAtLevel1 ? 2 : 1;
@@ -2949,28 +4105,16 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
             s === 1 && ancestryDef?.extraTalentAtLevel1 ? 'Ambitious Talent' : 'Lv 1 Talent';
           items.push(...buildAbilityCards(assignedTalent, badge, 'Talent'));
         } else if (classDef) {
-          pendingCount += 1;
-          items.push({
-            isPending: true,
-            label:
-              s === 1 && ancestryDef?.extraTalentAtLevel1
-                ? 'Select or Roll Bonus Level 1 Talent (2d6 — Human Ambitious)'
-                : 'Select or Roll Level 1 Talent (2d6)',
-            detail: 'Roll 2d6 on your class talent table or inspect & choose below.',
-            badge: 'Action Needed',
-            controls: {
-              buttons: [
-                {
-                  label: '🎲 Roll 2d6 Talent',
-                  payload: { type: 'roll_talent', slotKey },
-                },
-              ],
-              selector: {
-                placeholder: 'Or choose talent to preview...',
-                options: buildTalentSelectorOptions(slotKey),
-              },
-            },
-          });
+          items.push(
+            buildPendingTalentSlotCard({
+              slotKey,
+              lvl,
+              label:
+                s === 1 && ancestryDef?.extraTalentAtLevel1
+                  ? 'Select or Roll Bonus Level 1 Talent (2d6 — Human Ambitious)'
+                  : 'Select or Roll Level 1 Talent (2d6)',
+            }),
+          );
         }
       }
     } else {
@@ -3011,30 +4155,18 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
         if (assignedTalent) {
           items.push(...buildAbilityCards(assignedTalent, `Lv ${lvl} Talent`, 'Talent'));
         } else if (classDef) {
-          pendingCount += 1;
-          items.push({
-            isPending: true,
-            label: `Select or Roll Level ${lvl} Talent (2d6)`,
-            detail: 'Roll 2d6 on your class talent table or inspect & choose below.',
-            badge: 'Action Needed',
-            controls: {
-              buttons: [
-                {
-                  label: '🎲 Roll 2d6 Talent',
-                  payload: { type: 'roll_talent', slotKey },
-                },
-              ],
-              selector: {
-                placeholder: 'Or choose talent to preview...',
-                options: buildTalentSelectorOptions(slotKey),
-              },
-            },
-          });
+          items.push(
+            buildPendingTalentSlotCard({
+              slotKey,
+              lvl,
+              label: `Select or Roll Level ${lvl} Talent (2d6)`,
+            }),
+          );
         }
       }
 
-      // Even-level Warlock Patron Boon (Levels 2, 4, 6, 8, 10)
-      if (lvl % 2 === 0 && classDef?.id === 'class_warlock') {
+      // Even-level Patron Boon progression for classes with Otherworldly Patron
+      if (lvl % 2 === 0 && hasPatronFeature) {
         appendSubTableSlot({
           items,
           slotKey: `lvl_${lvl}_patron_boon`,
@@ -3069,10 +4201,7 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
         spellsForThisBracket.forEach((sp) => {
           items.push({
             label: `Spell Known (Tier ${tierNum}): ${sp.name}`,
-            detail: `${[
-              sp.range && `Range: ${sp.range}`,
-              sp.castingTime && `Duration/Cast: ${sp.castingTime}`,
-            ]
+            detail: `${[sp.range && `Range: ${sp.range}`, sp.duration && `Duration: ${sp.duration}`]
               .filter(Boolean)
               .join(' • ')}${sp.description ? ` — ${sp.description}` : ''}`,
             badge: `Tier ${tierNum} Spell`,
@@ -3083,17 +4212,21 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
 
         if (missingInBracket > 0) {
           const classLower = classDef.name.toLowerCase();
+          const alignmentLower = alignment.toLowerCase();
           const availableSpellOptions = (ref.spells || [])
             .filter(
               (sp) =>
                 Number(sp.level) === tierNum &&
                 !allForcedSpellIds.has(sp.id) &&
-                (sp.prerequisites?.descriptors?.class || [])
-                  .map((c) => c.toLowerCase())
-                  .includes(classLower) &&
+                matchesSpellClassAndAlignment(sp, classLower, alignmentLower) &&
                 !ownedSpells.some(
                   (owned) => (owned.catalogId || owned.name) === (sp.id || sp.name),
                 ),
+            )
+            .sort((a, b) =>
+              String(a.name || '').localeCompare(String(b.name || ''), undefined, {
+                sensitivity: 'base',
+              }),
             )
             .map((sp) => ({
               id: sp.id,
@@ -3101,7 +4234,7 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
               meta: [
                 `Tier ${sp.level}`,
                 sp.range && `Range: ${sp.range}`,
-                sp.castingTime && `Duration: ${sp.castingTime}`,
+                sp.duration && `Duration: ${sp.duration}`,
               ]
                 .filter(Boolean)
                 .join(' • '),
@@ -3149,12 +4282,7 @@ export const buildAdvancementSummary = (rawData, systemConfig) => {
     });
   }
 
-  const remainingTalents = unslottedTalents
-    .slice(unslottedCursor)
-    .filter(
-      (ab) =>
-        ab.grantedAtLevel === undefined || ab.grantedAtLevel === null || ab.grantedAtLevel === '',
-    );
+  const remainingTalents = unslottedTalents.slice(unslottedCursor);
   if (remainingTalents.length > 0) {
     levelSections.push({
       id: 'amassed_talents',
@@ -3228,17 +4356,120 @@ const syncMaxHpDelta = (prevData, nextState, systemConfig) => {
   };
 };
 
+const spawnCompanionByCatalogId = (prevCompanions = [], catalogId, ref = {}, charLevel = 1) => {
+  if (!catalogId) return prevCompanions;
+  const tpl = (ref.companions || []).find((c) => c.id === catalogId);
+  if (!tpl) return prevCompanions;
+  if (prevCompanions.some((c) => c.catalogId === catalogId)) return prevCompanions;
+
+  const created =
+    typeof createCompanionFromTemplate === 'function'
+      ? createCompanionFromTemplate(tpl, tpl, { characterLevel: charLevel })
+      : {
+          id: `comp_${tpl.id}_${Date.now()}`,
+          catalogId: tpl.id,
+          name: tpl.name,
+          role: tpl.role || 'Companion',
+          level: Number(tpl.level) || 1,
+          ac: Number(tpl.ac) || 10,
+          hp: { current: Number(tpl.hp) || 1, max: Number(tpl.hp) || 1 },
+          movement: tpl.movement || 'Near',
+          alignment: tpl.alignment || 'Neutral',
+          gearSlots: Number(tpl.gearSlots) || 0,
+          stats: tpl.stats || {},
+          attacks: tpl.attacks || [],
+          traits: tpl.traits || [],
+          inventory: [],
+        };
+
+  return [...prevCompanions, created];
+};
+
 export const resolveAdvancementAction = (prevData, action, systemConfig) => {
   if (!action || typeof action !== 'object' || !action.type) return prevData;
 
   const ref = systemConfig?.referenceData || {};
   const className = (prevData?.descriptors?.class || '').trim().toLowerCase();
   const ancestryName = (prevData?.descriptors?.ancestry || '').trim().toLowerCase();
+  const charLevel = Math.max(1, Number(prevData?.descriptors?.level) || 1);
 
   const classDef = (ref.classes || []).find((c) => c.name.toLowerCase() === className);
   const ancestryDef = (ref.ancestries || []).find((a) => a.name.toLowerCase() === ancestryName);
 
-  // 1. Roll Level Hit Die
+  // Shared helpers for ability creation, HP die syncing, and sub-table category resolution
+  const getSubTableCategory = (subTable, patron) =>
+    subTable === 'corruption'
+      ? 'Corruption'
+      : subTable === 'blackLotus'
+        ? 'Black Lotus'
+        : patron
+          ? `${patron.name} Boon`
+          : 'Patron Boon';
+
+  const createSubTableAbility = (entry, { slotKey, category, source }) => ({
+    id: `ab_${entry.id}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    catalogId: entry.id,
+    slotKey: slotKey || null,
+    name: entry.name,
+    category,
+    source,
+    ...(entry.roll !== undefined ? { rolledTable: entry.roll } : {}),
+    costText: entry.costText || '',
+    rollFormula: entry.rollFormula || '',
+    description: entry.description || '',
+    isActive: true,
+    isForced: false,
+    ...(entry.rerollIfDuplicate ? { rerollIfDuplicate: true } : {}),
+    ...(entry.statBonus ? { statBonus: entry.statBonus } : {}),
+    ...(Array.isArray(entry.effects) ? { effects: entry.effects } : {}),
+    ...(Array.isArray(entry.resistances) ? { resistances: entry.resistances } : {}),
+    ...(Array.isArray(entry.immunities) ? { immunities: entry.immunities } : {}),
+    ...(Array.isArray(entry.advantageOn) ? { advantageOn: entry.advantageOn } : {}),
+    ...(entry.extraHpDie ? { extraHpDie: entry.extraHpDie } : {}),
+    ...(entry.grantWeapon ? { grantWeapon: entry.grantWeapon } : {}),
+    ...(entry.subTableGrant ? { subTableGrant: entry.subTableGrant } : {}),
+    ...(entry.grantsTalentSlot ? { grantsTalentSlot: true } : {}),
+  });
+
+  const finalizeAbilityGrant = (
+    baseAbilities,
+    newAbility,
+    { replacedAbility = null, companionCatalogId = null } = {},
+  ) => {
+    const nextHpRolls = { ...(prevData.hpRolls || {}) };
+    if (replacedAbility) {
+      delete nextHpRolls[`boon_${replacedAbility.id}`];
+    }
+    if (newAbility.extraHpDie) {
+      nextHpRolls[`boon_${newAbility.id}`] = rollBonusHpDie(
+        newAbility.extraHpDie,
+        classDef,
+        ancestryDef,
+      );
+    }
+
+    const nextCompanions = companionCatalogId
+      ? spawnCompanionByCatalogId(prevData.companions || [], companionCatalogId, ref, charLevel)
+      : prevData.companions;
+
+    const hasHpImpact =
+      Boolean(newAbility.extraHpDie) ||
+      Boolean(replacedAbility?.extraHpDie) ||
+      (newAbility.effects || []).some((e) => e.targetType === 'resource' && e.targetId === 'hp');
+
+    const nextState = {
+      ...prevData,
+      abilities: [...baseAbilities, newAbility],
+      ...(hasHpImpact ? { hpRolls: nextHpRolls } : {}),
+      ...(nextCompanions !== prevData.companions ? { companions: nextCompanions } : {}),
+    };
+
+    return hasHpImpact
+      ? { ...nextState, resources: syncMaxHpDelta(prevData, nextState, systemConfig) }
+      : nextState;
+  };
+
+  // Roll Level Hit Die
   if (action.type === 'roll_hp' && classDef) {
     const lvlKey = String(action.level);
     const rolled = rollLevelHitDie(classDef, ancestryDef);
@@ -3269,7 +4500,7 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
     };
   }
 
-  // 2. Roll 2d6, Reroll Duplicate Slot, or Pick a Class Talent
+  // Roll 2d6, Reroll Duplicate Slot, or Pick a Class Talent
   if (
     action.type === 'roll_talent' ||
     action.type === 'pick_talent' ||
@@ -3293,7 +4524,13 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
 
         const isDup =
           Boolean(matchedRow?.rerollIfDuplicate || resolved?.rerollIfDuplicate) &&
-          hasDuplicateAbility(existingAbilities, resolved.id, action.replaceAbilityId);
+          hasDuplicateAbility(
+            existingAbilities,
+            resolved.id,
+            resolved.name,
+            action.replaceAbilityId,
+            matchedRow?.maxCopies ?? resolved?.maxCopies ?? 1,
+          );
 
         if (!isDup || attempt === 24) {
           rolledNumber = candidateRoll;
@@ -3302,27 +4539,49 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
         }
       }
     } else if (action.talentId) {
+      const matchedRow = (classDef?.talentTable || []).find(
+        (r) => resolveTalentEntry(r, classDef, ref)?.id === action.talentId,
+      );
+      const isSelfGranting =
+        Boolean(matchedRow?.grantsTalentSlot) ||
+        (Array.isArray(matchedRow?.subChoice?.options) &&
+          matchedRow.subChoice.options.some((opt) => Boolean(opt.grantsTalentSlot)));
+
+      if (String(action.slotKey || '').startsWith('bonus_talent_') && isSelfGranting) {
+        return prevData;
+      }
+
       talentTemplate =
         (ref.abilities || []).find((ab) => ab.id === action.talentId) ||
-        resolveTalentEntry(
-          (classDef?.talentTable || []).find(
-            (r) => resolveTalentEntry(r, classDef, ref)?.id === action.talentId,
-          ),
-          classDef,
-          ref,
-        );
+        resolveTalentEntry(matchedRow, classDef, ref);
     }
-
     if (!talentTemplate) return prevData;
 
     const matchedTableRow = (classDef?.talentTable || []).find(
       (r) => resolveTalentEntry(r, classDef, ref)?.id === talentTemplate.id,
     );
 
+    const slotLevelMatch = String(action.slotKey || '').match(/^lvl_(\d+)_/i);
+    const parentIdFromSlot = String(action.slotKey || '').startsWith('bonus_talent_')
+      ? String(action.slotKey).replace('bonus_talent_', '')
+      : null;
+    const parentAbility = parentIdFromSlot
+      ? existingAbilities.find((ab) => ab.id === parentIdFromSlot)
+      : null;
+    const resolvedGrantedLevel =
+      action.level !== undefined
+        ? Number(action.level)
+        : slotLevelMatch
+          ? Number(slotLevelMatch[1])
+          : parentAbility
+            ? getAbilityUnlockLevel(parentAbility, existingAbilities)
+            : Number(prevData?.descriptors?.level ?? 1);
+
     const newAbility = {
       id: `ab_${talentTemplate.id}_${Date.now()}`,
       catalogId: talentTemplate.id,
       slotKey: action.slotKey || null,
+      grantedAtLevel: Number.isFinite(resolvedGrantedLevel) ? resolvedGrantedLevel : null,
       rolled2d6: rolledNumber,
       name: talentTemplate.name,
       category: talentTemplate.category || 'Class Talent',
@@ -3343,57 +4602,82 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
       ...(Array.isArray(talentTemplate.immunities)
         ? { immunities: talentTemplate.immunities }
         : {}),
-      ...(talentTemplate.extraHpDie ? { extraHpDie: talentTemplate.extraHpDie } : {}),
+      ...(Array.isArray(talentTemplate.advantageOn)
+        ? { advantageOn: talentTemplate.advantageOn }
+        : {}),
+      ...(talentTemplate.abilityMod ? { abilityMod: talentTemplate.abilityMod } : {}),
+      ...(talentTemplate.grantWeapon ? { grantWeapon: talentTemplate.grantWeapon } : {}),
+      ...(talentTemplate.weaponDieOverride
+        ? { weaponDieOverride: talentTemplate.weaponDieOverride }
+        : {}),
+      ...(talentTemplate.grantProficiency
+        ? { grantProficiency: talentTemplate.grantProficiency }
+        : {}),
+      ...(talentTemplate.subTableGrant || matchedTableRow?.subTableGrant
+        ? { subTableGrant: talentTemplate.subTableGrant || matchedTableRow.subTableGrant }
+        : {}),
+      ...(talentTemplate.extraHpDie || matchedTableRow?.extraHpDie
+        ? { extraHpDie: talentTemplate.extraHpDie || matchedTableRow.extraHpDie }
+        : {}),
+      ...(talentTemplate.grantsTalentSlot || matchedTableRow?.grantsTalentSlot
+        ? { grantsTalentSlot: true }
+        : {}),
+      ...(talentTemplate.carouseBonus || matchedTableRow?.carouseBonus
+        ? { carouseBonus: Number(talentTemplate.carouseBonus ?? matchedTableRow.carouseBonus) }
+        : {}),
+      ...(matchedTableRow?.maxCopies || talentTemplate.maxCopies
+        ? { maxCopies: Number(matchedTableRow?.maxCopies ?? talentTemplate.maxCopies) }
+        : {}),
     };
 
+    const replacedAbility = action.replaceAbilityId
+      ? existingAbilities.find((ab) => ab.id === action.replaceAbilityId) || null
+      : null;
     const baseList = action.replaceAbilityId
       ? existingAbilities.filter((ab) => ab.id !== action.replaceAbilityId)
       : existingAbilities;
 
-    let nextHpRolls = prevData.hpRolls;
-    if (newAbility.extraHpDie) {
-      nextHpRolls = {
-        ...(prevData.hpRolls || {}),
-        [`boon_${newAbility.id}`]: rollBonusHpDie(newAbility.extraHpDie, classDef, ancestryDef),
-      };
-    }
+    const companionCatalogId =
+      talentTemplate.grantCompanion?.catalogId || matchedTableRow?.grantCompanion?.catalogId;
 
-    const hasHpImpact =
-      Boolean(newAbility.extraHpDie) ||
-      (newAbility.effects || []).some((e) => e.targetType === 'resource' && e.targetId === 'hp');
-
-    let nextCompanions = prevData.companions;
-    if (talentTemplate.id === 'tal_bw_2_hatchling') {
-      const hatchlingTpl = (ref.companions || []).find((c) => c.id === 'comp_basilisk_hatchling');
-      if (hatchlingTpl) {
-        nextCompanions = [
-          ...(Array.isArray(prevData.companions) ? prevData.companions : []),
-          createCompanionFromTemplate(
-            hatchlingTpl,
-            {},
-            { characterLevel: prevData?.descriptors?.level ?? 1 },
-          ),
-        ];
-      }
-    }
-    const nextState = {
-      ...prevData,
-      abilities: [...baseList, newAbility],
-      ...(nextHpRolls !== prevData.hpRolls ? { hpRolls: nextHpRolls } : {}),
-      ...(nextCompanions !== prevData.companions ? { companions: nextCompanions } : {}),
-    };
-
-    return hasHpImpact
-      ? { ...nextState, resources: syncMaxHpDelta(prevData, nextState, systemConfig) }
-      : nextState;
+    return finalizeAbilityGrant(baseList, newAbility, { replacedAbility, companionCatalogId });
   }
 
-  // 3. Resolve Config-Defined Sub-Choice for Multi-Option Talents, Features & Patron Boons
+  // Warlock Patron Boon: Roll on chosen patron's boonTable in place of a talent roll
+  if (action.type === 'warlock_roll_patron_boon') {
+    const patron = getSelectedPatron(prevData, ref);
+    const boonEntries = patron?.boonTable || [];
+    if (!patron || boonEntries.length === 0) return prevData;
+
+    const chosenBoon = rollSubTableEntry(boonEntries);
+    if (!chosenBoon) return prevData;
+
+    const existingAbilities = Array.isArray(prevData.abilities) ? prevData.abilities : [];
+    const replacedAbility = action.replaceAbilityId
+      ? existingAbilities.find((ab) => ab.id === action.replaceAbilityId) || null
+      : null;
+    const baseList = action.replaceAbilityId
+      ? existingAbilities.filter((ab) => ab.id !== action.replaceAbilityId)
+      : existingAbilities;
+
+    const newAbility = createSubTableAbility(chosenBoon, {
+      slotKey: action.slotKey,
+      category: 'Patron Boon',
+      source: patron.name,
+    });
+
+    return finalizeAbilityGrant(baseList, newAbility, { replacedAbility });
+  }
+
+  // Resolve Config-Defined Sub-Choice for Multi-Option Talents, Features & Patron Boons
   if (action.type === 'talent_subchoice' && action.abilityId && action.choiceId) {
     let nextSpells = [...(prevData.spells || [])];
     let nextLanguages = { ...(prevData.languages || {}) };
+    let nextInventory = [...(prevData.inventory || [])];
     let nextHpRolls = { ...(prevData.hpRolls || {}) };
+    let nextCompanions = prevData.companions;
     let didHpChange = false;
+    const level = Math.max(1, Number(prevData?.descriptors?.level) || 1);
 
     const commonLangs = (ref.languages?.common || []).map((l) =>
       typeof l === 'string' ? l : l.name,
@@ -3411,8 +4695,10 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
         systemConfig,
       );
       const chosenOpt = (resolvedSubCfg?.options || []).find((o) => o.id === action.choiceId);
+      const tpl = findAbilityTemplate(ab, ref);
+      const gw = ab.grantWeapon || tpl?.grantWeapon || chosenOpt?.grantWeapon;
 
-      // Sync language sub-choices (e.g., Warlock Patron Tongue) into prevData.languages
+      // Sync language sub-choices into prevData.languages
       const candidateLang = String(chosenOpt?.language || chosenOpt?.id || '').trim();
       if (candidateLang) {
         const matchedCommon = commonLangs.find(
@@ -3435,19 +4721,26 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
       if (chosenOpt?.spellId) {
         const spellTemplate = (ref.spells || []).find((sp) => sp.id === chosenOpt.spellId);
         if (spellTemplate) {
+          const ownerClassName = spellTemplate.prerequisites?.descriptors?.class?.[0] || '';
+          const ownerClassDef = ownerClassName ? findClassDef(ref, ownerClassName) : null;
+          const castStatKey = String(
+            ownerClassDef?.castingStat || ownerClassDef?.spellcastingStat || '',
+          )
+            .trim()
+            .toLowerCase();
+
           nextSpells.push({
             id: `sp_${spellTemplate.id}_${Date.now()}`,
             catalogId: spellTemplate.id,
             name: spellTemplate.name,
             level: Number(spellTemplate.level) || 1,
-            school: spellTemplate.school || '',
             castingTime: spellTemplate.castingTime || '1 Action',
             range: spellTemplate.range || '',
-            costText: spellTemplate.costText || '',
-            rollFormula: spellTemplate.rollFormula || '',
+            duration: spellTemplate.duration || '',
             description: spellTemplate.description || '',
             isPrepared: true,
             grantedByTalent: true,
+            ...(castStatKey ? { castingStat: castStatKey } : {}),
           });
         }
       }
@@ -3463,6 +4756,64 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
         didHpChange = true;
       }
 
+      if (chosenOpt?.grantCompanion?.catalogId) {
+        nextCompanions = spawnCompanionByCatalogId(
+          nextCompanions || [],
+          chosenOpt.grantCompanion.catalogId,
+          ref,
+          charLevel,
+        );
+      }
+
+      if (gw && gw.fromSubChoice) {
+        const choiceLabel = action.choiceLabel || chosenOpt?.label || action.choiceId;
+        const wpnTpl = (ref.weapons || []).find(
+          (w) =>
+            w.id === action.choiceId || w.name?.toLowerCase() === String(choiceLabel).toLowerCase(),
+        );
+
+        let magicBonus = Number(gw.magicBonus) || 0;
+        if (gw.magicBonusByLevel && typeof gw.magicBonusByLevel === 'object') {
+          Object.entries(gw.magicBonusByLevel).forEach(([lvlKey, bonusVal]) => {
+            if (level >= Number(lvlKey)) magicBonus = Number(bonusVal) || 0;
+          });
+        }
+
+        const displayName = `${ab.name} (${wpnTpl?.name || choiceLabel})`;
+        const newWeapon = {
+          id: `inv_gw_${ab.id}`,
+          name: displayName,
+          category: 'Weapon',
+          type: wpnTpl?.type || (gw.attackType === 'ranged' ? 'Ranged' : 'Melee'),
+          quantity: 1,
+          slots: wpnTpl?.slots !== undefined ? Number(wpnTpl.slots) : 1,
+          value: wpnTpl?.value || '',
+          damage: wpnTpl?.damage || gw.damage || '1d6',
+          damageType: wpnTpl?.damageType || gw.damageType || 'Physical',
+          range: wpnTpl?.range || gw.range || 'Close',
+          properties: Array.isArray(wpnTpl?.properties)
+            ? wpnTpl.properties
+            : Array.isArray(gw.properties)
+              ? gw.properties
+              : [],
+          rollFormula: wpnTpl?.rollFormula || '1d20+STR_MOD',
+          description: wpnTpl?.description || ab.description || '',
+          magicBonus,
+          isMagical: true,
+          equipped: true,
+          grantedByAbilityId: ab.id,
+          magicBonusByLevel: gw.magicBonusByLevel || null,
+          sourceFeature: ab.name,
+        };
+
+        const existingIdx = nextInventory.findIndex((it) => it.grantedByAbilityId === ab.id);
+        if (existingIdx > -1) {
+          nextInventory[existingIdx] = newWeapon;
+        } else {
+          nextInventory.push(newWeapon);
+        }
+      }
+
       return {
         ...ab,
         subChoice: action.choiceId,
@@ -3471,8 +4822,15 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
         ...(Array.isArray(chosenOpt?.effects) ? { effects: chosenOpt.effects } : {}),
         ...(Array.isArray(chosenOpt?.resistances) ? { resistances: chosenOpt.resistances } : {}),
         ...(Array.isArray(chosenOpt?.immunities) ? { immunities: chosenOpt.immunities } : {}),
+        ...(Array.isArray(chosenOpt?.advantageOn) ? { advantageOn: chosenOpt.advantageOn } : {}),
         ...(chosenOpt?.extraHpDie ? { extraHpDie: chosenOpt.extraHpDie } : {}),
         ...(chosenOpt?.grantsTalentSlot ? { grantsTalentSlot: true } : {}),
+        ...(chosenOpt?.abilityMod ? { abilityMod: chosenOpt.abilityMod } : {}),
+        ...(chosenOpt?.subTableGrant ? { subTableGrant: chosenOpt.subTableGrant } : {}),
+        ...(Array.isArray(chosenOpt?.grantsWeapons)
+          ? { grantsWeapons: chosenOpt.grantsWeapons }
+          : {}),
+        ...(Array.isArray(chosenOpt?.grantsArmor) ? { grantsArmor: chosenOpt.grantsArmor } : {}),
       };
     });
 
@@ -3481,7 +4839,9 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
       abilities: nextAbilities,
       spells: nextSpells,
       languages: nextLanguages,
+      inventory: nextInventory,
       ...(didHpChange ? { hpRolls: nextHpRolls } : {}),
+      ...(nextCompanions !== prevData.companions ? { companions: nextCompanions } : {}),
     };
 
     return didHpChange
@@ -3489,7 +4849,7 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
       : nextState;
   }
 
-  // 3b. Resolve Split Attribute Distribution (e.g., Paragon +1 / +1 across any two stats)
+  // Resolve Split Attribute Distribution (e.g., Paragon +1 / +1 across any two stats)
   if (
     action.type === 'talent_stat_split' &&
     action.abilityId &&
@@ -3501,24 +4861,27 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
       return prevData;
     }
 
+    const splitBonuses = Array.isArray(action.splitBonuses) ? action.splitBonuses : [];
     const attrs = systemConfig?.attributes || [];
     const statBonus = {};
     const labelParts = [];
 
-    cleanSelections.forEach((attrId) => {
-      statBonus[attrId] = (statBonus[attrId] || 0) + 1;
+    cleanSelections.forEach((attrId, idx) => {
+      const pts = Number(splitBonuses[idx] ?? 1) || 1;
+      statBonus[attrId] = (statBonus[attrId] || 0) + pts;
     });
+
     Object.entries(statBonus).forEach(([attrId, pts]) => {
       const attrDef = attrs.find((a) => a.id === attrId);
       const abbr = attrDef?.abbreviation || attrDef?.name || attrId.toUpperCase();
-      labelParts.push(`+${pts} ${abbr}`);
+      labelParts.push(`${pts >= 0 ? `+${pts}` : pts} ${abbr}`);
     });
 
     const nextAbilities = (prevData.abilities || []).map((ab) => {
       if (ab.id !== action.abilityId) return ab;
       return {
         ...ab,
-        subChoice: `split:${action.selections.join('+')}`,
+        subChoice: `split:${cleanSelections.join('+')}`,
         subChoiceLabel: labelParts.join(', '),
         statBonus,
       };
@@ -3530,32 +4893,68 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
     };
   }
 
-  // 4. Pick an Unlocked Spell
-  if (action.type === 'pick_spell' && action.spellId) {
-    const spellTemplate = (ref.spells || []).find((sp) => sp.id === action.spellId);
-    if (!spellTemplate) return prevData;
+  // Bard Magical Dabbler: Find Random Wand
+  if (action.type === 'find_wand') {
+    const targetClass = String(action.wandClass || 'Wizard').trim();
+    const wandPool = (ref.spells || []).filter(
+      (sp) =>
+        Number(sp.level) <= 3 &&
+        (sp.prerequisites?.descriptors?.class || [])
+          .map((c) => c.toLowerCase())
+          .includes(targetClass.toLowerCase()),
+    );
+    const chosenSpell =
+      wandPool.length > 0 ? wandPool[Math.floor(Math.random() * wandPool.length)] : null;
 
-    const newSpell = {
-      id: `sp_${spellTemplate.id}_${Date.now()}`,
-      catalogId: spellTemplate.id,
-      name: spellTemplate.name,
-      level: Number(spellTemplate.level) || 1,
-      school: spellTemplate.school || '',
-      castingTime: spellTemplate.castingTime || '1 Action',
-      range: spellTemplate.range || '',
-      costText: spellTemplate.costText || '',
-      rollFormula: spellTemplate.rollFormula || '',
-      description: spellTemplate.description || '',
-      isPrepared: true,
+    const wandName = chosenSpell ? `Wand of ${chosenSpell.name}` : `Random ${targetClass} Wand`;
+    const wandDesc = chosenSpell
+      ? `${targetClass} wand containing ${chosenSpell.name} (Tier ${chosenSpell.level}). Activate with a DC ${10 + Number(chosenSpell.level)} CHA check (crit fail triggers a wizard mishap).`
+      : `A random ${targetClass.toLowerCase()} wand found via Magical Dabbler.`;
+
+    const newWandItem = {
+      id: `inv_wand_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: wandName,
+      category: 'Magic Item',
+      type: 'Wand',
+      quantity: 1,
+      slots: 1,
+      isMagical: true,
+      equipped: false,
+      rollFormula: '1d20+CHA_MOD',
+      description: wandDesc,
+    };
+
+    const slotRecord = {
+      id: `ab_wand_${Date.now()}`,
+      catalogId: 'feat_bard_magical_dabbler',
+      slotKey: action.slotKey || null,
+      name: `Magical Dabbler: ${wandName}`,
+      category: 'Class Talent',
+      source: classDef?.name || 'Bard',
+      description: wandDesc,
+      isActive: true,
+      isForced: false,
     };
 
     return {
       ...prevData,
-      spells: [...(prevData.spells || []), newSpell],
+      abilities: [...(prevData.abilities || []), slotRecord],
+      inventory: [...(prevData.inventory || []), newWandItem],
     };
   }
 
-  // 5. Pick a Bonus Language
+  // Pick an Unlocked Spell
+  if (action.type === 'pick_spell' && action.spellId) {
+    const spellTemplate = (ref.spells || []).find((sp) => sp.id === action.spellId);
+    if (!spellTemplate) return prevData;
+
+    return {
+      ...prevData,
+      spells: [...(prevData.spells || []), buildKnownSpellEntry(spellTemplate)],
+    };
+  }
+
+  // Pick a Bonus Language
   if (action.type === 'pick_language' && action.language) {
     const poolKey = action.pool === 'rare' ? 'rare' : 'common';
     const prevPool = Array.isArray(prevData.languages?.[poolKey])
@@ -3573,9 +4972,76 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
     };
   }
 
-  // 6. Roll or Pick from Sub-Tables (Corruption, Black Lotus, Warlock Patron Boons)
+  // Roll N distinct sub-table entries for "chooseOne" grants (e.g., Warlock Favored Vessel)
+  if (action.type === 'roll_subtable_dual' && action.sourceAbilityId) {
+    const pool = getSubTableEntries(action.subTable, prevData, ref, {
+      anyPatron: Boolean(action.anyPatron),
+      patronId: action.patronId || null,
+    });
+    if (pool.length === 0) return prevData;
+
+    const targetCount = Math.max(2, Number(action.count) || 2);
+    const rolled = [];
+    const remainingPool = [...pool];
+
+    for (let i = 0; i < targetCount && remainingPool.length > 0; i += 1) {
+      const picked = rollSubTableEntry(remainingPool);
+      if (!picked) break;
+      rolled.push({
+        id: picked.id,
+        roll: picked.roll,
+        name: picked.name,
+        description: picked.description || '',
+      });
+      const idx = remainingPool.findIndex((e) => e.id === picked.id);
+      if (idx > -1 && remainingPool.length > 1) remainingPool.splice(idx, 1);
+    }
+
+    return {
+      ...prevData,
+      abilities: (prevData.abilities || []).map((ab) =>
+        ab.id === action.sourceAbilityId ? { ...ab, pendingChoices: rolled } : ab,
+      ),
+    };
+  }
+
+  // Keep the chosen entry from a "chooseOne" sub-table roll and discard the rest
+  if (action.type === 'pick_subtable_choice' && action.sourceAbilityId && action.slotKey) {
+    const pool = getSubTableEntries(action.subTable, prevData, ref, {
+      anyPatron: Boolean(action.anyPatron),
+      patronId: action.patronId || null,
+    });
+    const chosenEntry = pool.find((e) => e.id === action.entryId);
+    if (!chosenEntry) return prevData;
+
+    const patron =
+      action.subTable === 'patronBoon'
+        ? action.patronId
+          ? (ref.patrons || []).find((p) => p.id === action.patronId) || null
+          : getSelectedPatron(prevData, ref)
+        : null;
+    const categoryLabel = getSubTableCategory(action.subTable, patron);
+    const newAbility = createSubTableAbility(chosenEntry, {
+      slotKey: action.slotKey,
+      category: categoryLabel,
+      source: categoryLabel,
+    });
+
+    const existingAbilities = prevData.abilities || [];
+    const replacedAbility = existingAbilities.find((ab) => ab.slotKey === action.slotKey) || null;
+    const nextAbilities = existingAbilities
+      .filter((ab) => ab.slotKey !== action.slotKey)
+      .map((ab) => (ab.id === action.sourceAbilityId ? { ...ab, pendingChoices: undefined } : ab));
+
+    return finalizeAbilityGrant(nextAbilities, newAbility, { replacedAbility });
+  }
+
+  // Roll or Pick from Sub-Tables (Corruption, Black Lotus, Warlock Patron Boons)
   if ((action.type === 'roll_subtable' || action.type === 'pick_subtable') && action.slotKey) {
-    const pool = getSubTableEntries(action.subTable, prevData, ref);
+    const pool = getSubTableEntries(action.subTable, prevData, ref, {
+      anyPatron: Boolean(action.anyPatron),
+      patronId: action.patronId || null,
+    });
     if (pool.length === 0) return prevData;
 
     const chosenEntry =
@@ -3585,72 +5051,28 @@ export const resolveAdvancementAction = (prevData, action, systemConfig) => {
 
     if (!chosenEntry) return prevData;
 
-    const patron = action.subTable === 'patronBoon' ? getSelectedPatron(prevData, ref) : null;
-    const categoryLabel =
-      action.subTable === 'corruption'
-        ? 'Corruption'
-        : action.subTable === 'blackLotus'
-          ? 'Black Lotus'
-          : patron
-            ? `${patron.name} Boon`
-            : 'Patron Boon';
-
-    const newAbility = {
-      id: `ab_${chosenEntry.id}_${Date.now()}`,
-      catalogId: chosenEntry.id,
+    const patron =
+      action.subTable === 'patronBoon'
+        ? action.patronId
+          ? (ref.patrons || []).find((p) => p.id === action.patronId) || null
+          : getSelectedPatron(prevData, ref)
+        : null;
+    const categoryLabel = getSubTableCategory(action.subTable, patron);
+    const newAbility = createSubTableAbility(chosenEntry, {
       slotKey: action.slotKey,
-      name: chosenEntry.name,
       category: categoryLabel,
       source: categoryLabel,
-      rolledTable: chosenEntry.roll,
-      costText: chosenEntry.costText || '',
-      rollFormula: chosenEntry.rollFormula || '',
-      description: chosenEntry.description || '',
-      isActive: true,
-      isForced: false,
-      ...(chosenEntry.statBonus ? { statBonus: chosenEntry.statBonus } : {}),
-      ...(Array.isArray(chosenEntry.effects) ? { effects: chosenEntry.effects } : {}),
-      ...(Array.isArray(chosenEntry.resistances) ? { resistances: chosenEntry.resistances } : {}),
-      ...(Array.isArray(chosenEntry.immunities) ? { immunities: chosenEntry.immunities } : {}),
-      ...(chosenEntry.extraHpDie ? { extraHpDie: chosenEntry.extraHpDie } : {}),
-    };
+    });
 
-    const replacedAbility = (prevData.abilities || []).find((ab) => ab.slotKey === action.slotKey);
-    const filteredAbilities = (prevData.abilities || []).filter(
-      (ab) => ab.slotKey !== action.slotKey,
-    );
+    const existingAbilities = prevData.abilities || [];
+    const replacedAbility = existingAbilities.find((ab) => ab.slotKey === action.slotKey) || null;
+    const filteredAbilities = existingAbilities.filter((ab) => ab.slotKey !== action.slotKey);
 
-    const nextHpRolls = { ...(prevData.hpRolls || {}) };
-    if (replacedAbility) {
-      delete nextHpRolls[`boon_${replacedAbility.id}`];
-    }
-    if (newAbility.extraHpDie) {
-      nextHpRolls[`boon_${newAbility.id}`] = rollBonusHpDie(
-        newAbility.extraHpDie,
-        classDef,
-        ancestryDef,
-      );
-    }
-
-    const hasHpImpact =
-      Boolean(newAbility.extraHpDie) ||
-      Boolean(replacedAbility?.extraHpDie) ||
-      (newAbility.effects || []).some((e) => e.targetType === 'resource' && e.targetId === 'hp');
-
-    const nextState = {
-      ...prevData,
-      abilities: [...filteredAbilities, newAbility],
-      ...(hasHpImpact ? { hpRolls: nextHpRolls } : {}),
-    };
-
-    return hasHpImpact
-      ? { ...nextState, resources: syncMaxHpDelta(prevData, nextState, systemConfig) }
-      : nextState;
+    return finalizeAbilityGrant(filteredAbilities, newAbility, { replacedAbility });
   }
 
   return prevData;
 };
-
 /**
  * Generates a complete randomized 1st-level (or 0-level) Shadowdark character
  * using the core rulebook tables (3d6 stats with <14 reroll, ancestry, class,
@@ -3691,37 +5113,6 @@ export const randomizeNewCharacter = (systemConfig, options = {}) => {
   // Auto-grant forced Ancestry Trait + Class Features
   const abilities = syncForcedAbilities({ descriptors, abilities: [] }, systemConfig);
 
-  // Roll Class Talents (2d6 at Lv 1, 3, 5, 7, 9; Humans get +1 roll at Lv 1)
-  // if (level >= 1 && Array.isArray(classDef?.talentTable)) {
-  //   const oddLevels = [1, 3, 5, 7, 9].filter((l) => l <= level);
-
-  //   oddLevels.forEach((lvl) => {
-  //     const rollsThisLevel = lvl === 1 && ancestryDef?.extraTalentAtLevel1 ? 2 : 1;
-
-  //     for (let s = 0; s < rollsThisLevel; s += 1) {
-  //       const tRoll = rollDice(2, 6).total;
-  //       const matchedRow = classDef.talentTable.find((row) => matchesRollRange(row.roll, tRoll));
-  //       const talentTemplate = resolveTalentEntry(matchedRow, classDef, ref);
-
-  //       if (talentTemplate) {
-  //         abilities.push({
-  //           id: `ab_${talentTemplate.id}_lvl${lvl}_${s}_${Date.now()}`,
-  //           catalogId: talentTemplate.id,
-  //           slotKey: `lvl_${lvl}_talent_${s}`,
-  //           rolled2d6: tRoll,
-  //           name: talentTemplate.name,
-  //           category: talentTemplate.category || 'Class Talent',
-  //           source: talentTemplate.source || classDef.name,
-  //           rollFormula: talentTemplate.rollFormula || '',
-  //           description: talentTemplate.description || '',
-  //           isActive: true,
-  //           isForced: false,
-  //         });
-  //       }
-  //     }
-  //   });
-  // }
-
   // Calculate Starting Hit Points (Max Hit Die at Lv 1 + CON + Ancestry bonuses; rolled Lv 2+)
   const hpRolls = {};
   if (level >= 2 && classDef) {
@@ -3739,14 +5130,13 @@ export const randomizeNewCharacter = (systemConfig, options = {}) => {
   let spells = syncForcedSpells({ descriptors, spells: [] }, systemConfig);
   if (level >= 1 && classDef) {
     const classLower = classDef.name.toLowerCase();
+    const alignmentLower = (descriptors.alignment || '').toLowerCase();
     const forcedSet = new Set(classDef.forcedSpells || []);
     const tier1Pool = (ref.spells || []).filter(
       (sp) =>
         Number(sp.level) === 1 &&
         !forcedSet.has(sp.id) &&
-        (sp.prerequisites?.descriptors?.class || [])
-          .map((c) => c.toLowerCase())
-          .includes(classLower),
+        matchesSpellClassAndAlignment(sp, classLower, alignmentLower),
     );
 
     const spellCount =
@@ -3754,19 +5144,7 @@ export const randomizeNewCharacter = (systemConfig, options = {}) => {
     const shuffledPool = [...tier1Pool].sort(() => Math.random() - 0.5);
 
     shuffledPool.slice(0, spellCount).forEach((sp) => {
-      spells.push({
-        id: `sp_${sp.id}_${Math.random().toString(36).slice(2, 5)}`,
-        catalogId: sp.id,
-        name: sp.name,
-        level: Number(sp.level) || 1,
-        school: sp.school || '',
-        castingTime: sp.castingTime || '1 Action',
-        range: sp.range || '',
-        costText: sp.costText || '',
-        rollFormula: sp.rollFormula || '',
-        description: sp.description || '',
-        isPrepared: true,
-      });
+      spells.push(buildKnownSpellEntry(sp));
     });
   }
 
@@ -3808,6 +5186,7 @@ export const randomizeNewCharacter = (systemConfig, options = {}) => {
 
 export const shadowDarkEngine = {
   id: 'shadowdark_v1',
+  getAbilityUnlockLevel,
   calcModifier,
   calcDerivedStat,
   calcMaxEncumbrance,
@@ -3823,6 +5202,7 @@ export const shadowDarkEngine = {
   generateRandomName,
   rollAbilityScores,
   buildAbilitiesList,
+  buildAbilities: buildAbilitiesList,
   syncForcedAbilities,
   syncForcedSpells,
   rerollClassTalents,
@@ -3837,4 +5217,8 @@ export const shadowDarkEngine = {
   resolveAdvancementAction,
   resolveCarouse,
   resolveRest,
+  enrichSystemConfig,
+  rollRandomLuxuryOrGem,
+  rollRandomMagicItem,
+  rollRandomTreasure,
 };

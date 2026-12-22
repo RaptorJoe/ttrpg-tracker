@@ -31,12 +31,31 @@ export const evaluatePrerequisites = (prereqs = null, characterData = {}, system
   // 2. Descriptor Match (e.g., { class: ["Fighter", "Paladin"], race: "Elf" })
   if (prereqs.descriptors && typeof prereqs.descriptors === 'object') {
     Object.entries(prereqs.descriptors).forEach(([key, allowed]) => {
+      if (key === 'alignmentByClass' && allowed && typeof allowed === 'object') {
+        const currentClass = String(descriptors.class || '').trim();
+        const matchedClassKey = Object.keys(allowed).find(
+          (cls) => cls.toLowerCase() === currentClass.toLowerCase(),
+        );
+        if (matchedClassKey) {
+          const allowedAligns = Array.isArray(allowed[matchedClassKey])
+            ? allowed[matchedClassKey]
+            : [allowed[matchedClassKey]];
+          const charAlign = String(descriptors.alignment || '')
+            .trim()
+            .toLowerCase();
+          const alignOk = allowedAligns.some((a) => String(a).trim().toLowerCase() === charAlign);
+          if (!alignOk) {
+            reasons.push(`${matchedClassKey} Alignment: ${allowedAligns.join(' or ')}`);
+          }
+        }
+        return;
+      }
+
       const charVal = String(descriptors[key] || '')
         .trim()
         .toLowerCase();
       const allowedList = Array.isArray(allowed) ? allowed : [allowed];
       const matches = allowedList.some((opt) => String(opt).trim().toLowerCase() === charVal);
-
       if (!matches) {
         const label = systemConfig?.descriptorFields?.find((f) => f.id === key)?.label || key;
         reasons.push(`${label}: ${allowedList.join(' or ')}`);
@@ -128,11 +147,21 @@ export const formatPrerequisiteSummary = (prereqs) => {
   const parts = [];
 
   if (prereqs.minLevel) parts.push(`Lvl ${prereqs.minLevel}+`);
-  if (prereqs.descriptors) {
-    Object.values(prereqs.descriptors).forEach((val) => {
-      parts.push(Array.isArray(val) ? val.join('/') : val);
+
+  if (prereqs.descriptors && typeof prereqs.descriptors === 'object') {
+    Object.entries(prereqs.descriptors).forEach(([key, val]) => {
+      if (key === 'alignmentByClass' && val && typeof val === 'object') {
+        const alignParts = Object.entries(val).map(([cls, aligns]) => {
+          const list = Array.isArray(aligns) ? aligns.join('/') : aligns;
+          return `${cls}: ${list}`;
+        });
+        if (alignParts.length > 0) parts.push(alignParts.join(', '));
+      } else {
+        parts.push(Array.isArray(val) ? val.join('/') : val);
+      }
     });
   }
+
   if (prereqs.minStats) {
     Object.entries(prereqs.minStats).forEach(([k, v]) => parts.push(`${k.toUpperCase()} ${v}+`));
   }

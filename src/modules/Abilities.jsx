@@ -1,4 +1,5 @@
 import React, { useContext, useMemo, useState } from 'react';
+import { ModalContext } from '../contexts/ModalContext';
 import {
   FiPlus,
   FiTrash2,
@@ -27,6 +28,7 @@ const AbilityCard = ({
   onUpdateAbilityUses,
   onTrigger,
 }) => {
+  const { openLedger } = useContext(ModalContext) || {};
   const [isExpanded, setIsExpanded] = useState(!isCompactMode);
 
   const isPermanent =
@@ -50,10 +52,38 @@ const AbilityCard = ({
     new Set([
       ...statBonusChips,
       ...(ability.effects || []).map((e) => summarizeEffectChip(e, targetLabelMap)),
+      ...(Array.isArray(ability.extraEffectChips) ? ability.extraEffectChips : []),
       ...(ability.resistances || []).map((r) => `Resist: ${r}`),
       ...(ability.immunities || []).map((im) => `Immune: ${im}`),
     ]),
   ).filter(Boolean);
+
+  const hasLedger = Boolean(ability.ledger?.length || ability.rollFormula);
+  const hasReferenceTable =
+    Array.isArray(ability.referenceTable) && ability.referenceTable.length > 0;
+  const tableHeaders = ability.referenceTableHeaders || {};
+  const showDcColumn =
+    hasReferenceTable &&
+    ability.referenceTable.some(
+      (row) => row.dc !== undefined && row.dc !== null && row.dc !== '' && row.dc !== '—',
+    );
+  const showRollColumn = Boolean(ability.rollFormula && onTrigger);
+  const hasExpandableDetails = Boolean(ability.description || hasReferenceTable);
+
+  const handleOpenAbilityLedger = (e) => {
+    if (!openLedger || !hasLedger) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openLedger({
+      title: ability.name,
+      totalValue: ability.rollFormula || ability.costText || 'Active',
+      ledger:
+        ability.ledger?.length > 0
+          ? ability.ledger
+          : [{ source: ability.originBadge || ability.name, value: ability.rollFormula }],
+      colorTheme,
+    });
+  };
 
   const handleRoll = (e) => {
     e.stopPropagation();
@@ -68,6 +98,7 @@ const AbilityCard = ({
 
   return (
     <div
+      onContextMenu={handleOpenAbilityLedger}
       style={{
         border: `1px solid ${isPendingChoice ? alertColor : 'var(--border-color)'}`,
         borderLeft: `4px solid ${stripeColor}`,
@@ -108,8 +139,8 @@ const AbilityCard = ({
                 style={{
                   fontSize: '0.72rem',
                   fontWeight: 'bold',
-                  padding: '2px 7px',
-                  borderRadius: '4px',
+                  padding: 'var(--spacing-xxs) var(--spacing-sm)',
+                  borderRadius: 'var(--radius-sm)',
                   backgroundColor: 'var(--bg-app)',
                   border: '1px solid var(--border-color)',
                   color: 'var(--text-secondary)',
@@ -123,12 +154,12 @@ const AbilityCard = ({
             {ability.costText && (
               <span
                 style={{
-                  fontSize: '0.72rem',
+                  fontSize: '0.8rem',
                   fontWeight: 'bold',
-                  padding: '2px 7px',
-                  borderRadius: '4px',
-                  backgroundColor: `${stripeColor}18`,
-                  border: `1px solid ${stripeColor}`,
+                  padding: 'var(--spacing-xxs) var(--spacing-sm)',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: `${stripeColor}16`,
+                  border: `1px solid ${stripeColor}66`,
                   color: stripeColor,
                 }}
               >
@@ -143,16 +174,16 @@ const AbilityCard = ({
             )}
           </div>
 
-          {effectChips.length > 0 && (
+          {(effectChips.length > 0 || (statBonusChips.length === 0 && ability.subChoiceLabel)) && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '6px' }}>
               {effectChips.map((chip, idx) => (
                 <span
                   key={idx}
                   style={{
-                    fontSize: '0.74rem',
+                    fontSize: '0.8rem',
                     fontWeight: 700,
-                    padding: '2px 8px',
-                    borderRadius: '999px',
+                    padding: 'var(--spacing-xxs) var(--spacing-sm)',
+                    borderRadius: 'var(--radius-sm)',
                     backgroundColor: `${stripeColor}16`,
                     border: `1px solid ${stripeColor}66`,
                     color: 'var(--text-primary)',
@@ -161,30 +192,28 @@ const AbilityCard = ({
                   {chip}
                 </span>
               ))}
+
+              {statBonusChips.length === 0 && ability.subChoiceLabel && (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: 'var(--spacing-xxs) var(--spacing-sm)',
+                    borderRadius: 'var(--radius-sm)',
+                    backgroundColor: `${stripeColor}16`,
+                    border: `1px solid ${stripeColor}66`,
+                    color: 'var(--text-primary)',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  <FiCheckCircle size={13} style={{ color: stripeColor, flexShrink: 0 }} />
+                  <span>Selected: {ability.subChoiceLabel}</span>
+                </div>
+              )}
             </div>
           )}
-
-          {effectChips.length === 0 && ability.subChoiceLabel && (
-            <div
-              style={{
-                marginTop: '6px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '3px 10px',
-                borderRadius: 'var(--radius-sm)',
-                backgroundColor: `${colorTheme}1A`,
-                border: `1px solid ${colorTheme}`,
-                color: 'var(--text-primary)',
-                fontSize: '0.82rem',
-                fontWeight: 600,
-              }}
-            >
-              <FiCheckCircle size={13} style={{ color: colorTheme, flexShrink: 0 }} />
-              <span>Selected: {ability.subChoiceLabel}</span>
-            </div>
-          )}
-
           {!ability.subChoiceLabel && isPendingChoice && (
             <div
               style={{
@@ -231,7 +260,7 @@ const AbilityCard = ({
                 maxValue={maxUses}
                 colorTheme={stripeColor}
                 onValueChange={(_, nextVal) =>
-                  onUpdateAbilityUses && onUpdateAbilityUses(abilityId, nextVal)
+                  onUpdateAbilityUses && onUpdateAbilityUses(abilityId, nextVal, maxUses)
                 }
               />
             </div>
@@ -257,7 +286,7 @@ const AbilityCard = ({
               }}
             >
               <FiZap size={13} />
-              <span>{ability.rollFormula}</span>
+              <span>{ability.rollLabel || ability.rollFormula}</span>{' '}
             </button>
           )}
 
@@ -286,7 +315,7 @@ const AbilityCard = ({
         </div>
       </div>
 
-      {isExpanded && ability.description && (
+      {isExpanded && hasExpandableDetails && (
         <div
           style={{
             padding: 'var(--spacing-xs) var(--spacing-md) var(--spacing-sm)',
@@ -295,9 +324,145 @@ const AbilityCard = ({
             fontSize: '0.88rem',
             lineHeight: 1.45,
             color: 'var(--text-secondary)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
           }}
         >
-          {ability.description}
+          {ability.description && <div>{ability.description}</div>}
+
+          {hasReferenceTable && (
+            <div
+              style={{
+                border: '1px solid var(--border-color)',
+                borderRadius: 'var(--radius-sm)',
+                overflow: 'hidden',
+                backgroundColor: 'var(--bg-surface)',
+              }}
+            >
+              <table
+                style={{
+                  width: '100%',
+                  borderCollapse: 'collapse',
+                  fontSize: '0.82rem',
+                }}
+              >
+                <thead>
+                  <tr
+                    style={{
+                      backgroundColor: 'var(--bg-app)',
+                      borderBottom: '1px solid var(--border-color)',
+                      textAlign: 'left',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    {showDcColumn && (
+                      <th style={{ padding: '6px 8px', width: '48px' }}>
+                        {tableHeaders.dc || 'DC'}
+                      </th>
+                    )}
+                    <th style={{ padding: '6px 8px', width: '130px' }}>
+                      {tableHeaders.name || 'Option'}
+                    </th>
+                    <th style={{ padding: '6px 8px' }}>{tableHeaders.effect || 'Effect'}</th>
+                    {showRollColumn && (
+                      <th style={{ padding: '6px 8px', width: '78px', textAlign: 'right' }}>
+                        {tableHeaders.action || 'Check'}
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {ability.referenceTable.map((row) => {
+                    const isAdv = Boolean(row.hasAdvantage);
+                    return (
+                      <tr
+                        key={row.id || row.name}
+                        style={{
+                          borderTop: '1px solid var(--border-color)',
+                          backgroundColor: isAdv ? `${colorTheme}14` : 'transparent',
+                        }}
+                      >
+                        {showDcColumn && (
+                          <td
+                            style={{
+                              padding: '6px 8px',
+                              fontWeight: 800,
+                              color: isAdv ? colorTheme : 'var(--text-primary)',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {row.dc ?? '—'}
+                          </td>
+                        )}
+                        <td
+                          style={{
+                            padding: '6px 8px',
+                            fontWeight: 700,
+                            color: 'var(--text-primary)',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <span>{row.name}</span>
+                          {isAdv && (
+                            <span
+                              style={{
+                                marginLeft: '6px',
+                                fontSize: '0.68rem',
+                                fontWeight: 800,
+                                padding: '1px 5px',
+                                borderRadius: '999px',
+                                backgroundColor: colorTheme,
+                                color: '#fff',
+                                verticalAlign: 'middle',
+                              }}
+                            >
+                              ADV
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ padding: '6px 8px', color: 'var(--text-secondary)' }}>
+                          {row.effect}
+                        </td>
+                        {showRollColumn && (
+                          <td style={{ padding: '6px 8px', textAlign: 'right' }}>
+                            <button
+                              type='button'
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const dcSuffix =
+                                  row.dc !== undefined && row.dc !== null && row.dc !== ''
+                                    ? ` (DC ${row.dc})`
+                                    : '';
+                                onTrigger({
+                                  actionName: `${ability.name}: ${row.name}${dcSuffix}${isAdv ? ' [ADV]' : ''}`,
+                                  rollFormula: ability.rollFormula,
+                                  ...(isAdv ? { rollMode: 'advantage' } : {}),
+                                });
+                              }}
+                              style={{
+                                padding: '3px 8px',
+                                borderRadius: 'var(--radius-sm)',
+                                border: `1px solid ${isAdv ? colorTheme : 'var(--border-color)'}`,
+                                backgroundColor: isAdv ? colorTheme : 'var(--bg-panel)',
+                                color: isAdv ? '#fff' : 'var(--text-primary)',
+                                fontWeight: 700,
+                                fontSize: '0.75rem',
+                                cursor: 'pointer',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {isAdv ? 'Roll ADV' : 'Roll'}
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>

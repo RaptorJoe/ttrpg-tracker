@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { FiX, FiCheckCircle, FiAlertCircle, FiList, FiUsers } from 'react-icons/fi';
 import { GiDiceEightFacesEight } from 'react-icons/gi';
+import { getSystemEngine } from '../../engines';
 import { rollDie } from '../../utils/diceRoller';
 import {
   normalizeWealthMap,
@@ -9,10 +10,16 @@ import {
   formatBaseToCoins,
 } from '../../utils/currencyUtils';
 
+const formatSigned = (n) => {
+  const num = Number(n) || 0;
+  return num >= 0 ? `+${num}` : `${num}`;
+};
+
 export const CarouseModal = ({
   isOpen,
   actionConfig = null,
   characterData = {},
+  systemConfig = {},
   currencies = [],
   colorTheme = 'var(--theme-color)',
   onClose,
@@ -39,6 +46,17 @@ export const CarouseModal = ({
     [wealthMap, currencies],
   );
 
+  const carouseBonus = useMemo(() => {
+    const engine = getSystemEngine(systemConfig);
+    if (engine.getCarouseBonus) {
+      return Number(engine.getCarouseBonus(characterData, systemConfig)) || 0;
+    }
+    return (characterData?.abilities || []).reduce(
+      (sum, ab) => (ab.isActive === false ? sum : sum + (Number(ab.carouseBonus) || 0)),
+      0,
+    );
+  }, [characterData, systemConfig]);
+
   const safePartySize = Math.max(1, Math.floor(Number(partyMembers) || 1));
 
   const getTierShareBase = (tier) => {
@@ -64,14 +82,13 @@ export const CarouseModal = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, tiers]);
 
-  if (!isOpen || !actionConfig) return null;
-
   const selectedTier = tiers.find((t) => t.id === selectedTierId) || tiers[0] || null;
+  const tierBonus = Number(selectedTier?.bonus) || 0;
+  const totalRollBonus = tierBonus + carouseBonus;
   const selectedShareBase = waiveCost ? 0 : getTierShareBase(selectedTier);
   const isAffordable = waiveCost || canAffordTier(selectedTier);
 
-  const totalRoll =
-    dieRoll !== null && selectedTier ? Number(dieRoll) + (Number(selectedTier.bonus) || 0) : null;
+  const totalRoll = dieRoll !== null && selectedTier ? Number(dieRoll) + totalRollBonus : null;
 
   const matchedOutcome =
     totalRoll !== null
@@ -122,6 +139,13 @@ export const CarouseModal = ({
 
   const dangerRed = 'var(--color-debuff, #e53935)';
   const buffGreen = 'var(--color-buff, #1f8b23)';
+
+  if (!isOpen || !actionConfig) return null;
+
+  const rollBonusBreakdown =
+    carouseBonus !== 0
+      ? `${formatSigned(tierBonus)} ${formatSigned(carouseBonus)} (Bonus)`
+      : formatSigned(tierBonus);
 
   return (
     <div
@@ -215,6 +239,27 @@ export const CarouseModal = ({
             gap: '14px',
           }}
         >
+          {/* Active Carouse Bonus Pill */}
+          {carouseBonus !== 0 && (
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '7px 12px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'rgba(31, 139, 35, 0.14)',
+                border: `1px solid ${buffGreen}`,
+                color: buffGreen,
+                fontSize: '0.82rem',
+                fontWeight: 'bold',
+              }}
+            >
+              <span>Carousing Bonus</span>
+              <span>{formatSigned(carouseBonus)} to Event Roll</span>
+            </div>
+          )}
+
           {/* Party Split + Purse Controls */}
           <div
             style={{
@@ -350,6 +395,8 @@ export const CarouseModal = ({
                 const shareBase = getTierShareBase(tier);
                 const affordable = waiveCost || totalBaseWealth >= shareBase;
                 const shareLabel = waiveCost ? '0 gp' : formatBaseToCoins(shareBase, currencies);
+                const tBonus = Number(tier.bonus) || 0;
+                const combinedTierBonus = tBonus + carouseBonus;
 
                 return (
                   <button
@@ -423,7 +470,7 @@ export const CarouseModal = ({
                         flexShrink: 0,
                       }}
                     >
-                      +{tier.bonus}
+                      {formatSigned(combinedTierBonus)}
                     </span>
                   </button>
                 );
@@ -450,7 +497,7 @@ export const CarouseModal = ({
                   color: 'var(--text-secondary)',
                 }}
               >
-                2. Roll 1d{dieSides} + {selectedTier?.bonus ?? 0}
+                2. Roll 1d{dieSides} {rollBonusBreakdown}
               </span>
 
               <button
@@ -504,8 +551,8 @@ export const CarouseModal = ({
                 <GiDiceEightFacesEight size={20} />
                 <span>
                   {dieRoll !== null
-                    ? `Reroll 1d${dieSides} (Rolled: ${dieRoll})`
-                    : `Roll 1d${dieSides}`}
+                    ? `Reroll 1d${dieSides} ${rollBonusBreakdown} (Rolled: ${dieRoll})`
+                    : `Roll 1d${dieSides} ${rollBonusBreakdown}`}
                 </span>
               </button>
 
@@ -574,7 +621,8 @@ export const CarouseModal = ({
                     textTransform: 'uppercase',
                   }}
                 >
-                  Result: {totalRoll} (1d{dieSides}: {dieRoll} + {selectedTier?.bonus ?? 0})
+                  Result: {totalRoll} (1d{dieSides}: {dieRoll} {formatSigned(tierBonus)}
+                  {carouseBonus !== 0 ? ` ${formatSigned(carouseBonus)} Bonus` : ''})
                 </span>
 
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -721,7 +769,7 @@ export const CarouseModal = ({
             <span>
               {matchedOutcome
                 ? `Pay ${formatBaseToCoins(selectedShareBase, currencies)} & Apply (${matchedOutcome.benefit})`
-                : `Roll 1d${dieSides} to Resolve`}
+                : `Roll 1d${dieSides} ${rollBonusBreakdown} to Resolve`}
             </span>
           </button>
         </div>

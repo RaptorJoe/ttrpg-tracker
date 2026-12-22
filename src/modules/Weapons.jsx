@@ -6,6 +6,7 @@ import {
   FiChevronDown,
   FiChevronUp,
   FiInfo,
+  FiEdit2,
   FiX,
   FiStar,
   FiAlertTriangle,
@@ -15,6 +16,7 @@ import { ThemeContext } from '../contexts/ThemeContext';
 import { ModalContext } from '../contexts/ModalContext';
 import { PipTracker } from './PipTracker';
 import { CustomEquipmentModal } from '../components/common/CustomEquipmentModal';
+import { ItemCatalogModal } from '../components/common/ItemCatalogModal';
 
 const WeaponCard = ({
   weapon,
@@ -25,6 +27,7 @@ const WeaponCard = ({
   colorTheme = 'var(--theme-color)',
   onEquipToggle,
   onRemoveItem,
+  onEdit,
   onAdjustAmmo,
   onUpdateItemUses,
   onTrigger,
@@ -546,6 +549,28 @@ const WeaponCard = ({
             </div>
           )}
         </div>
+        {onEdit && (
+          <button
+            type='button'
+            onClick={() => onEdit(weapon)}
+            title={`Edit ${weapon.name}`}
+            aria-label={`Edit ${weapon.name}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '28px',
+              height: '28px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border-color)',
+              backgroundColor: 'var(--bg-panel)',
+              color: 'var(--text-secondary)',
+              cursor: 'pointer',
+            }}
+          >
+            <FiEdit2 size={13} />
+          </button>
+        )}
         {handleDelete && (
           <button
             type='button'
@@ -624,7 +649,9 @@ const WeaponCard = ({
 
 export const Weapons = ({
   data = [],
+  characterData = {},
   systemConfig = {},
+  currencies = [],
   colorTheme = 'var(--theme-color)',
   itemType = 'weapon',
   onEquipToggle,
@@ -632,8 +659,14 @@ export const Weapons = ({
   onAdjustWeaponAmmo,
   onUpdateItemUses,
   onLootItem,
+  onBuyItem,
+  onUpdateItem,
   onTrigger,
 }) => {
+  const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+  const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
+  const [customSeedItem, setCustomSeedItem] = useState(null);
+  const [editingItem, setEditingItem] = useState(null);
   const { isCompactMode } = useContext(ThemeContext) || {};
   const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
   const isArmorMode = itemType === 'armor';
@@ -642,7 +675,6 @@ export const Weapons = ({
   const singleKind = isArmorMode ? 'Armor' : isMagicItemMode ? 'Magic Item' : 'Weapon';
 
   const [equippedOnly, setEquippedOnly] = useState(false);
-  const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
 
   const items = useMemo(() => {
     const list = Array.isArray(data)
@@ -666,7 +698,6 @@ export const Weapons = ({
     : isMagicItemMode
       ? `Magic Items (${items.length})`
       : `Weapons (${items.length})`;
-  const customBtnLabel = `Custom ${singleKind}`;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-sm)' }}>
@@ -721,10 +752,9 @@ export const Weapons = ({
               cursor: 'pointer',
               marginLeft: 'auto',
             }}
-            onClick={() => setIsCustomModalOpen(true)}
+            onClick={() => setIsCatalogOpen(true)}
           >
-            <FiPlus size={15} />
-            <span>{customBtnLabel}</span>
+            <span>Add {singleKind}</span>
           </button>
         )}
       </div>
@@ -757,6 +787,7 @@ export const Weapons = ({
               colorTheme={colorTheme}
               onEquipToggle={onEquipToggle}
               onRemoveItem={onRemoveItem}
+              onEdit={onUpdateItem ? (w) => setEditingItem(w) : null}
               onAdjustAmmo={onAdjustWeaponAmmo}
               onUpdateItemUses={onUpdateItemUses}
               onTrigger={onTrigger}
@@ -764,17 +795,74 @@ export const Weapons = ({
           );
         })
       )}
-
-      {isCustomModalOpen && onLootItem && (
+      <ItemCatalogModal
+        isOpen={isCatalogOpen}
+        lockedCategory={singleKind}
+        systemConfig={systemConfig}
+        currencies={currencies}
+        heldWealthMap={characterData?.wealth || {}}
+        storedWealthMap={characterData?.bankWealth || {}}
+        colorTheme={colorTheme}
+        onClose={() => setIsCatalogOpen(false)}
+        onLootItem={onLootItem}
+        onBuyItem={onBuyItem}
+        onOpenCustom={(templateItem) => {
+          setIsCatalogOpen(false);
+          setCustomSeedItem(templateItem || null);
+          setIsCustomModalOpen(true);
+        }}
+      />
+      {editingItem && (onUpdateItem || onLootItem) && (
         <CustomEquipmentModal
-          isOpen={isCustomModalOpen && Boolean(onLootItem)}
+          isOpen={Boolean(editingItem)}
           allowedKinds={[singleKind]}
           defaultKind={singleKind}
+          initialItem={editingItem}
+          isEditingExisting={true}
           allowEquip={allowEquip}
           systemConfig={systemConfig}
           colorTheme={colorTheme}
-          onClose={() => setIsCustomModalOpen(false)}
-          onSave={(newItem) => onLootItem?.(newItem, 1)}
+          onClose={() => setEditingItem(null)}
+          onSave={(updatedItem) => {
+            if (editingItem.isVirtual && onLootItem) {
+              const abilityId =
+                editingItem.grantedByAbilityId || editingItem.id.replace(/^virt_/, '');
+              onLootItem(
+                {
+                  ...updatedItem,
+                  isVirtual: false,
+                  grantedByAbilityId: abilityId,
+                  magicBonusByLevel: editingItem.magicBonusByLevel || null,
+                  sourceFeature: editingItem.sourceFeature || '',
+                },
+                1,
+              );
+            } else {
+              onUpdateItem?.(editingItem.id, updatedItem);
+            }
+            setEditingItem(null);
+          }}
+        />
+      )}
+      {isCustomModalOpen && (onLootItem || onBuyItem) && (
+        <CustomEquipmentModal
+          isOpen={isCustomModalOpen}
+          allowedKinds={[singleKind]}
+          defaultKind={singleKind}
+          initialItem={customSeedItem}
+          isEditingExisting={false}
+          allowEquip={allowEquip}
+          systemConfig={systemConfig}
+          colorTheme={colorTheme}
+          onClose={() => {
+            setIsCustomModalOpen(false);
+            setCustomSeedItem(null);
+          }}
+          onSave={(newItem) => {
+            onLootItem?.(newItem, 1);
+            setCustomSeedItem(null);
+          }}
+          onBuy={onBuyItem}
         />
       )}
     </div>

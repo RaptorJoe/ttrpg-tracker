@@ -26,9 +26,14 @@ export const normalizeConditionsList = (rawConditions) => {
  * @param {Object} characterData - Live character save state.
  * @returns {Array<{ source: string, targetType: string, targetId?: string, value: number }>}
  */
-export const collectActiveModifiers = (characterData = {}, allowEquip = true) => {
+export const collectActiveModifiers = (characterData = {}, options = {}, allowEquip = true) => {
   const modifiers = [];
   const conditions = normalizeConditionsList(characterData.conditions);
+  const activeAbilityList = Array.isArray(options.abilities)
+    ? options.abilities
+    : Array.isArray(characterData?.abilities)
+      ? characterData.abilities
+      : [];
 
   // 1. Active Conditions
   conditions.forEach((cond) => {
@@ -52,12 +57,12 @@ export const collectActiveModifiers = (characterData = {}, allowEquip = true) =>
   });
 
   // 2. Active Boons / Abilities with structured effects[]
-  (characterData.abilities || []).forEach((ab) => {
+  activeAbilityList.forEach((ab) => {
     if (ab.isActive === false) return;
     const sourceLabel = ab.source ? `${ab.name} [${ab.source}]` : ab.name || 'Boon';
     (ab.effects || []).forEach((eff) => {
-      if (eff.targetType === 'attribute' && !eff.rollMode) return;
-      const numericVal = eff.targetType === 'attribute' ? 0 : Number(eff.value) || 0;
+      if (eff.when || eff.formula) return; // Handled dynamically by system engine
+      const numericVal = Number(eff.value) || 0;
       if (numericVal !== 0 || eff.rollMode) {
         modifiers.push({
           source: sourceLabel,

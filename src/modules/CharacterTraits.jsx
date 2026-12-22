@@ -391,7 +391,8 @@ export const CharacterTraits = ({
               ) : (
                 <input
                   type={isNumber ? 'number' : 'text'}
-                  min={field.min}
+                  min={field?.min}
+                  max={field?.max}
                   value={draftDescriptors[field.id] ?? ''}
                   placeholder={field.placeholder || field.label}
                   onChange={(e) =>

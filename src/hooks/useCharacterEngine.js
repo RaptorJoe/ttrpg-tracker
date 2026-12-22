@@ -44,7 +44,19 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     const combinedReferenceDocs = [...mdReferenceDocs, ...(systemConfig.referenceDocs || [])];
 
     const engine = getSystemEngine(systemConfig);
+    const effectiveSystemConfig = engine.enrichSystemConfig
+      ? engine.enrichSystemConfig(systemConfig)
+      : systemConfig;
     const allowEquip = systemConfig?.inventory?.allowEquip ?? true;
+    const unlockedAbilities = engine.filterActiveAbilities
+      ? engine.filterActiveAbilities(rawData, { systemConfig })
+      : Array.isArray(rawData.abilities)
+        ? rawData.abilities
+        : [];
+    const effectiveRawData = {
+      ...rawData,
+      abilities: unlockedAbilities,
+    };
     const activeModifiers = collectActiveModifiers(rawData, allowEquip);
     const defenses = aggregateDefenses(rawData, allowEquip);
     const equipmentProficiencies = engine.calcEquipmentProficiencies
@@ -66,7 +78,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
       const baseScore = Number.isFinite(parsedScore) ? parsedScore : 10;
 
       // Collect permanent/active stat bonuses from Talents & Features
-      const abilityBonuses = (rawData.abilities || [])
+      const abilityBonuses = unlockedAbilities
         .filter((ab) => ab.isActive !== false)
         .flatMap((ab) => {
           const sourceLabel = ab.subChoiceLabel
@@ -142,7 +154,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     const engineContext = {
       stats: scoresMap,
       mods: modsMap,
-      systemConfig,
+      effectiveSystemConfig,
     };
 
     // 2. Process Saving Throws (returns [] when systemMetadata.usesSaves === false)
@@ -151,10 +163,10 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     const saves = usesSaves
       ? (systemConfig.attributes || []).map((attr) => {
           const baseSave = engine.calcSave
-            ? engine.calcSave(attr.id, rawData, engineContext)
+            ? engine.calcSave(attr.id, effectiveRawData, engineContext)
             : {
                 value: modsMap[attr.id] ?? 0,
-                isProficient: Boolean(rawData.saves?.[attr.id]?.isProficient),
+                isProficient: Boolean(effectiveRawData.saves?.[attr.id]?.isProficient),
                 ledger: [{ source: 'Modifier', value: modsMap[attr.id] ?? 0 }],
               };
 
@@ -196,7 +208,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     // 3. Process Derived Stats (delegates base math & formatting to system engine)
     const derivedStats = (systemConfig.derivedStats || []).map((stat) => {
       const override = rawData.overrides?.[stat.id];
-      const baseCalc = engine.calcDerivedStat(stat.id, rawData, engineContext);
+      const baseCalc = engine.calcDerivedStat(stat.id, effectiveRawData, engineContext);
       const aug = getTargetAugment(activeModifiers, 'derivedStat', stat.id);
 
       const finalNumeric =
@@ -234,7 +246,12 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     });
 
     // 4. Process Max Encumbrance / Gear Slots
-    const maxEncumbrance = engine.calcMaxEncumbrance(rawData, scoresMap, modsMap, systemConfig);
+    const maxEncumbrance = engine.calcMaxEncumbrance(
+      effectiveRawData,
+      scoresMap,
+      modsMap,
+      systemConfig,
+    );
 
     // 5. Process Numerical Resources (HP, etc.)
     const resources = (systemConfig.resources || []).map((res) => {
@@ -243,7 +260,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
 
       const computedMax =
         res.hasMax && engine.calcResourceMax
-          ? engine.calcResourceMax(res.id, rawData, engineContext)
+          ? engine.calcResourceMax(res.id, effectiveRawData, engineContext)
           : null;
 
       const maxVal = res.hasMax
@@ -265,7 +282,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
               },
             ]
           : engine.getResourceLedger
-            ? engine.getResourceLedger(res.id, rawData, engineContext)
+            ? engine.getResourceLedger(res.id, effectiveRawData, engineContext)
             : [
                 { source: 'Current', value: currentVal },
                 ...(maxVal !== null ? [{ source: 'Max', value: maxVal }] : []),
@@ -285,8 +302,8 @@ export const useCharacterEngine = (systemConfig, rawData) => {
 
     // 6. Process Pip Trackers (Luck Token, Death Timer, etc.)
     const hydratedAbilities = engine.buildAbilitiesList
-      ? engine.buildAbilitiesList(rawData, engineContext)
-      : rawData.abilities || [];
+      ? engine.buildAbilitiesList(effectiveRawData, engineContext)
+      : unlockedAbilities;
 
     const systemPipTrackers = (systemConfig.pipTrackers || []).map((tracker) => {
       const resData = rawData.resources?.[tracker.id] || {};
@@ -361,10 +378,10 @@ export const useCharacterEngine = (systemConfig, rawData) => {
       advancement: advancementSummary,
       abilities: hydratedAbilities,
       weapons: engine.buildCombatWeapons
-        ? engine.buildCombatWeapons(rawData, engineContext)
+        ? engine.buildCombatWeapons(effectiveRawData, engineContext)
         : (rawData.inventory || []).filter((i) => (i.category || '').toLowerCase() === 'weapon'),
       spells: engine.buildCombatSpells
-        ? engine.buildCombatSpells(rawData, engineContext)
+        ? engine.buildCombatSpells(effectiveRawData, engineContext)
         : rawData.spells || [],
       companions: computedCompanions,
     };
@@ -403,6 +420,7 @@ export const useCharacterEngine = (systemConfig, rawData) => {
         inputType: field.inputType || field.type || 'text',
         showInHeader: Boolean(field.showInHeader),
         ...(field.min !== undefined ? { min: field.min } : {}),
+        ...(field.max !== undefined ? { max: field.max } : {}),
         ...(field.fullWidth ? { fullWidth: true } : {}),
         ...(field.placeholder ? { placeholder: field.placeholder } : {}),
       };
@@ -428,11 +446,12 @@ export const useCharacterEngine = (systemConfig, rawData) => {
     }));
 
     const combatBonuses = engine.calcCombatBonuses
-      ? engine.calcCombatBonuses(rawData, engineContext)
+      ? engine.calcCombatBonuses(effectiveRawData, engineContext)
       : null;
 
     setProcessedData({
       metadata: systemConfig.systemMetadata,
+      systemConfig: effectiveSystemConfig,
       characterHeader,
       allDescriptorFields,
       attributes,
