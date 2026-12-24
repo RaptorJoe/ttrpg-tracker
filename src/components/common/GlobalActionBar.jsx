@@ -130,7 +130,7 @@ export const GlobalActionBar = ({ actions = [], colorTheme = 'var(--bg-surface)'
 
       <div style={styles.barContainer}>
         <div style={styles.actionGroup}>
-          {actions.map((action, idx) => (
+          {actions.map((action = [], idx) => (
             <ActionPillButton key={action.id ?? idx} action={action} style={styles.actionBtn} />
           ))}
         </div>

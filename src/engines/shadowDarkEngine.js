@@ -3197,6 +3197,451 @@ export const resolveCarouse = (
 };
 
 /**
+ * Resolves a Shadowdark Downtime activity attempt:
+ * - Deducts 50 gp if costGp > 0 and !waiveCost (returns null if insufficient funds).
+ * - On failure: increments `downtimeFailures[activity.id]` so next attempt is -3 DC.
+ * - On success: resets `downtimeFailures[activity.id]` and applies mechanical effect.
+ * - Logs the attempt to character Journal (`notes`).
+ */
+const DIE_STEP_LADDER = ['1d4', '1d6', '1d8', '1d10', '1d12'];
+
+const stepUpWeaponDie = (dieStr = '1d6', maxSides = 12) => {
+  const normalized = String(dieStr || '1d6')
+    .toLowerCase()
+    .trim();
+  const match = normalized.match(/(\d*)d(\d+)/);
+  if (!match) return normalized;
+  const count = match[1] || '1';
+  const sides = Number(match[2]) || 6;
+  const curIdx = DIE_STEP_LADDER.indexOf(`1d${sides}`);
+  if (curIdx === -1) {
+    const nextSides = Math.min(maxSides, sides + 2);
+    return `${count}d${nextSides}`;
+  }
+  const nextEntry = DIE_STEP_LADDER[Math.min(DIE_STEP_LADDER.length - 1, curIdx + 1)];
+  const nextSides = Number(nextEntry.replace('1d', ''));
+  return `${count}d${Math.min(maxSides, nextSides)}`;
+};
+
+export const resolveDowntime = (
+  rawData,
+  {
+    activity,
+    categoryLabel = 'Downtime',
+    passed = false,
+    rollDetails = null, // { dieRoll, mod, total, dc, statLabel } or null if manual
+    waiveCost = false,
+    choices = {},
+    systemConfig = {},
+  },
+) => {
+  if (!activity) return rawData;
+
+  const currencies = systemConfig?.wealth?.currencies || [];
+  let nextWealth = { ...(rawData.wealth || {}) };
+  const costGp = waiveCost ? 0 : Math.max(0, Number(activity.costGp) || 0);
+
+  if (costGp > 0 && currencies.length > 0) {
+    const baseCurrency = currencies.find((c) => c.isBase) || currencies[currencies.length - 1];
+    const baseCost = parseCostToBase(`${costGp} gp`, currencies);
+    const deducted = adjustCharacterWealth(
+      nextWealth,
+      { [baseCurrency.id]: baseCost },
+      'lose',
+      currencies,
+    );
+    if (!deducted) return null; // Insufficient funds
+    nextWealth = deducted;
+  }
+
+  const prevFailures = { ...(rawData.downtimeFailures || {}) };
+  const prevTrainingLog = { ...(rawData.martialTrainingLog || {}) };
+  let nextDescriptors = { ...(rawData.descriptors || {}) };
+  let nextInventory = Array.isArray(rawData.inventory) ? [...rawData.inventory] : [];
+  let nextSpells = Array.isArray(rawData.spells) ? [...rawData.spells] : [];
+  let nextConditions = rawData.conditions ? { ...rawData.conditions } : {};
+  let nextAbilities = Array.isArray(rawData.abilities) ? [...rawData.abilities] : [];
+  let nextActiveBuffs = Array.isArray(rawData.activeBuffs) ? [...rawData.activeBuffs] : [];
+  let outcomeSummary = '';
+
+  if (!passed) {
+    prevFailures[activity.id] = (Number(prevFailures[activity.id]) || 0) + 1;
+    const stepReduction = Number(prevFailures[activity.id]) * 3;
+    const nextDc = Math.max(9, (Number(activity.dc) || 12) - stepReduction);
+    outcomeSummary = [
+      `Failed ${activity.label}.`,
+      activity.failNote || '',
+      `Next attempt DC reduced to DC ${nextDc} (-${stepReduction}).`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  } else {
+    // Reset failure counter on success
+    delete prevFailures[activity.id];
+
+    const type = activity.effectType;
+    if (type === 'renown_delta') {
+      const delta = Number(activity.renownDelta) || 1;
+      const prevRenown = Number(nextDescriptors.renown) || 0;
+      nextDescriptors.renown = prevRenown + delta;
+      outcomeSummary = `Renown ${delta >= 0 ? '+' : ''}${delta} (now ${nextDescriptors.renown}).`;
+    } else if (type === 'xp_gain') {
+      const gain = Number(activity.xpGain) || 2;
+      nextDescriptors.xp = (Number(nextDescriptors.xp) || 0) + gain;
+      outcomeSummary = `Gained ${gain} XP (now ${nextDescriptors.xp} XP).`;
+    } else if (type === 'reroll_talent') {
+      const targetId = choices.rerollAbilityId;
+      const oldAbility = nextAbilities.find((ab) => ab.id === targetId);
+      const className = String(rawData?.descriptors?.class || '')
+        .trim()
+        .toLowerCase();
+      const ancestryName = String(rawData?.descriptors?.ancestry || '')
+        .trim()
+        .toLowerCase();
+      const classDef = (systemConfig?.referenceData?.classes || []).find(
+        (c) => c.name.toLowerCase() === className,
+      );
+      const ancestryDef = (systemConfig?.referenceData?.ancestries || []).find(
+        (a) => a.name.toLowerCase() === ancestryName,
+      );
+
+      if (oldAbility && Array.isArray(classDef?.talentTable) && classDef.talentTable.length > 0) {
+        const ref = systemConfig?.referenceData || {};
+        const oldCatId = String(oldAbility.catalogId || oldAbility.id?.replace(/^ab_/, '') || '')
+          .trim()
+          .toLowerCase();
+        const oldName = String(oldAbility.name || '')
+          .trim()
+          .toLowerCase();
+
+        // Roll 2d6 excluding the current talent (and respecting rerollIfDuplicate)
+        let rolledNumber = null;
+        let talentTemplate = null;
+        const remainingAbilities = nextAbilities.filter((ab) => ab.id !== oldAbility.id);
+
+        for (let attempt = 0; attempt < 40; attempt += 1) {
+          const candidateRoll = rollDice(2, 6).total;
+          const matchedRow = classDef.talentTable.find((row) =>
+            matchesRollRange(row.roll, candidateRoll),
+          );
+          const resolved = resolveTalentEntry(matchedRow, classDef, ref);
+          if (!resolved) continue;
+
+          const resId = String(resolved.id || '')
+            .trim()
+            .toLowerCase();
+          const resName = String(resolved.name || '')
+            .trim()
+            .toLowerCase();
+          const isSameTalent = (oldCatId && resId === oldCatId) || (oldName && resName === oldName);
+          const isDup =
+            Boolean(matchedRow?.rerollIfDuplicate || resolved?.rerollIfDuplicate) &&
+            hasDuplicateAbility(
+              remainingAbilities,
+              resolved.id,
+              resolved.name,
+              null,
+              matchedRow?.maxCopies ?? resolved?.maxCopies ?? 1,
+            );
+
+          if (!isSameTalent && (!isDup || attempt === 39)) {
+            rolledNumber = candidateRoll;
+            talentTemplate = resolved;
+            break;
+          }
+        }
+
+        if (talentTemplate) {
+          const matchedTableRow = classDef.talentTable.find(
+            (r) => resolveTalentEntry(r, classDef, ref)?.id === talentTemplate.id,
+          );
+          const newAbility = {
+            id: `ab_${talentTemplate.id}_${Date.now()}`,
+            catalogId: talentTemplate.id,
+            slotKey: oldAbility.slotKey || null,
+            grantedAtLevel: oldAbility.grantedAtLevel ?? null,
+            rolled2d6: rolledNumber,
+            name: talentTemplate.name,
+            category: talentTemplate.category || 'Class Talent',
+            source: talentTemplate.source || classDef.name,
+            costText: talentTemplate.costText || '',
+            rollFormula: talentTemplate.rollFormula || '',
+            description: talentTemplate.description || '',
+            isActive: true,
+            isForced: false,
+            ...(matchedTableRow?.rerollIfDuplicate || talentTemplate.rerollIfDuplicate
+              ? { rerollIfDuplicate: true }
+              : {}),
+            ...(talentTemplate.statBonus ? { statBonus: talentTemplate.statBonus } : {}),
+            ...(Array.isArray(talentTemplate.effects) ? { effects: talentTemplate.effects } : {}),
+            ...(Array.isArray(talentTemplate.resistances)
+              ? { resistances: talentTemplate.resistances }
+              : {}),
+            ...(Array.isArray(talentTemplate.immunities)
+              ? { immunities: talentTemplate.immunities }
+              : {}),
+            ...(Array.isArray(talentTemplate.advantageOn)
+              ? { advantageOn: talentTemplate.advantageOn }
+              : {}),
+            ...(talentTemplate.abilityMod ? { abilityMod: talentTemplate.abilityMod } : {}),
+            ...(talentTemplate.grantWeapon ? { grantWeapon: talentTemplate.grantWeapon } : {}),
+            ...(talentTemplate.weaponDieOverride
+              ? { weaponDieOverride: talentTemplate.weaponDieOverride }
+              : {}),
+            ...(talentTemplate.grantProficiency
+              ? { grantProficiency: talentTemplate.grantProficiency }
+              : {}),
+            ...(talentTemplate.subTableGrant || matchedTableRow?.subTableGrant
+              ? { subTableGrant: talentTemplate.subTableGrant || matchedTableRow.subTableGrant }
+              : {}),
+            ...(talentTemplate.extraHpDie || matchedTableRow?.extraHpDie
+              ? { extraHpDie: talentTemplate.extraHpDie || matchedTableRow.extraHpDie }
+              : {}),
+            ...(talentTemplate.grantsTalentSlot || matchedTableRow?.grantsTalentSlot
+              ? { grantsTalentSlot: true }
+              : {}),
+          };
+
+          nextAbilities = [...remainingAbilities, newAbility];
+
+          // Clean up any old bonus HP die roll and roll a new one if applicable
+          if (oldAbility.extraHpDie && rawData.hpRolls?.[`boon_${oldAbility.id}`]) {
+            const nextHpRolls = { ...(rawData.hpRolls || {}) };
+            delete nextHpRolls[`boon_${oldAbility.id}`];
+            rawData = { ...rawData, hpRolls: nextHpRolls };
+          }
+          if (newAbility.extraHpDie) {
+            rawData = {
+              ...rawData,
+              hpRolls: {
+                ...(rawData.hpRolls || {}),
+                [`boon_${newAbility.id}`]: rollBonusHpDie(
+                  newAbility.extraHpDie,
+                  classDef,
+                  ancestryDef,
+                ),
+              },
+            };
+          }
+
+          outcomeSummary = `Rerolled ${oldAbility.name} → ${newAbility.name} (2d6: ${rolledNumber}).`;
+        } else {
+          outcomeSummary = `No alternate talent available to replace ${oldAbility.name}.`;
+        }
+      } else {
+        outcomeSummary = 'No eligible prior talent selected to reroll.';
+      }
+    } else if (type === 'remove_condition') {
+      const condKey = choices.conditionKey;
+      if (condKey && nextConditions[condKey]) {
+        const condName = nextConditions[condKey].name || condKey;
+        delete nextConditions[condKey];
+        outcomeSummary = `Ended condition/curse: ${condName}.`;
+      } else {
+        outcomeSummary = 'Cleared one curse or affliction.';
+      }
+    } else if (type === 'rumor') {
+      const target = choices.rumorTarget || 'target NPC';
+      const dir = choices.rumorDirection === 'decrease' ? -1 : 1;
+      outcomeSummary = `Rumor spread about ${target} (${dir > 0 ? '+1' : '-1'} renown).`;
+    } else if (type === 'buff_note') {
+      const label = activity.buffLabel || activity.label;
+      nextActiveBuffs.push({
+        id: `dt_buff_${Date.now()}`,
+        targetType: 'note',
+        targetId: activity.id,
+        value: 0,
+        rollMode: 'advantage',
+        source: label,
+        duration: 'Until used',
+      });
+      outcomeSummary = `Granted: ${label}.`;
+    } else if (type === 'weapon_training_split' || type === 'weapon_training_both') {
+      const weaponName = String(choices.weaponName || '').trim();
+      const splitChoice = choices.splitChoice === 'damage' ? 'damage' : 'hit';
+      if (weaponName) {
+        const key = weaponName.toLowerCase();
+        const curLog = { ...(prevTrainingLog[key] || { hit: 0, damage: 0, dieUpgrades: 0 }) };
+        const addHit = type === 'weapon_training_both' || splitChoice === 'hit';
+        const addDmg = type === 'weapon_training_both' || splitChoice === 'damage';
+
+        if (addHit) curLog.hit = (curLog.hit || 0) + 1;
+        if (addDmg) curLog.damage = (curLog.damage || 0) + 1;
+        prevTrainingLog[key] = curLog;
+
+        const effects = [];
+        if (addHit) {
+          effects.push({
+            targetType: 'combat',
+            targetId: 'weaponAttack',
+            value: 1,
+            when: { weaponName },
+          });
+        }
+        if (addDmg) {
+          effects.push({
+            targetType: 'combat',
+            targetId: 'weaponDamage',
+            value: 1,
+            when: { weaponName },
+          });
+        }
+
+        const labelDetail =
+          type === 'weapon_training_both'
+            ? '+1 to hit & damage'
+            : `+1 to ${splitChoice === 'damage' ? 'damage' : 'hit'}`;
+
+        nextAbilities.push({
+          id: `ab_dt_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name: `Martial Training (${weaponName})`,
+          category: 'Downtime Training',
+          source: 'Martial Training',
+          description: `Downtime training grants ${labelDetail} with ${weaponName}.`,
+          effects,
+          isActive: true,
+          isForced: false,
+        });
+        outcomeSummary = `Trained ${weaponName}: ${labelDetail}.`;
+      }
+    } else if (type === 'weapon_die_upgrade') {
+      const weaponName = String(choices.weaponName || '').trim();
+      if (weaponName) {
+        const key = weaponName.toLowerCase();
+        const curLog = { ...(prevTrainingLog[key] || { hit: 0, damage: 0, dieUpgrades: 0 }) };
+        curLog.dieUpgrades = (curLog.dieUpgrades || 0) + 1;
+        prevTrainingLog[key] = curLog;
+
+        let newDieLabel = 'next step';
+        nextInventory = nextInventory.map((item) => {
+          if (String(item.name || '').toLowerCase() === key && item.damage) {
+            const upgraded = stepUpWeaponDie(item.damage, activity.maxDieSides || 12);
+            newDieLabel = upgraded;
+            return { ...item, damage: upgraded };
+          }
+          return item;
+        });
+        outcomeSummary = `Upgraded ${weaponName} damage die to ${newDieLabel} (${curLog.dieUpgrades}/2).`;
+      }
+    } else if (type === 'learn_weapon' || type === 'learn_weapon_or_armor') {
+      const equipName = String(choices.equipmentName || '').trim();
+      const isArmor = choices.equipmentKind === 'armor';
+      if (equipName) {
+        nextAbilities.push({
+          id: `ab_dt_prof_${Date.now()}`,
+          name: `Trained: ${equipName}`,
+          category: 'Downtime Training',
+          source: 'Martial Training',
+          description: `Learned to wield ${equipName} during downtime.`,
+          ...(isArmor ? { grantsArmor: [equipName] } : { grantsWeapons: [equipName] }),
+          isActive: true,
+          isForced: false,
+        });
+        outcomeSummary = `Learned proficiency: ${equipName}.`;
+      }
+    } else if (type === 'create_scroll') {
+      const spell = nextSpells.find((s) => s.id === choices.spellId);
+      const spellName = spell?.name || 'Spell';
+      const tier = Number(spell?.level) || 1;
+      nextInventory.push({
+        id: `inv_scroll_${Date.now()}`,
+        name: `Scroll of ${spellName}`,
+        category: 'Magic Item',
+        type: 'Scroll',
+        quantity: 1,
+        slots: 1,
+        value: `${tier * 80} gp`,
+        isMagicItem: true,
+        equipped: false,
+        description: `Tier ${tier} spell scroll of ${spellName} crafted during downtime.`,
+      });
+      outcomeSummary = `Created Scroll of ${spellName} (Tier ${tier}).`;
+    } else if (type === 'create_wand') {
+      const spell = nextSpells.find((s) => s.id === choices.spellId);
+      const spellName = spell?.name || 'Spell';
+      const tier = Number(spell?.level) || 1;
+      nextInventory.push({
+        id: `inv_wand_${Date.now()}`,
+        name: `Wand of ${spellName}`,
+        category: 'Magic Item',
+        type: 'Wand',
+        quantity: 1,
+        slots: 1,
+        value: `${tier * 100} gp`,
+        isMagicItem: true,
+        craftedWandSpell: spellName.toLowerCase(),
+        equipped: false,
+        description: `Tier ${tier} wand of ${spellName} crafted during downtime. Cannot craft another of the same spell until this wand breaks.`,
+      });
+      outcomeSummary = `Created Wand of ${spellName} (Tier ${tier}).`;
+    } else if (type === 'create_potion') {
+      const potionName = choices.potionName || 'Potion of Healing';
+      const refMagic = systemConfig?.referenceData?.magicItems || [];
+      const tpl = refMagic.find(
+        (m) => String(m.name || '').toLowerCase() === potionName.toLowerCase(),
+      );
+      nextInventory.push({
+        ...(tpl || {}),
+        id: `inv_pot_${Date.now()}`,
+        name: potionName,
+        category: 'Magic Item',
+        quantity: 1,
+        slots: 1,
+        isMagicItem: true,
+        equipped: false,
+        description: tpl?.description || `Crafted ${potionName} during downtime.`,
+      });
+      outcomeSummary = `Created ${potionName}.`;
+    } else if (type === 'trade_spell') {
+      const removeId = choices.removeSpellId;
+      const addTpl = (systemConfig?.referenceData?.spells || []).find(
+        (s) => s.id === choices.addSpellId,
+      );
+      if (removeId && addTpl) {
+        const oldSpell = nextSpells.find((s) => s.id === removeId);
+        nextSpells = nextSpells
+          .filter((s) => s.id !== removeId)
+          .concat(buildKnownSpellEntry(addTpl));
+        outcomeSummary = `Traded ${oldSpell?.name || 'spell'} for ${addTpl.name} (Tier ${addTpl.level}).`;
+      } else {
+        outcomeSummary = 'Traded one known spell for another of the same tier.';
+      }
+    } else {
+      outcomeSummary = activity.description || `Succeeded at ${activity.label}.`;
+    }
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const rollText = rollDetails
+    ? `Rolled ${rollDetails.dieRoll} ${rollDetails.mod >= 0 ? '+' : ''}${rollDetails.mod} (${rollDetails.statLabel.toUpperCase()}) = ${rollDetails.total} vs DC ${rollDetails.dc}`
+    : 'Manually resolved';
+
+  const newNote = {
+    id: `note_dt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    title: `Downtime: ${activity.label} (${passed ? 'Pass' : 'Fail'}) — ${today}`,
+    content: [
+      `${categoryLabel} • ${costGp > 0 ? `${costGp} gp spent` : 'Free'} • ${rollText}`,
+      outcomeSummary,
+    ].join('\n'),
+    updatedAt: today,
+  };
+
+  return {
+    ...rawData,
+    descriptors: nextDescriptors,
+    wealth: nextWealth,
+    downtimeFailures: prevFailures,
+    martialTrainingLog: prevTrainingLog,
+    inventory: nextInventory,
+    spells: nextSpells,
+    conditions: nextConditions,
+    abilities: nextAbilities,
+    activeBuffs: nextActiveBuffs,
+    notes: [newNote, ...(Array.isArray(rawData.notes) ? rawData.notes : [])],
+  };
+};
+
+/**
  * Resolves a Shadowdark Night of Rest:
  * 1. Returns 1d4 randomly selected unprepared spells to prepared status.
  * 2. Rolls 1d4 Luck Tokens, replacing any existing tokens (clamped to maxPips).
@@ -5216,6 +5661,7 @@ export const shadowDarkEngine = {
   buildAdvancementSummary,
   resolveAdvancementAction,
   resolveCarouse,
+  resolveDowntime,
   resolveRest,
   enrichSystemConfig,
   rollRandomLuxuryOrGem,

@@ -200,30 +200,138 @@ You need **Current Level × 10 XP** to advance to the next level. Upon leveling 
 - **Free Storage:** Your first **Backpack** and your first **100 coins** take 0 gear slots. Each additional 100 coins takes 1 slot.
 - **Currency Conversion:** `1 gold piece (gp) = 10 silver pieces (sp) = 100 copper pieces (cp)`.
 
+## Gear
+
+> _"There's always a tool for the job! But there isn't always a job for the tool, admittedly."_
+> — Tarven, dwarf delver and notorious hoarder
+
 ## Basic Adventuring Gear
 
-| Item                    |  Cost  | Qty per Slot | Notes                                                                         |
-| :---------------------- | :----: | :----------: | :---------------------------------------------------------------------------- |
-| **Arrows (20)**         |  1 gp  |     1–20     | Ammunition for shortbows and longbows                                         |
-| **Backpack**            |  2 gp  |      1       | First one is free to carry (0 slots)                                          |
-| **Caltrops (1 bag)**    |  5 sp  |      1       | Living creatures stepping on them take 1 dmg & half speed for 10 rounds       |
-| **Coin**                |   —    |     100      | First 100 coins are free to carry (0 slots)                                   |
-| **Crossbow bolts (20)** |  1 gp  |     1–20     | Ammunition for crossbows                                                      |
-| **Crowbar**             |  5 sp  |      1       | Grants advantage on checks to pry open stuck objects                          |
-| **Flask or bottle**     |  3 sp  |      1       | Glass container holding one draught of liquid                                 |
-| **Flint and steel**     |  5 sp  |      1       | Routine attempts to light a fire always succeed                               |
-| **Gem**                 | Varies |     1–10     | High-value portable treasure                                                  |
-| **Grappling hook**      |  1 gp  |      1       | Three-tined rope anchor                                                       |
-| **Iron spikes (10)**    |  1 gp  |     1–10     | Has eye for threading rope; can wedge doors                                   |
-| **Lantern**             |  5 gp  |      1       | Casts light out to **double near**; requires oil; has shutter                 |
-| **Mirror**              | 10 gp  |      1       | Small, polished metal/glass mirror                                            |
-| **Oil, flask**          |  5 sp  |      1       | Fuels lantern for 1 hr; thrown covers **close** area, burns 4 rounds (1d4/rd) |
-| **Pole (10')**          |  5 sp  |      1       | Wooden 10-foot probing pole                                                   |
-| **Rations (3)**         |  5 sp  |     1–3      | One ration = 1 day of food and water for one person                           |
-| **Rope, 60'**           |  1 gp  |      1       | Hemp rope                                                                     |
-| **Torch**               |  5 sp  |      1       | Casts light out to **near** for **1 hour of real time**                       |
+| Item                | Cost   | Quantity Per Gear Slot                |
+| ------------------- | ------ | ------------------------------------- |
+| Arrows (20)         | 1 gp   | 1–20                                  |
+| Backpack            | 2 gp   | 1 (first one free to carry)           |
+| Ball bearing        | 1 gp   | 1                                     |
+| Bolas               | 2 gp   | 1                                     |
+| Caltrops (one bag)  | 5 sp   | 1                                     |
+| Candle (3)          | 5 cp   | 1–3                                   |
+| Charcoal, jar       | 1 gp   | 1                                     |
+| Coin                | Varies | 100 (first 100 free to carry)         |
+| Crossbow bolts (20) | 1 gp   | 1–20                                  |
+| Crowbar             | 5 sp   | 1                                     |
+| Flash seed          | 1 gp   | 1                                     |
+| Flask or bottle     | 3 sp   | 1                                     |
+| Flint and steel     | 5 sp   | 1                                     |
+| Gem                 | Varies | 1–10                                  |
+| Glow paste, jar     | 2 gp   | 1                                     |
+| Grappling hook      | 1 gp   | 1                                     |
+| Holy water, flask   | 5 sp   | 1                                     |
+| Iron spikes (10)    | 1 gp   | 1–10                                  |
+| Lantern             | 5 gp   | 1                                     |
+| Lantern hook        | 5 sp   | 1                                     |
+| Miner's putty, jar  | 5 sp   | 1                                     |
+| Mirror              | 10 gp  | 1                                     |
+| Net                 | 5 sp   | 1                                     |
+| Oil, flask          | 5 sp   | 1                                     |
+| Pole                | 5 sp   | 1                                     |
+| Rations (3)         | 5 sp   | 1–3                                   |
+| Rope, 60'           | 1 gp   | 1                                     |
+| Rope, morzo silk    | 50 gp  | 1                                     |
+| Saddle              | 30 gp  | 1 (first one free to carry on mount)  |
+| Spear-thrower       | 2 gp   | 1                                     |
+| Tallow, jar         | 5 sp   | 1                                     |
+| Torch               | 5 sp   | 1                                     |
+| Traveler's lamp     | 10 gp  | 1                                     |
+| Wagon               | 120 gp | 15 (first one free to carry on mount) |
 
----
+### Item Descriptions
+
+- **Arrows:** Ammunition for shortbows or longbows.
+
+- **Backpack:** Holds all the gear you can carry. Don't lose it.
+
+- **Ball bearing:** A hefty marble of glossy metal. On a DC 12 DEX check, it rolls a near distance along a straight line. It triggers traps as if it were the footfalls of an adult human. Once it triggers a trap, it is lost or destroyed.
+
+- **Bolas:** Near range, one target. DC 15 DEX to entangle a legged creature the size of a horse or smaller. On a success, the target's speed is reduced to close. It can free itself on its turn with a DC 15 STR or DEX check.
+
+- **Caltrops:** Tiny, triangle-shaped iron spikes. Living creatures who step on caltrops take 1 damage and can only move at half speed for 10 rounds.
+
+- **Candle:** Sheds light out to a close distance for 20 minutes of real time. Light can be hidden from outside observation behind a cloak or hand.
+
+- **Charcoal:** One use. This powder leeches the poison out of an edible item, making it safe.
+
+- **Coin:** One gold piece (gp) is worth 10 silver pieces (sp) or 100 copper pieces (cp). Some call gold pieces "draks," silver pieces "drems," and copper pieces "jibs."
+
+- **Crossbow bolts:** Ammunition for crossbows.
+
+- **Crowbar:** Grants ADV on checks to pry open stuck objects.
+
+- **Flash seed:** A sulfurous seed the size of a peach pit that explodes in a flash of light when it strikes a hard surface. Dark-adapted creatures within near who see it must pass a DC 12 CON check or be blinded for 1 round.
+
+- **Flask or bottle:** Glass containers that hold one draught of liquid.
+
+- **Flint and steel:** A small fire starter. With it, routine attempts to light a fire always succeed.
+
+- **Gem:** Gems come in numerous varieties and are very valuable.
+
+- **Glow paste:** Five uses of a clear, sticky paste that glows faintly green when exposed to air, leaving a subtle mark. Its dim glow lasts for one day.
+
+- **Grappling hook:** A rope anchor with three curved tines.
+
+- **Holy water:** The blessed contents of one flask deals `2d4` damage to an undead creature.
+
+- **Iron spikes:** Strong spikes with holes for threading rope. Can be hammered into hard materials.
+
+- **Lantern:** Casts light to a double near distance. One flask of oil fuels it for an hour of real time. Has a shutter to hide the light.
+
+- **Lantern hook:** Connects to a belt and allows the hands-free use of a lantern.
+
+- **Miner's putty:** A jar with three uses of a tacky brown putty. One glob is strong enough to bond 500 pounds of weight. After use, it dries and flakes off in one day.
+
+- **Mirror:** A small, polished mirror.
+
+- **Net:** Close range, one target. DC 15 DEX to entrap a creature of human size or smaller. An entangled creature can make a DC 12 DEX check on its turn, escaping on a success.
+
+- **Oil flask:** One flask covers a close area and burns for 4 rounds, dealing `1d4` damage each round.
+
+- **Pole:** Wooden, 10' long.
+
+- **Rations:** One day of food and water supply for one person.
+
+- **Rope:** Hemp, 60' long.
+
+- **Rope, morzo silk:** A pencil-thin, 60' rope of tough morzo worm silk. It is immune to all damage except from a silvered or magical source.
+
+- **Saddle:** A rider on the mount wearing it has ADV on checks to stay mounted.
+
+- **Spear-thrower:** When used to throw a spear, increase the spear's range to far.
+
+- **Tallow:** One application of shiny yellow tallow. It can grease a door-sized object, a person, or close area, making it absurdly slippery. The effect lasts one day.
+
+- **Torch:** Sheds light to a near distance. Burns for 30 minutes of real time.
+
+- **Traveler's lamp:** Burns one flask of oil a day. Provides enough meager light to see during hex travel in darkness (but not during combat/crawling rounds).
+
+- **Wagon:** One per mount. Mount moves 4 hexes a day during overland travel, can't carry a rider, and gains `+15` gear slots.
+
+## Poisons
+
+Tinctures, powders, oils, and gasses. Poisons are difficult to procure and are usually illegal.
+
+- **Cost:** Common: 20 gp per dose. Uncommon: 80 gp per dose. Rare: 150 gp per dose.
+
+- **Use:** An untrained user must pass a DC 12 DEX check while employing a non-edible poison or accidentally poison themselves with it. Only living creatures of LV 10 or less are affected by poisons.
+
+| d8  | Name            | Rarity   | Use          | Effects                                         |
+| --- | --------------- | -------- | ------------ | ----------------------------------------------- |
+| 1   | Aminiita root   | Common   | Eat          | DC 12 CON or `3d6` damage                       |
+| 2   | Bluewort paste  | Common   | Injure       | DC 12 CON or paralyzed `1d4` rds                |
+| 3   | Drowsy dust     | Uncommon | Touch (eyes) | DC 12 CON or deep sleep for `1d4` hours         |
+| 4   | Ether of Idos   | Uncommon | Inhale       | DC 12 CON or vivid, waking nightmares `1d4` rds |
+| 5   | Kingslayer oil  | Uncommon | Eat          | DC 18 CON or delayed onset (1 hour) go to 0 HP  |
+| 6   | Nuzule oil      | Rare     | Injure       | DC 15 CON or unconscious 3 rds                  |
+| 7   | Truth-speak oil | Rare     | Touch        | DC 18 CON or gibber truths 1 hr                 |
+| 8   | Vapor of Leng   | Rare     | Inhale       | DC 15 CON or INT stat becomes 3 for `1d4` hours |
 
 # Crawling, Time & Light
 
@@ -285,6 +393,936 @@ When reduced to **0 HP**, you fall unconscious and begin dying (0-level characte
 - **Interrupted Rest:** If disturbed by combat or danger, you gain no benefit from the rest.
 
 ---
+
+# Mounts
+
+- **Rarity:** Mounts are common (C), uncommon (U), rare (R), or legendary (L). All rarities except common require training to ride. Rare mounts are difficult to find and train. Legendary mounts are only found in the wild and must be trained from youth.
+
+- **Gear Slots:** Mounts have a number of gear slots equal to $5\times\text{their STR bonus}$. A rider and the rider's carried gear (such as a backpack and worn items) occupy 10 slots.
+
+- **Movement:** When riding a mount during combat or crawling rounds, use its speed for your movement.
+  - **Flying:** Flying mounts are unaffected by difficult or impassable terrain, but they cannot end overland travel movement in impassable terrain.
+
+- **Personality:** Most mounts need to make a morale check (use rider's CHA) when under duress or startled.
+
+- **Combat:** A rider and mount act on the rider's initiative. Either the rider or mount can take an action on the rider's turn (rider decides). Getting on or off a mount uses up your entire movement.
+
+- **Leveling Up:** A mount gains `1d8` HP per level and $+1$ to attacks on even levels.
+
+- **Feeding Mounts:** Mounts find their own rations in familiar environments if they are allowed to graze. For instance, camels can subsist in the desert. Mounts must be given a ration each day in an environment they are not accustomed to enduring, such as camels in the arctic.
+
+## Mounts Table
+
+| Name          | Cost   | Rarity | Gear Slots | Properties |
+| ------------- | ------ | ------ | ---------- | ---------- |
+| Camel         | 50 gp  | C      | 15         | —          |
+| Camel, silver | 200 gp | R      | 15         | G          |
+| Donkey        | 40 gp  | C      | 20         | S          |
+| Elephant      | 400 gp | R      | 30         | S          |
+| Griffon       | —      | L      | 20         | A, F       |
+| Hippogriff    | —      | L      | 15         | A, F       |
+| Horse         | 50 gp  | C      | 15         | —          |
+| Horse, prized | 90 gp  | C      | 15         | G          |
+| Horse, war    | 100 gp | U      | 20         | A, S       |
+| Moose         | 200 gp | R      | 15         | —          |
+| Pegasus       | —      | L      | 15         | A, F, G    |
+| Pony          | 60 gp  | C      | 20         | G, S       |
+| Scrag         | 150 gp | U      | 10         | —          |
+| Scrag, war    | 250 gp | R      | 15         | A          |
+| Worg          | 200 gp | U      | 10         | A          |
+
+## Mount Personality
+
+| 2d6 + CHA mod | Demeanor | Behaviors                             |
+| ------------- | -------- | ------------------------------------- |
+| 0–4           | Horrid   | DISADV on morale, stubborn, mean      |
+| 5–7           | Ornery   | Tolerates familiar rider, sassy, rude |
+| 8–9           | Reliable | ADV on morale, protective, patient    |
+| 10+           | Lovely   | Immune to morale, loyal, intelligent  |
+
+## Mount Properties
+
+- **Armor (A):** This mount can wear armor (see pg. 112).
+
+- **Flying (F):** This mount can fly while bearing one rider.
+
+- **Good-Tempered (G):** Add $+2$ to this mount's personality roll.
+
+- **Sturdy (S):** This mount has $+5$ gear slots (included on table).
+
+## Mount Stat Blocks
+
+### Camel
+
+Ornery, tan-furred desert beasts.
+
+- **AC** 10, **HP** 12, **ATK** 1 hoof $+3$ (`1d6`) or 1 spit (near) $+0$ (`1d4`), **MV** double near, **S** $+3$, **D** $+0$, **C** $+3$, **I** $-2$, **W** $+1$, **Ch** $-3$, **AL** N, **LV** 2
+
+### Camel, Silver
+
+Rare camels with soft, silvery hair and affable dispositions.
+
+- **AC** 10, **HP** 13, **ATK** 1 hoof $+3$ (`1d6`) or 1 spit (near) $+0$ (`1d4`), **MV** double near, **S** $+3$, **D** $+0$, **C** $+4$, **I** $-2$, **W** $+1$, **Ch** $+0$, **AL** N, **LV** 2
+
+### Donkey
+
+Stocky, long-eared equines.
+
+- **AC** 10, **HP** 6, **ATK** 1 hoof $+3$ (`1d4`), **MV** near, **S** $+3$, **D** $+0$, **C** $+2$, **I** $-2$, **W** $+1$, **Ch** $-2$, **AL** N, **LV** 1
+
+### Elephant
+
+Mighty mammals with tough hide, flappy ears, and a trunk.
+
+- **AC** 14, **HP** 34, **ATK** 2 tusks $+6$ (`1d8`), **MV** near, **S** $+5$, **D** $+0$, **C** $+3$, **I** $-2$, **W** $+1$, **Ch** $+0$, **AL** N, **LV** 7
+
+- **Charge.** Move up to double near in straight line and make 1 tusks attack. If hit, $\times 3$ damage.
+
+### Griffon
+
+Winged hunters with the head of an eagle and body of a lion. Their favored food is horses.
+
+- **AC** 12, **HP** 19, **ATK** 2 rend $+4$ (`1d10`), **MV** double near (fly), **S** $+4$, **D** $+2$, **C** $+1$, **I** $-3$, **W** $+1$, **Ch** $-1$, **AL** N, **LV** 4
+
+### Hippogriff
+
+Fierce, winged creatures with the lower body of a horse and upper body of a giant eagle.
+
+- **AC** 13, **HP** 14, **ATK** 2 rend $+3$ (`1d8`), **MV** double near (fly), **S** $+3$, **D** $+3$, **C** $+1$, **I** $-3$, **W** $+1$, **Ch** $-2$, **AL** N, **LV** 3
+
+### Horse
+
+Powerful, swift herd animals that roam open plains.
+
+- **AC** 11, **HP** 11, **ATK** 1 hooves $+3$ (`1d6`), **MV** double near, **S** $+3$, **D** $+1$, **C** $+2$, **I** $-3$, **W** $+1$, **Ch** $-2$, **AL** N, **LV** 2
+
+### Horse, Prized
+
+Horses bred for their bravery and good temperament.
+
+- **AC** 11, **HP** 15, **ATK** 1 hooves $+4$ (`1d6`), **MV** double near, **S** $+3$, **D** $+1$, **C** $+2$, **I** $-3$, **W** $+1$, **Ch** $+0$, **AL** N, **LV** 3
+
+### Horse, War
+
+Muscular destriers trained to carry warriors into combat.
+
+- **AC** 11, **HP** 15, **ATK** 1 hooves $+4$ (`1d6`), **MV** double near, **S** $+3$, **D** $+1$, **C** $+2$, **I** $-3$, **W** $+1$, **Ch** $-1$, **AL** N, **LV** 3
+
+### Moose
+
+A towering, brown-haired grazer with weighty, flat antlers.
+
+- **AC** 11, **HP** 19, **ATK** 2 antler $+3$ (`1d6`), **MV** double near, **S** $+3$, **D** $+0$, **C** $+1$, **I** $-2$, **W** $+0$, **Ch** $-2$, **AL** N, **LV** 4
+
+### Pegasus
+
+Winged horses with noble bearings and pearly white coats.
+
+- **AC** 12, **HP** 15, **ATK** 2 hooves $+3$ (`1d6`), **MV** double near (fly), **S** $+3$, **D** $+2$, **C** $+2$, **I** $-3$, **W** $+1$, **Ch** $+0$, **AL** N, **LV** 3
+
+### Pony
+
+Stout, dependable draft animals half the height of a horse.
+
+- **AC** 6, **HP** 11, **ATK** 1 hooves $+3$ (`1d4`), **MV** near, **S** $+3$, **D** $+1$, **C** $+2$, **I** $-3$, **W** $+1$, **Ch** $-2$, **AL** N, **LV** 1
+
+### Scrag
+
+Tan monitor lizards as large as cows. They scamper low to the ground on wall-clinging feet.
+
+- **AC** 12, **HP** 11, **ATK** 1 claw $+2$ (`1d6`), **MV** near (climb), **S** $+2$, **D** $+2$, **C** $+2$, **I** $-2$, **W** $+1$, **Ch** $-3$, **AL** N, **LV** 2
+
+### Scrag, War
+
+Oversized scrag lizards trained to be unflinching in combat.
+
+- **AC** 12, **HP** 15, **ATK** 1 claw $+3$ (`1d6`), **MV** near (climb), **S** $+3$, **D** $+2$, **C** $+2$, **I** $-2$, **W** $+1$, **Ch** $-3$, **AL** N, **LV** 3
+
+### Worg
+
+Bat-faced wolves that speak Goblin and often serve as war mounts for goblinkind.
+
+- **AC** 11, **HP** 14, **ATK** 1 bite $+3$ (`1d6`), **MV** double near, **S** $+2$, **D** $+1$, **C** $+1$, **I** $-2$, **W** $+1$, **Ch** $-2$, **AL** C, **LV** 3
+
+# Gods
+
+> _"And so the first Name was given, and Madeera brought forth the land from nothingness."_
+> — Passage from the Covenant
+
+## Madeera the Covenant
+
+**Lawful Goddess**
+
+Madeera upholds order, civilization, and cooperation. She is the mother of all else that is; reality springs from the cosmic laws she created at the beginning of the universe called the Covenant. Her followers value discipline, self-sacrifice, and tradition. Madeera is loving, but also unyielding.
+
+- **In the Reaches:** Madeera is the primary god of the dwarves, who revere order and discipline above all else. Dwarves inscribe passages from the Covenant on unseen surfaces of their buildings, weapons, and armor to protect them from rust and decay. Many humans also worship Madeera, though her ways are seen as archaic. Legend holds that the goddess laid the first stone to build the City of Masks.
+
+### Tenets
+
+1. All things bear a True Name written in the Covenant. Names hold great power; protect them.
+
+2. The Covenant is unchanging. Everything that is, has been, or will come to be is described in it.
+
+3. Do not permit the destructive forces of chaos to undo that which was written.
+
+4. Disorder brings weakness, and weakness brings destruction.
+
+### Spell Penance
+
+| Spell Tier | Details                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| 1          | Cleanse all rust, rot, and damage from your equipment                                                  |
+| 2          | Spend a week applying a ritual tattoo onto your skin detailing a specific Law of the Covenant          |
+| 3          | Fully rebuild a decayed or crumbling structure anew                                                    |
+| 4          | Find a being of great chaos or evil and destroy it                                                     |
+| 5          | Locate a lawless settlement, convert their leaders to Madeera, and enshrine their laws in written form |
+
+### Holy Days
+
+| Name                      | Details                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Feast of the Covenant** | Begins at dawn on the seventh day of spring; feasts of traditional lamb and wine, ritualistic home cleansings and repairs |
+| **Forgefire**             | In the dark of winter, forges are stoked high to craft holy symbols of Madeera                                            |
+| **Laying of the Stone**   | Colorful fall parade in the City of Masks that ends with people stoning a criminal effigy (no longer a real criminal)     |
+
+### Prayer Generator
+
+| d6  | Detail 1              | Detail 2          | Detail 3             |
+| --- | --------------------- | ----------------- | -------------------- |
+| 1   | By the Writ of Law,   | may order         | be restored!         |
+| 2   | In Madeera's name,    | justice shall     | overcome darkness!   |
+| 3   | So says the Covenant, | order shall       | defeat Chaos!        |
+| 4   | Take heart;           | Her Word shall    | cast out the wicked! |
+| 5   | By the Covenant,      | the resolute will | restore integrity!   |
+| 6   | Do not falter;        | strength will     | show us the way!     |
+
+## Saint Terragnis
+
+**Lawful Goddess**
+
+Saint Terragnis embodies righteousness, piousness, and charity. She was a human knight long ago who fought back the hellish legions of the Ninth Circle and ascended into godhood. While the youngest of the Nine, she is widely beloved. She gives humble grace to the needy and fiery punishment to the wicked.
+
+- **In the Reaches:** Saint Terragnis is the most popular deity among the northern humans of the Reaches, although the Nords in the Isles of Andrik ferociously reject the paladins who travel far and wide preaching her tenets. Other ancestries prefer the older gods, who, unlike Saint Terragnis, often have an aspect matching their own people. Still, a knight of Saint Terragnis is a welcome sight to those in need.
+
+### Tenets
+
+1. Do not keep for yourself that which could be given to a person in greater need of it.
+
+2. Offer grace to the repentant, healing to the sick, and justice to the wronged.
+
+3. In the face of absolute evil, destroy it without mercy.
+
+4. Take on suffering so that others need not bear it. Blessed are those who shelter the weak.
+
+### Spell Penance
+
+| Spell Tier | Details                                                |
+| ---------- | ------------------------------------------------------ |
+| 1          | Give aid and alms to a lowly person in need            |
+| 2          | Convert someone to the worship of Saint Terragnis      |
+| 3          | Personally administer justice to correct a great wrong |
+| 4          | Give your possession of greatest value to the poor     |
+| 5          | Seek a legendary foe of extreme evil and dispatch it   |
+
+### Holy Days
+
+| Name                  | Details                                                                                                                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The Ascension**     | The day in late winter when Saint Terragnis ascended to godhood; worshippers lay roses at the grave sites of the revered dead                                                      |
+| **Remembrance**       | In high summer, the faithful re-pledge themselves to charity and humility by wading through running water in simple white robes                                                    |
+| **Night of Mourning** | In the first week of autumn, stage performers re-enact the Battle at Devil's Peak, where St. Terragnis led her knights against the demons of the Ninth Circle in a Pyrrhic victory |
+
+### Prayer Generator
+
+| d6  | Detail 1      | Detail 2                 | Detail 3            |
+| --- | ------------- | ------------------------ | ------------------- |
+| 1   | Give thanks;  | the true-hearted shall   | defeat the wicked!  |
+| 2   | Harken;       | the faithful shall       | triumph!            |
+| 3   | Take heart;   | the holy fire will       | shine in darkness!  |
+| 4   | By Her blade, | the light of truth shall | drive out all evil! |
+| 5   | With Her aid, | the pure shall           | give us absolution! |
+| 6   | By Her word,  | the Saint will           | strengthen us!      |
+
+## Gede
+
+**Neutral Goddess**
+
+Gede revels in life and welcomes death, knowing both are equal. She is neither benevolent nor hateful; she simply is. Gede dwells in the lashing storm and the gentle sky. Her smile is a plentiful harvest, her tears a cruel famine. Gede's faithful know that all comes from and one day returns to her embrace.
+
+- **In the Reaches:** Gede is the deity of those deeply connected to nature. Elves and halflings traditionally follow her, though halflings tend to focus their worship on revelry and bountiful harvests, while elves are more philosophical, centering their rites on the natural cycles of life and death. Some humans and half-elves align with Gede's tenets, especially those who spend most of their time in the wilds.
+
+### Tenets
+
+1. Life hungers. Feast and be merry, live fully, and drink deeply of the bounties around you.
+
+2. Death nourishes. All things must return to the earth, and new life shall spring from it.
+
+3. Protect the natural order from that which would destroy it.
+
+4. Accept the shape that nature takes, be it cruel or kind. All that exists serves a purpose.
+
+### Spell Penance
+
+| Spell Tier | Details                                                 |
+| ---------- | ------------------------------------------------------- |
+| 1          | Plant a seed in the wild and nurture it for a week      |
+| 2          | Conduct a holy feast worthy of Gede's blessings         |
+| 3          | Endure the violence of a storm without shelter or aid   |
+| 4          | Find a powerful corruption of nature and destroy it     |
+| 5          | Locate the oldest tree alive and bring it a worthy gift |
+
+### Holy Days
+
+| Name           | Details                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Awakening**  | When the first flowers bloom, priests of Gede declare Awakening has come; celebrants trade sweets, dance, and wear woven twig crowns                   |
+| **Merry-Make** | The fall harvest heralds a grand feast to celebrate the year's bounty; spiced wine, spit-roasted meats, and jubilant contests of strength mark the day |
+| **The Pale**   | In late winter, when the land has the pallor of death, worshippers shape humanoid figurines of clay, paint them, and bury them in the earth            |
+
+### Prayer Generator
+
+| d6  | Detail 1                    | Detail 2                | Detail 3               |
+| --- | --------------------------- | ----------------------- | ---------------------- |
+| 1   | By Gede,                    | nature                  | shall overcome!        |
+| 2   | Beneath Her verdant boughs, | the sacred balance will | endure all challenges! |
+| 3   | In life or death,           | our resolve will        | grow anew!             |
+| 4   | We give a toast:            | may the wilds be        | ever more beautiful!   |
+| 5   | In sun or storm,            | may Her glory           | find a way!            |
+| 6   | Like a mighty tree,         | we shall be             | unstoppable!           |
+
+## Ord
+
+**Neutral God**
+
+Ord is the arbiter of magic itself, the force that binds Law and Chaos together into a balance of power. Ord's task is to protect this sacred equilibrium between making and unmaking. Legend holds that Ord founded the Library of Gehemna, a secret order of mages that has existed for more than a thousand years.
+
+- **In the Reaches:** No single culture worships Ord as its primary deity, but spellcasters and scholars are often drawn to the Wise One. The most prominent cults of Ord exist among the elvish mages of Lydonia and the wizards of Gedgarrin in the City of Masks. Typical magic-fearing folk see priests and mages of Ord as much the same thing and regard both with unease.
+
+### Tenets
+
+1. Magic is the most sacred force in the cosmos. Do not allow it to be corrupted or abused.
+
+2. Knowledge can be a mighty friend or foe. Share wisdom, but keep dangerous secrets hidden.
+
+3. Keep equilibrium in all things. A light shines only in darkness.
+
+4. Do not allow ignorance to rule. Gather knowledge to yourself and preserve it for others to use.
+
+### Spell Penance
+
+| Spell Tier | Details                                                |
+| ---------- | ------------------------------------------------------ |
+| 1          | Use wizard spell mishaps instead of penance for 1 week |
+| 2          | Recover a piece of lost knowledge and share it         |
+| 3          | Destroy all existing records of a dangerous secret     |
+| 4          | Eradicate a magical force unbalancing Law vs. Chaos    |
+| 5          | See to the creation or unmaking of a mighty artifact   |
+
+### Holy Days
+
+| Name              | Details                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Ord's Chariot** | A sparking, green comet that passes the sky once every three years; spellcasters gift green trinkets to their colleagues |
+| **Binding Day**   | A day in high summer dedicated to the binding of books; contests are held for the most beautifully crafted tome          |
+| **Equilibrium**   | During the day and night of winter's first new moon, adherents eat only bread and water and abstain from using any magic |
+
+### Prayer Generator
+
+| d6  | Detail 1                 | Detail 2           | Detail 3             |
+| --- | ------------------------ | ------------------ | -------------------- |
+| 1   | With His wisdom,         | equilibrium        | will be protected!   |
+| 2   | The cosmic forces speak: | the flow of magic  | shall fill the void! |
+| 3   | For all eternity,        | knowledge must not | fall to ignorance!   |
+| 4   | With our power,          | balance shall      | persist above all!   |
+| 5   | By Ord's staff,          | the deep lore      | will endure!         |
+| 6   | So it is foretold:       | let sacred magic   | be safeguarded!      |
+
+## Memnon
+
+**Chaotic God**
+
+Memnon is the harbinger of destruction, disorder, and anarchy. All things fall to decay, and all must eventually be unmade. Memnon's followers wish to see kings cast down, monuments toppled, and cities reduced to smoking ash. Cruelty and hatred are the destructive flames Memnon stokes.
+
+- **In the Reaches:** Most of society views the open worship of Memnon as malicious and deranged. Only villains, tyrants, and pariahs pledge loyalty to the King of Woe. Yet Memnon's name carries an undeniable power when wielded by a revolutionary. Dynasties crumble and dark ages encroach when his champions rise; these conquerors shape history with blood and fire. In times of ruin, Memnon is with the victorious.
+
+### Tenets
+
+1. Beauty is a useless waste. Ugliness is an affront. Burn the beautiful and the ugly so only purified ash remains.
+
+2. Laws are weapons the weak use to control the strong. Do not allow this to be so.
+
+3. All that exists must one day fall to ruin. See that it is done.
+
+4. Order is a lie. It is empty, false, temporary. Cast it out.
+
+### Spell Penance
+
+| Spell Tier | Details                                                |
+| ---------- | ------------------------------------------------------ |
+| 1          | Burn or destroy an object of sentimental value         |
+| 2          | Plant the seed of rage and hatred in an innocent heart |
+| 3          | Raze and destroy a cherished monument or building      |
+| 4          | Confront a mighty protector of law and defeat it       |
+| 5          | Throw down a great leader and allow anarchy to reign   |
+
+### Holy Days
+
+| Name           | Details                                                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The Razing** | On a night in midwinter, worshippers burn people, animals, and objects chosen by Memnon for offering                                                  |
+| **Six-Lash**   | When the first storm of summer arrives, the faithful must lash themselves six times before the storm ends to prove their devotion to its violent fury |
+| **Chainbreak** | In high summer, prisoners are armed, painted in ash and blood, and given a chance to fight for their release against a brutal champion of Memnon      |
+
+### Prayer Generator
+
+| d6  | Detail 1                   | Detail 2                    | Detail 3                          |
+| --- | -------------------------- | --------------------------- | --------------------------------- |
+| 1   | By Memnon's lash,          | may flames                  | annihilate all!                   |
+| 2   | Let slip havoc;            | our rage shall              | cut a path of death!              |
+| 3   | With His wrath,            | may rot and ruin            | shatter all bonds!                |
+| 4   | By blood and pain,         | our fury shall              | unmake all that is!               |
+| 5   | In the King of Woe's name, | cast down our foes and      | render this world into ash!       |
+| 6   | Unleash our hatred;        | the violence we wreak shall | abolish the laws of the Covenant! |
+
+## Shune the Vile
+
+**Chaotic Goddess**
+
+Shune is the keeper of unbound magic that springs forth from need and want rather than academic study and formula. The Mother of Night revels in the power to defy Law; even death itself need not be obeyed. Dark secrets and passions are her currency, arcane might and undeath her gifts.
+
+- **In the Reaches:** In the Reaches, the open worship of Shune is the same as admitting criminal behavior. Lawful society universally reviles the Dark Lady's tenets. Lone witches and power-hungry mages share a reverence for Shune's unapologetic ambitions. Their fringe cults and covens gather secretly in the dark of the night, and some claim to have spoken to Shune. Of all the gods, she is closest to her children.
+
+### Tenets
+
+1. Discover the secrets within all things. Search for the deep shadows cast by the flame.
+
+2. Gather power to yourself. Use it to enact your will.
+
+3. Embrace your passions and emotions, however dark they may be. Do not deny the truth of what you hold in your heart.
+
+4. Obey only your personal code; there is no law above your own.
+
+### Spell Penance
+
+| Spell Tier | Details                                                                                                                 |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 1          | Learn a minor secret, write it in ink, burn it in offering                                                              |
+| 2          | Steal a tooth from a dead body and wear it as a necklace                                                                |
+| 3          | Learn a major secret, write it in blood, throw it into the sea                                                          |
+| 4          | Wear a blindfold and keep a candle lit without fail for a week                                                          |
+| 5          | Learn a secret nobody else knows, whisper it to one other living person, and then offer that person in ritual sacrifice |
+
+### Holy Days
+
+| Name                  | Details                                                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Night of Whispers** | Each new moon of the three summer months, celebrants comb the wilds at night to find an animal skull and whisper a secret to it        |
+| **Candle-Burn**       | Anyone who sees or hears a raven on a full moon of winter must keep a candle burning all night without fail; Shune herself might visit |
+| **March of Bones**    | In late fall, adherents perform a grim, silent march with rattles and drums made of bone                                               |
+
+### Prayer Generator
+
+| d6  | Detail 1              | Detail 2              | Detail 3                        |
+| --- | --------------------- | --------------------- | ------------------------------- |
+| 1   | In Shune's name,      | may shadows           | torment our foes!               |
+| 2   | In pacts of blood,    | the spirits shall     | devour the weak!                |
+| 3   | By rotting skulls,    | our fury will         | reveal all secrets!             |
+| 4   | By the moon,          | dark magic will       | punish the righteous!           |
+| 5   | Under Shune's eye,    | our mischief will     | grant us power!                 |
+| 6   | At the midnight hour, | may demons and devils | steal the breath of the living! |
+
+## Ramlaat
+
+**Chaotic God**
+
+Ramlaat is the god of war, freedom, betrayal, and survival of the fittest. His adherents prepare themselves for The Blood Rite, a doom that will one day annihilate all but the strongest and most clever of his herd. Ramlaat rewards those who gain victory through any means necessary.
+
+- **In the Reaches:** Orcs and goblinkind worship Ramlaat throughout the Reaches. Goblins exalt Ramlaat's cunning and treachery, while orcs and hobgoblins focus on the god's demand for physical strength and warrior skill. Ramlaat's worshippers view the mountain ram as a symbol of tenacity, freedom, and combativeness. Orcs in the Gilzai Mountains earn the right to wear ram horns as a symbol of honor.
+
+### Tenets
+
+1. Seek to overthrow those who command you; if they are worthy of leading, they will endure.
+
+2. Prepare always for The Blood Rite. It will arrive without warning, and all fate will be decided on that day.
+
+3. Do not suffer weakness. Destroy it lest it infect you.
+
+4. Test your strength and skill. Do not shrink from a challenge.
+
+### Spell Penance
+
+| Spell Tier | Details                                                 |
+| ---------- | ------------------------------------------------------- |
+| 1          | Publicly destroy an object of beauty and artistic value |
+| 2          | Turn the skull of a foe into a helm; wear it for a week |
+| 3          | Openly break a major law in civilization; avoid arrest  |
+| 4          | Defeat three worthy enemies in single combat each       |
+| 5          | Ritually sacrifice a great warrior or ally on an altar  |
+
+### Holy Days
+
+| Name           | Details                                                                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Blood Moon** | Once every three years, a full blood moon reminds Ramlaat's faithful of the coming Blood Rite; violent gladiatorial games winnow out the weak |
+| **Ram's Run**  | At the start of spring, celebrants race through narrow ravines ahead of a pack of charging rams                                               |
+| **Catterghat** | A night of unholy rumpus chosen once a year at random by the local priest of Ramlaat; percussive music, feasting, and cruel mischief abound   |
+
+### Prayer Generator
+
+| d6  | Detail 1                | Detail 2      | Detail 3              |
+| --- | ----------------------- | ------------- | --------------------- |
+| 1   | By The Blood Rite,      | may death     | be dealt!             |
+| 2   | By Ramlaat's horns,     | let violence  | destroy the weak!     |
+| 3   | Show no mercy;          | doom shall    | reign supreme!        |
+| 4   | In the final days,      | His rage will | overtake all!         |
+| 5   | Through blood and fire, | may Chaos     | consume the cowardly! |
+| 6   | Ramlaat has spoken:     | our strength  | shall prevail!        |
+
+## The Lost
+
+**Chaotic Gods**
+
+The Lost were once two of The Nine primary gods in the Reaches. But the other gods cast them down for unspeakable crimes, expelling them from even their own memories. These gods' names are lost, expunged, and forgotten. Yet there are those who seek to remember this forbidden knowledge.
+
+- **In the Reaches:** Worshipping The Lost is a form of blasphemy. Most people in the Reaches consider it bad luck to even speak about The Lost, let alone revere them. Whatever they did to be cast down by the other gods must have been unforgivable. Cultists of The Lost gather in many hidden corners of the Reaches, and these zealots who pledge their souls to the fallen gods are dangerous indeed.
+
+### Tenets
+
+1. Seek The Lost. They are out there, whispering and waiting. They want to be found. They must be found.
+
+2. Free The Lost. They are held imprisoned, and it can not be. They want to be freed. They must be freed.
+
+3. Destroy those who cast out The Lost. They have sown their own fates. The Lost want vengeance. It must be reaped.
+
+### Spell Penance
+
+| Spell Tier | Details                                             |
+| ---------- | --------------------------------------------------- |
+| 1          | Deface a temple to one of the remaining seven gods  |
+| 2          | Commune with a being who has memory of The Lost     |
+| 3          | Slay a priest of one of the remaining seven gods    |
+| 4          | Swim to the ocean floor and leave a worthy offering |
+| 5          | Locate one of The Lost or a direct link to them     |
+
+### Holy Days
+
+| Name             | Details                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Imprisonment** | A day each year chosen by a high priest; worshippers spend the day in total darkness to mourn, fast, and drive nails into their flesh |
+| **Bloodletting** | Worshippers stand at the edge of the sea in winter and let the blood of human and animal sacrifices into the water                    |
+| **Three-Moon**   | In the spring thaw, worshippers spend 3 days without sleep to induce holy hallucinations                                              |
+
+### Prayer Generator
+
+| d6  | Detail 1               | Detail 2          | Detail 3                      |
+| --- | ---------------------- | ----------------- | ----------------------------- |
+| 1   | Though The Lost sleep, | their memory will | annihilate the betrayer gods! |
+| 2   | When The Lost awaken,  | may their fury    | fill the cosmos with terror!  |
+| 3   | In deep dreams,        | may their return  | evaporate all souls!          |
+| 4   | The chains erode;      | their power shall | blast all minds!              |
+| 5   | From the void,         | their echoes will | bring darkest night!          |
+| 6   | Our day comes;         | may their names   | shatter the balance!          |
+
+# Patrons
+
+Patrons are eldritch beings of immense power who grant magical abilities and boons to mortals who earn their favor. A patron can be a god, but more often, a patron is simply a being who has transcended ordinary existence through great strength or magical ability.
+
+Patrons do not seek worship from petitioners. Instead, they want mystical offerings in exchange for their gifts. For instance, the Willowman might demand to feast upon the petitioner's nightmares on the dark of a moonless night. Mugdulblub might require the boiling of tooth and bone into a broth that must be consumed.
+
+- **Communing with Patrons:** A patron imparts a ritual to its petitioners that they can use to commune with it. This rite takes several hours to enact and should not be used lightly. Patrons are unpredictable, immortal beings whose agendas are far beyond understanding. They are angered by trifling matters and foolish requests.
+
+- **Gaining Boons:** A patron grants a warlock PC a Patron Boon at every even level (see class description, pg. 69). Petitioners, including warlocks, also gain a Patron Boon when they meet one of the patron's demands (once per demand). Cunning petitioners might juggle multiple patrons and gain numerous boons by doing so. However, some patrons would be angered to learn their petitioner has a split allegiance.
+
+## Almazzat
+
+A wolf-headed arch-demon with six eyes and six horns. Almazzat seeks to wrest the Sands of the Ages from his father, Kytheros. With his six eyes, Almazzat can see six potential futures, but he cannot choose which one comes to pass. This knowledge of what could be, and the inability to influence it, drives him to rage.
+
+- **In the Reaches:** Almazzat comes to those with angry souls who have been the victims of so-called fate. They have been wronged by destiny, and it has made them as bitter and restless as wolves trapped in cages. Almazzat offers them the power to take vengeance.
+
+- **Demands:**
+  1. Stoke your rage to its utmost potential. Embrace total fury.
+
+  2. Give me an artifact of Father Kytheros, the Lord of Time.
+
+  3. Take terrible vengeance for a deed worthy of your justice.
+
+### Almazzat Boons
+
+| 2d6   | Effect (2 duplicate = $+1$ use/day, 3–7 duplicate = $+1$ round) |
+| ----- | --------------------------------------------------------------- |
+| 2     | 1/day, gain advantage on melee attacks for 3 rounds             |
+| 3–7   | You can transform into a dire wolf for 3 rounds per day         |
+| 8–9   | $+2$ to Strength or Constitution stat or $+1$ to melee damage   |
+| 10–11 | Gain advantage on initiative rolls (reroll if duplicate)        |
+| 12    | Choose one option or 2 points to distribute to stats            |
+
+## Freya
+
+The neutral Old God of love and hatred. The Queen of Shield Maidens whose valkyries carry worthy souls who died in battle to the Great Feast in Valhalla. The First Seer who places her omens in bones, blood, and entrails. Freya inspires the poets with creative passion and then torments them with its lack.
+
+- **In the Reaches:** Freya is the mother of the nords; she hands each of their souls over at birth and decides if they are worthy of Valhalla when they die. While worshippers of Odin and Loki are often at odds, all nords give deference to Freya and the omens she imparts.
+
+- **Demands:**
+  1. Allow poetry and song to surge from you in a crucial moment.
+
+  2. Uncover a great prophecy and witness it come to pass.
+
+  3. Shatter or mend the heart of a worthy individual.
+
+### Freya Boons
+
+| 2d6   | Effect (2 duplicate = reroll)                                  |
+| ----- | -------------------------------------------------------------- |
+| 2     | When you use a luck token, add $+1\text{d}4$ to the roll       |
+| 3–7   | Gain $+1$ to melee or ranged attacks and damage                |
+| 8–9   | $+2$ to Charisma or Wisdom stat or $+1$ to spellcasting checks |
+| 10–11 | Learn a seer spell, tier = half your level. Cast it with WIS   |
+| 12    | Choose one option or 2 points to distribute to stats           |
+
+## Krraktanamak
+
+The deep waters grow deeper, the tides rise higher. The Lord of Claws waits in the lightless depths for salt water to wash over the earth and drown the world in silence. The mighty flood came once, and it will come again. Krraktanamak knows. Krraktanamak sees. His claws will tear limbs and flesh!
+
+- **In the Reaches:** Sailors who spent too much time at sea or marooned on islands start to hear the chant in their dreams: _"The deep water grows deeper. The tides rise higher."_ They know a watery apocalypse is coming to cover the earth. Nobody ever believes them.
+
+- **Demands:**
+  1. Drop a glorious offering into the deepest trench of the sea.
+
+  2. Drown a powerful foe who doubts Krraktanamak's might.
+
+  3. Flood a place untouched by water or sink a large ship.
+
+### Krraktanamak Boons
+
+| 2d6   | Effect (2 and 10–11 duplicate = reroll)                        |
+| ----- | -------------------------------------------------------------- |
+| 2     | You grow functional gills and can swim effortlessly            |
+| 3–7   | Your skin hardens; gain $+1$ AC (reroll if at $+3$)            |
+| 8–9   | $+2$ to Strength or Constitution stat or $+1$ to melee attacks |
+| 10–11 | Your arm turns into a crab claw you can wield (melee, `d8`)    |
+| 12    | Choose one option or 2 points to distribute to stats           |
+
+## Kytheros
+
+The Lord of Time who sees all possible futures. Kytheros seeks the fulfillment of all destinies as they were meant to be. He is the guardian of what is supposed to pass, good or ill, and yet he does not endorse passivity. Mortals must act; they must strive to their utmost. Only then does fate follow its natural course.
+
+- **In the Reaches:** Kytheros is an ancient and distant god whose worship has been lost to time. His temples crumble. His prayers and rituals are forgotten. Time marches on, and Kytheros watches with grim resolve. Destinies must play out, and fates must come to pass.
+
+- **Demands:**
+  1. Seek knowledge of your destiny so you may pursue it.
+
+  2. Defeat a preacher of false omens and prophecies.
+
+  3. Help someone who doubts their destiny to see it fulfilled.
+
+### Kytheros Boons
+
+| 2d6   | Effect (2 duplicate = $+1$ use per day)                       |
+| ----- | ------------------------------------------------------------- |
+| 2     | 1/day, force the GM to reroll a single roll                   |
+| 3–7   | Gain $+1$ to your AC through foresight (reroll if at $+3$ AC) |
+| 8–9   | $+2$ to Strength, Dexterity, or Wisdom stat                   |
+| 10–11 | 3/day, add your WIS bonus to any roll (reroll if duplicate)   |
+| 12    | Choose one option or 2 points to distribute to stats          |
+
+## Loki
+
+A chaotic Old God. The Deceiver who wins with wit and wile. The wolf who disguises himself as a sheep. Loki is glib and infuriating; his words cut like steel, and his laughter howls like a gale. His followers do not seek rest in the halls of Valhalla, for they know it will fall when Ragnarok comes.
+
+- **In the Reaches:** All nords treat worshippers of Loki with a measure of caution. The trickster god eventually betrays everyone, for that is his nature; only a fool would blindly trust one of his devotees. Still, Loki is an Old God, and the nords hold deep respect for his guile.
+
+- **Demands:**
+  1. Weave a potent lie that sows dismay, confusion, and chaos.
+
+  2. Steal a powerful artifact from where it is carefully guarded.
+
+  3. Slay a mighty foe using trickery and deception.
+
+### Loki Boons
+
+| 2d6   | Effect (10–11 duplicate = reroll, 3–7 duplicate = $+2$ rounds) |
+| ----- | -------------------------------------------------------------- |
+| 2     | 1/day, turn invisible for 3 rounds (reroll if duplicate)       |
+| 3–7   | Create an illusory duplicate of yourself for up to 5 rds/day   |
+| 8–9   | $+2$ to Dexterity or Charisma stat or $+1$ to weapon damage    |
+| 10–11 | If you use a luck token on a DEX/CHA check, regain it          |
+| 12    | Choose one option or 2 points to distribute to stats           |
+
+## Molek
+
+A demon of the outer darkness who dwells within a massive labyrinth below a temple in the desert. Here, Molek's priestesses conduct the same inscrutable rituals they have practiced for centuries, and the demon lies quiescent. Yet his cult dwindles, and his sleep grows long. Soon, his eye will open once again.
+
+- **In the Reaches:** Molek's priestesses once wielded immense power, but their influence waned over the centuries as the light of civilization drove back the primordial darkness of old. Still, ancient people of the desert fear the memory of Molek's wrath.
+
+- **Demands:**
+  1. Leave a human sacrifice in the central chamber of my labyrinth.
+
+  2. Restore fear of Molek's name. Make kings cower to hear it.
+
+  3. Bring great wealth to my temple. Overflow its coffers.
+
+### Molek Boons
+
+| 2d6   | Effect (10–11 = reroll if all taken)                             |
+| ----- | ---------------------------------------------------------------- |
+| 2     | Choose one stat to increase to 18 or gain `2d4` HP               |
+| 3–7   | $+2$ to Strength or Intelligence stat or $+1$ to melee attacks   |
+| 8–9   | Learn a sorcerer spell, tier = half your level. Cast it with INT |
+| 10–11 | You become immune to: 1. fire, 2. drowning, or 3. poison         |
+| 12    | Choose one option or 2 points to distribute to stats             |
+
+## Mugdulblub
+
+The Elder Ooze that leaks between the cracks in memory and the darkness between the stars. Mugdulblub seeks the dissolution of all physical form. As Mugdulblub feeds on the substances and energies of the world, The Dissolution draws closer. It is inevitable that one day all shall be dissolved.
+
+- **In the Reaches:** Wild-eyed zealots and algae-eaters claim to hear the voice of Mugdulblub urging them to bring about The Dissolution. They are drawn to the Elder Ooze's side where they compete to feed it the most delectable morsel of physical material.
+
+- **Demands:**
+  1. Boil the bones of a powerful enemy and drink the broth.
+
+  2. Feed Mugdulblub an object of singular novelty and power.
+
+  3. Sacrifice a limb to the Elder Ooze; no magic can regrow it.
+
+### Mugdulblub Boons
+
+| 2d6   | Effect (2 duplicate = $+1$ use per day)                       |
+| ----- | ------------------------------------------------------------- |
+| 2     | 1/day, turn into a crawling puddle of slime for 3 rounds      |
+| 3–7   | Gain $+3$ HP or add 1 point to any stat                       |
+| 8–9   | $+2$ to Dexterity or Constitution stat                        |
+| 10–11 | Become immune to 1: acid, cold, poison (reroll if no options) |
+| 12    | Choose one option or 2 points to distribute to stats          |
+
+## Oatali
+
+The Jeweled Snake, the Rainbow King. Oatali is a primeval force born of the jungle itself, making him the mightiest and most ancient genius loci in all the Reaches. As long as the jungle endures, so too will Oatali embody its riot of bejeweled colors, its ferocious strength, and its abundance of life and death.
+
+- **In the Reaches:** Before knowledge of the Nine gods came to the jungle, there was Oatali. In the times of snake-men and star-things, before mankind crawled from the mud, there was Oatali. All those of the jungle revere him; it has always been and will always be.
+
+- **Demands:**
+  1. Commune peacefully with a powerful creature of the jungle.
+
+  2. Bring ferocious death to those who would harm the jungle.
+
+  3. Leave a worthy offering to Oatali beneath a rainbow's arc.
+
+### Oatali Boons
+
+| 2d6   | Effect (2 duplicate = $+1$ use per day, 8–9 = reroll if all taken) |
+| ----- | ------------------------------------------------------------------ |
+| 2     | 1/day, turn into a couatl for 5 rounds                             |
+| 3–7   | Gain $+2$ to one stat or the ability to walk on water              |
+| 8–9   | You are immune to: 1. fire, 2. poison, or 3. electricity           |
+| 10–11 | You sprout multi-hued, iridescent scales and gain $+1$ AC          |
+| 12    | Choose one option or 2 points to distribute to stats               |
+
+## Obe-Ixx of Azarumme
+
+Obe-Ixx is the first vampire and a fearsome warlord who once brought the Reaches to its knees with her armies of undead warriors. She will return the Azarummian empire to its former glory one day, and her generals will stand beside her in honor when she finally takes her throne as the Queen of Night.
+
+- **In the Reaches:** Obe-Ixx has been known by many names and many dark legends throughout her millennia walking the earth. She hasn't been seen in centuries and is fading into distant myth, yet her vile deeds still haunt the oldest songs and stories.
+
+- **Demands:**
+  1. Destroy an army in battle and bask in your foes' lamentations.
+
+  2. Find a vampire and persuade it into an alliance with you.
+
+  3. Enact a dark ritual or rite that enhances your power.
+
+### Obe-Ixx Boons
+
+| 2d6   | Effect                                                     |
+| ----- | ---------------------------------------------------------- |
+| 2     | You gain $+2$ upgrades for your warbands (see pg. 250)     |
+| 3–7   | Gain an additional warband of skeletons (free to maintain) |
+| 8–9   | Your warbands each gain a LV ($+8$ HP, $+1$ attack bonus)  |
+| 10–11 | You can command 1 additional warband (see pg. 248)         |
+| 12    | Choose one option or 2 points to distribute to stats       |
+
+## Odin
+
+The Allfather, a lawful Old God. Odin the One-Eyed values strength and cleverness. His twin ravens wing through the night, spying on dreams and memories. Worthy warriors are brought to the Great Hall of Valhalla when they die to feast and fight beside him until the day Ragnarok comes.
+
+- **In the Reaches:** Odin is the father of the nords, and he breathes strong life into their lungs at their first breath. Great warriors sing his name in battle and hope to bring honor to his halls. Worshippers of Odin are honorable and proud; fear cannot touch their hearts.
+
+- **Demands:**
+  1. Defeat a mighty foe honorably using strength and cunning.
+
+  2. Learn a great truth and whisper it to Odin's ravens.
+
+  3. Abandon all caution and defense against a worthy foe.
+
+### Odin Boons
+
+| 2d6   | Effect (2 or 10–11 duplicate = reroll)                        |
+| ----- | ------------------------------------------------------------- |
+| 2     | 1/day, use your action to pray and be restored to full HP     |
+| 3–7   | Gain $+1$ to melee attacks and damage                         |
+| 8–9   | $+2$ to Strength or Intelligence stat or $+1$ to melee damage |
+| 10–11 | Increase the damage die of a weapon you wield to a `d12`      |
+| 12    | Choose one option or 2 points to distribute to stats          |
+
+## Oros
+
+Oros is a lesser god of power, dominance, and brutality. He seeks glorious bloodshed and slaughter. Those who gain the bull god's favor do so by crushing lesser foes in an unrelenting attack. Oros manifests through these champions, filling them with supernatural strength and rage.
+
+- **In the Reaches:** Long ago, the cult of Oros held sway over the southern Kyzian Steppes when a dynasty of warrior-kings ruled in the bull god's name. Their last king, Minoros, was a bloodthirsty tyrant whose reign collapsed from an unknown doom.
+
+- **Demands:**
+  1. Demonstrate superior physical strength over a legendary foe.
+
+  2. Punch an enemy's skull onto the horns of Oros's great statue.
+
+  3. Force a mighty warlord to convert to the worship of Oros.
+
+### Oros Boons
+
+| 2d6   | Effect (2 duplicate = $+1$ use per day, 10–11 duplicate = reroll) |
+| ----- | ----------------------------------------------------------------- |
+| 2     | 1/day, double all damage you deal for 3 rounds                    |
+| 3–7   | $+1$ to melee attacks and $+2$ to melee damage                    |
+| 8–9   | Gain $+2$ to Strength or Constitution stat or $+1\text{d}6$ HP    |
+| 10–11 | When you kill a foe, your next hit becomes a critical hit         |
+| 12    | Choose one option or 2 points to distribute to stats              |
+
+## Rathgamnon
+
+The first being Madeera the Covenant drew from a pillar of marble was Rathgamnon. Since that moment, the Alabaster Lion has watched over the endless reverberations of cause and effect that have played out on a cosmic scale. He is the first witness of creation and serves as its most stalwart guardian.
+
+- **In the Reaches:** Rathgamnon dwells on the highest mountain peak in the most remote part of the Reaches. He waits for those who are capable enough to find him, knowing these champions are worthy of Madeera's investiture as guardians of Law itself.
+
+- **Demands:**
+  1. Restore a just and rightful ruler to the leadership they have lost.
+
+  2. Undo a great calamity caused by agents of Chaos.
+
+  3. Defend a bastion of Law from a major attack or incursion.
+
+### Rathgamnon Boons
+
+| 2d6   | Effect (2 duplicate = reroll, 8–9 = reroll if no options)          |
+| ----- | ------------------------------------------------------------------ |
+| 2     | Hostile magical effects that target you are DC 18 to cast          |
+| 3–7   | Gain $+2$ to Intelligence, Wisdom, or Charisma                     |
+| 8–9   | Learn a lawful priest spell, tier = half your LV. Cast it with WIS |
+| 10–11 | Move as many points as you wish from one stat to another           |
+| 12    | Choose one option or 2 points to distribute to stats               |
+
+## Saint Ydris
+
+Saint Ydris is the Cursed Knight, the sacrificial martyr who trapped the spirit of a mighty demon within his own body so that it may be caged forever. In doing so, he birthed a zealous new order of knights who can wield demonic powers in the service of a higher calling. He suffers so they may fight.
+
+- **In the Reaches:** Saint Ydris is viewed as both a savior and an abomination. His black-clad knights war eternally with the Green Knights of old. Both fractured orders lay claim to the same artifacts and the same mission, yet their methods could not be more different.
+
+- **Demands:**
+  1. Destroy a powerful demon that infests this world.
+
+  2. Find the Emerald Blade that the Green Knights once wielded.
+
+  3. Overcome a curse or evil power and bend it to your will.
+
+### Saint Ydris Boons
+
+| 2d6   | Effect                                                           |
+| ----- | ---------------------------------------------------------------- |
+| 2     | Learn two witch spells of different tiers up to tier 3           |
+| 3–7   | Learn one witch spell of a tier you can cast (tier 1 if none)    |
+| 8–9   | $+2$ to Strength, Constitution, or Charisma stat                 |
+| 10–11 | Gain an additional hit points die or $+1$ to spellcasting checks |
+| 12    | Choose one option or 2 points to distribute to stats             |
+
+## Shune the Vile (Patron)
+
+A goddess, the Mother Witch who speaks to her children in the flicker of candles and the rattle of dry bones. Shune seeks hidden secrets and lost lore. Of all the Nine major gods, Shune tampers the most in the lives of mortals, tempting them with promises of power in exchange for devotion and obedience.
+
+- **In the Reaches:** Priests who worship Shune as a goddess see her as a cosmic force, while her patrons come to know her as the human she once was. Shune appears to her faithful in the way they expect her to, almighty being or human witch, for she is, in fact, both.
+
+- **Demands:**
+  1. Find a secret of immense rarity and importance to give to me.
+
+  2. Prove that your loyalty to me transcends all other loyalties.
+
+  3. Defend my daughters from witch-hunters and puritans.
+
+### Shune the Vile Boons
+
+| 2d6   | Effect (2 duplicate = $+1$ use per day)                       |
+| ----- | ------------------------------------------------------------- |
+| 2     | 1/day, read the mind of a creature you touch for 3 rounds     |
+| 3–7   | Learn a witch spell, tier = half your level. Cast it with CHA |
+| 8–9   | $+2$ to Dexterity, Intelligence, or Charisma stat             |
+| 10–11 | $+1$ XP whenever you learn a valuable or significant secret   |
+| 12    | Choose one option or 2 points to distribute to stats          |
+
+## Titania
+
+The fickle Queen of the Fey who views all of existence as a whimsical dream with hidden meaning and poignant drama. Titania seeks mischief, beauty, and artistry. Giving a stirring performance is the highest calling to the fey of her court, one worth real blood, tears, and even a dramatic death.
+
+- **In the Reaches:** Titania's royal court haunts the Gloaming and Sablewood forests in places where the trees and mushrooms grow into the mortal world and fey realm at the same time. The moon and stars wink down slyly at these leylines where two worlds meet.
+
+- **Demands:**
+  1. Give a stirring performance before Titania and her court.
+
+  2. Incorporate a real death or tragedy into a performance.
+
+  3. Inspire an entire City-State of mortals with your artistry.
+
+### Titania Boons
+
+| 2d6   | Effect (2 duplicate = $+1$ use per day, 10–11 duplicate = reroll) |
+| ----- | ----------------------------------------------------------------- |
+| 2     | 1/day, hypnotize a LV 5 or less creature for 3 rounds             |
+| 3–7   | You can wield a longbow; $+1$ to ranged attacks and damage        |
+| 8–9   | $+2$ to Dexterity or Charisma stat                                |
+| 10–11 | Hostile spells that target you are always hard to cast            |
+| 12    | Choose one option or 2 points to distribute to stats              |
+
+## The Willowman
+
+A ghostly, elongated being who stalks misty forests and watches from the edge of nightmares. The Willowman seeks fear. It is the nourishment he drinks and the power he collects. The Willowman teaches his patrons that fear is a knife that lives in the hearts of all mortals, and it can be plucked out and wielded.
+
+- **In the Reaches:** The Willowman moves through the mortal world and dreams alike. He drifts on moonless nights past windows where dreamers toss and turn, only to appear miles away before a lone traveler lost in the woods. He visits everyone at some point.
+
+- **Demands:**
+  1. Instill an everlasting fear in a worthy victim.
+
+  2. Discover a potent nightmare and make it come true.
+
+  3. Overcome your greatest fear and cast your own terror aside.
+
+### The Willowman Boons
+
+| 2d6   | Effect (2 and 10–11 duplicate = $+1$ use per day)          |
+| ----- | ---------------------------------------------------------- |
+| 2     | 1/day, teleport to a far location you see as your move     |
+| 3–7   | $+1$ to melee or ranged attacks and damage                 |
+| 8–9   | $+2$ to Strength or Dexterity stat                         |
+| 10–11 | 1/day, force a close being to check morale, even if immune |
+| 12    | Choose one option or 2 points to distribute to stats       |
+
+## Yag-Kesh
+
+Yag-Kesh is an ageless being from a distant dimension of space and time. His mind holds countless senses and thoughts at once, knitting them into a vast constellation of understanding beyond the ken of mortals. Those who make brief mental contact with him gain 1,000 years of insight in one moment.
+
+- **In the Reaches:** Yag-Kesh has been worshipped as both an apocalyptic demon and a benevolent god by many cults (he failed to notice most of this during his meditations). His current monk students of the last 1,000 years have a true understanding of his teachings.
+
+- **Demands:**
+  1. Surrender to total peace in a moment of immense danger.
+
+  2. Cleanse a powerful soul suffering from wrath or hatred.
+
+  3. Use no weapon but your own hands for three moon cycles.
+
+### Yag-Kesh Boons
+
+| 2d6   | Effect (2 duplicate = reroll, 10–11 = reroll if $+3$ total)      |
+| ----- | ---------------------------------------------------------------- |
+| 2     | Your Wisdom stat becomes 20 ($+5$)                               |
+| 3–7   | Gain $+2$ to Strength, Dexterity, or Wisdom stat                 |
+| 8–9   | Increase the damage die of your strikes 1 step (reroll if `d12`) |
+| 10–11 | All weapons you wield gain an additional $+1$ magical bonus      |
+| 12    | Choose one option or 2 points to distribute to stats             |
 
 # Spellcasting & Magic
 
@@ -539,7 +1577,7 @@ Priests cast spells using **1d20 + WIS modifier** against **DC 10 + Spell Tier**
 | Shield of Faith      | Smite            | Restoration     | Regenerate     | Plane Shift      |
 | Turn Undead          | Zone of Truth    | Speak With Dead | Wrath          | Prophecy         |
 
-### Tier 1 (DC 11)
+## Tier 1 (DC 11)
 
 - **Cure Wounds** _(Instant • Close)_ — One target you touch regains `1 + half your level (rounded down)` d6 HP.
 - **Holy Weapon** _(5 rounds • Close)_ — One touched weapon becomes a +1 magical weapon for the duration.
@@ -548,7 +1586,7 @@ Priests cast spells using **1d20 + WIS modifier** against **DC 10 + Spell Tier**
 - **Shield of Faith** _(5 rounds • Self)_ — Gain a +2 bonus to your AC for the duration.
 - **Turn Undead** _(Instant • Near)_ — Present a holy symbol. Undead within near make a CHA check vs. your spellcasting check (destroyed if failing by 10+ and ≤ your level; otherwise flees 5 rounds).
 
-### Tier 2 (DC 12)
+## Tier 2 (DC 12)
 
 - **Augury** _(Instant • Self)_ — Ask the GM one question about a specific course of action ("weal" or "woe").
 - **Bless** _(Instant • Close)_ — One creature you touch gains a luck token.
@@ -557,7 +1595,7 @@ Priests cast spells using **1d20 + WIS modifier** against **DC 10 + Spell Tier**
 - **Smite** _(Instant • Near)_ — Deal `1d6` damage to one visible creature.
 - **Zone of Truth** _(Focus • Near)_ — One visible creature cannot utter a deliberate lie while in range.
 
-### Tier 3 (DC 13)
+## Tier 3 (DC 13)
 
 - **Command** _(Focus • Far)_ — Issue a one-word command to one creature that understands you (directly harmful commands allow a CHA check vs. your last spellcasting check).
 - **Lay to Rest** _(Instant • Close)_ — Instantly destroy a touched undead of LV 9 or less.
@@ -566,7 +1604,7 @@ Priests cast spells using **1d20 + WIS modifier** against **DC 10 + Spell Tier**
 - **Restoration** _(Instant • Close)_ — End one curse, illness, or affliction on a touched creature.
 - **Speak With Dead** _(Instant • Close)_ — Ask a touched corpse up to three yes/no questions. More than once in 24 hours turns a failed check into a critical failure.
 
-### Tier 4 (DC 14)
+## Tier 4 (DC 14)
 
 - **Commune** _(Instant • Self)_ — Ask your god up to three yes/no questions. More than once in 24 hours turns a failed check into a critical failure.
 - **Control Water** _(Focus • Far)_ — Shape, redirect, or defy gravity with up to 100 ft wide/deep of water.
@@ -575,7 +1613,7 @@ Priests cast spells using **1d20 + WIS modifier** against **DC 10 + Spell Tier**
 - **Regenerate** _(Focus • Close)_ — A touched creature regains `1d4` HP on your turn and regrows lost body parts.
 - **Wrath** _(10 rounds • Self)_ — Your weapons become magical +2 and deal an extra `1d8` damage.
 
-### Tier 5 (DC 15)
+## Tier 5 (DC 15)
 
 - **Divine Vengeance** _(10 rounds • Self)_ — Fly near; your weapons are magical with +4 to attack and damage.
 - **Dominion** _(10 rounds • Near)_ — Summon angels (L/N) or demons/devils (C) totaling ≤ 16 levels to aid you for 10 rounds. Cannot recast until penance.
@@ -795,7 +1833,7 @@ Wizards cast spells using **1d20 + INT modifier** against **DC 10 + Spell Tier**
 | Protection From Evil | Silence         | Sending                | Telekinesis      | Teleport           |
 | Sleep                | Web             | Speak With Dead        | Wall of Force    | Wish               |
 
-### Tier 1 (DC 11)
+## Tier 1 (DC 11)
 
 - **Alarm** _(1 day • Close)_ — Ward a door, window, or near cube; alerts you mentally if crossed.
 - **Burning Hands** _(Instant • Close)_ — Circle of flame dealing `1d6` damage and igniting flammables.
@@ -810,7 +1848,7 @@ Wizards cast spells using **1d20 + INT modifier** against **DC 10 + Spell Tier**
 - **Protection From Evil** _(Focus • Close)_ — Chaotic beings have disadvantage on attacks and hostile spellcasting against the target and can't possess, compel, or beguile it.
 - **Sleep** _(Instant • Near)_ — Living creatures of LV 2 or less in a near cube fall asleep until injured or shaken awake.
 
-### Tier 2 (DC 12)
+## Tier 2 (DC 12)
 
 - **Acid Arrow** _(Focus • Far)_ — Deal `1d6` damage per round while you focus.
 - **Alter Self** _(5 rounds • Self)_ — Gain one natural anatomical feature (no wings/extra limbs).
@@ -825,7 +1863,7 @@ Wizards cast spells using **1d20 + INT modifier** against **DC 10 + Spell Tier**
 - **Silence** _(Focus • Far)_ — Mute all sound in a near cube.
 - **Web** _(5 rounds • Far)_ — Sticky web in a near cube (STR vs. spellcasting check to break free).
 
-### Tier 3 (DC 13)
+## Tier 3 (DC 13)
 
 - **Animate Dead** _(1 day • Close)_ — Animate one humanoid corpse as a zombie or skeleton for 1 day.
 - **Dispel Magic** _(Instant • Near)_ — End one spell on a visible target.
@@ -840,7 +1878,7 @@ Wizards cast spells using **1d20 + INT modifier** against **DC 10 + Spell Tier**
 - **Sending** _(Instant • Unlimited)_ — Brief mental message to a familiar creature on the same plane.
 - **Speak With Dead** _(Instant • Close)_ — Ask a touched corpse up to three yes/no questions. More than once in 24 hours turns a failed check into a critical failure.
 
-### Tier 4 (DC 14)
+## Tier 4 (DC 14)
 
 - **Arcane Eye** _(Focus • Near)_ — Invisible flying eye with near darkvision.
 - **Cloudkill** _(5 rounds • Far)_ — Poison cloud blinds and deals `2d6` damage (LV 9 or less ending turn fully inside die).
@@ -855,7 +1893,7 @@ Wizards cast spells using **1d20 + INT modifier** against **DC 10 + Spell Tier**
 - **Telekinesis** _(Focus • Far)_ — Lift and move ≤ 1,000 lbs near in any direction.
 - **Wall of Force** _(5 rounds • Near)_ — Impassable transparent wall up to near in width/length.
 
-### Tier 5 (DC 15)
+## Tier 5 (DC 15)
 
 - **Antimagic Shell** _(Focus • Self)_ — Near cube where spells fail and magic items become mundane.
 - **Create Undead** _(1 day • Close)_ — Summon a wight or wraith under your control for 1 day.
@@ -954,64 +1992,128 @@ _Available to chaotic wizards in addition to the Core Wizard list._
 - **Feeblemind** _(T5, `1d8` days • Near)_ — Creature of LV 10 or less drops INT and CHA to 1 and can't cast spells.
 - **Subjugate** _(T5, 1 year • Close)_ — Requires powdered diamond; extend _dominate_, _feeblemind_, or _polymorph_ on a creature to 1 year.
 
-# Downtime & Carousing
+# Renown
 
-## Overland Travel
+A character's renown can grow over time and increase their fame (or infamy). Having a high renown confers benefits. A PC's renown starts out being equal to their CHA modifier (it can be negative).
 
-- **Daily Pace:** Characters can travel up to **8 hours per day** (pushing further requires escalating CON checks). One hex equals **6 miles**.
-- **Navigation:** In unfamiliar territory, the navigator makes an **INT check** when exiting a hex or the party veers into a random adjacent hex.
+## Renown Tiers
 
-| Travel Method         | Time per 6-Mile Hex |
-| :-------------------- | :-----------------: |
-| **Sailing**           |       1 hour        |
-| **Mounted**           |       2 hours       |
-| **Walking**           |       4 hours       |
-| **Difficult Terrain** |   2× normal time    |
-| **Arduous Terrain**   |       8 hours       |
+| Renown        | Effects                                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **3 or Less** | You're mostly invisible, even to regular folks. You're not welcome in upscale places.                                                               |
+| **4–7**       | Gain a $+1$ renown bonus on carousing event rolls. Regular folk view you favorably. People of high status ignore you, especially in upscale places. |
+| **8–11**      | Gain a $+2$ renown bonus on carousing event rolls. You're a known name. High-status people treat you as a peer.                                     |
+| **12+**       | Gain a $+3$ renown bonus on carousing event rolls. You're a celebrity, welcome in the most luxurious of places. People of high status defer to you. |
 
-## Renown
+## Gaining Renown:
 
-A PC's starting Renown equals their **CHA modifier** (can be negative). Add your Renown bonus to reaction rolls where you are likely to be recognized (double 1s remain hostile).
+PCs gain a point of renown each time the following occurs:
 
-| Renown        | Effects                                                                                                      |
-| :------------ | :----------------------------------------------------------------------------------------------------------- |
-| **3 or Less** | Mostly invisible even to regular folks; unwelcome in upscale places.                                         |
-| **4–7**       | **+1** renown bonus on carousing event rolls. Regular folk view you favorably; high-status folks ignore you. |
-| **8–11**      | **+2** renown bonus on carousing event rolls. A known name; high-status people treat you as a peer.          |
-| **12+**       | **+3** renown bonus on carousing event rolls. A celebrity; welcome in the most luxurious places.             |
+- Gaining a level
 
-- **Gaining Renown (+1):** Gaining a level, being honored publicly, extravagant public spending, or a major triumph/success.
-- **Losing Renown (-1):** Public humiliation, negative run-in with the law, fashion mistake, cultural faux pas, or offending higher status.
+- Being honored publicly
 
-## Downtime Activities
+- Extravagant public spending
 
-PCs may do **one downtime activity** between adventures. Activities marked with an asterisk (`*`) cost **50 gp per attempt**. Luck tokens cannot be used on downtime checks. On a failure, lower that activity's DC by one step on your next attempt (`18 → 15 → 12 → 9`, resetting after success).
+- A major triumph or success
 
-### Learning New Skills
+## Losing Renown:
 
-Train with a capable instructor to learn a new language, tool, or auxiliary skill by passing an **Extreme (DC 18) INT check**.
+PCs lose a point of renown each time the following occurs:
 
-### Spiritualism (WIS Check)
+- Public humiliation
 
-- **DC 9:** Gain favor with a local church; **+1 renown**.
-- **DC 12:** Spiritual strengthening; gain **2 XP**.
-- **DC 15\*:** Personal insight; reroll one prior talent roll.
-- **DC 18\*:** Spiritual cleansing; end one curse afflicting you.
+- A negative run-in with the law
 
-### Magical Research (Spellcasting Check)
+- Committing a fashion mistake
 
-- **INT or CHA Spellcasters:**
-  - **DC 12:** Gain ADV on your next check to use a scroll.
-  - **DC 15\*:** Create a scroll of one spell you know (tier 3 or less).
-  - **DC 15\*:** Create one Potion of _Flying_, _Forgetfulness_, _Giant Strength_, _Invisibility_, or _Polymorph_.
-  - **DC 20\*:** Create a wand of one spell you know (tier 3 or less; cannot make another of the same spell until the prior wand breaks).
-- **WIS or CHA Spellcasters:**
-  - **DC 12:** Gain ADV on the next three spells you cast.
-  - **DC 15\*:** Create a scroll of one spell you know (tier 3 or less).
-  - **DC 15\*:** Trade one spell you know for another of the same tier.
+- Making a cultural faux pas
+
+- Offending a person of higher renown or social status
+
+## Reactions
+
+PCs may add their renown bonus to their reaction rolls when they are in a location where they are likely to be recognized. Double 1s always result in a hostile reaction.
+
+# Downtime
+
+PCs can do one downtime activity between adventures. Activities marked with an asterisk (\*) cost 50 gp per attempt. To succeed on a downtime activity, a character must pass the associated check. PCs can't use luck tokens on these checks. If a PC fails a check, reduce its DC one step the next time they attempt it (reset after success).
+
+## Spiritualism
+
+Meditation, prayer, self-reflection, or mystical study.
+
+- **WIS Check**
+  - **DC 9:** Gain favor with a local church. Your renown increases by `1 point`.
+
+  - **DC 12:** Spiritual strengthening. You gain `2 XP`.
+
+  - **DC 15\*:** Find personal insight. Reroll one prior talent roll.
+
+  - **DC 18\*:** Spiritual cleansing. End one curse afflicting you.
+
+## Skulduggery
+
+Thievery, criminal activity, or churning the rumor mill.
+
+- **CHA Check**
+  - **DC 9:** Start a rumor about one person. Their renown increases or decreases by `1 point` (you choose).
+
+  - **DC 12:** Lay low. Escape the authorities over a small crime.
+
+  - **DC 15:** Extortion. Increase the value of your next sale by `25%`, or reduce the cost of your next purchase by `25%`.
+
+  - **DC 18:** Hide out. Escape the authorities over a big crime.
+
+- **DEX Check**
+  - **DC 15:** Get away with a minor crime, such as petty theft. If you fail, the crime fails and the authorities investigate.
+
+  - **DC 18\*:** Get away with a major crime, such as murder. If you fail, the crime fails and the authorities investigate.
+
+## Martial Training
+
+Weapons and armor training by a suitable expert. Different training is available to PCs based on their class's hit points die.
+
+- **d4 HP Die (INT, STR, or DEX Check)**
+  - **DC 15\*:** `+1` to hit OR damage with one weapon. `Limit once` of each per weapon.
+
+  - **DC 18\*:** Learn to wield a new weapon (`d6` damage max).
+
+- **d6 HP Die (INT, STR, or DEX Check)**
+  - **DC 12\*:** `+1` to hit AND damage with one weapon. `Limit once` per weapon.
+
+  - **DC 15\*:** Learn to wield a new weapon (`d10` damage max) or the next step up in armor.
+
+- **d8+ HP Die (INT, STR, or DEX Check)**
+  - **DC 9\*:** Learn to wield a new armor or weapon.
+
+  - **DC 12\*:** `+1` to hit AND damage with one weapon. `Limit once` per weapon.
+
+  - **DC 15\*:** Increase the damage die of one weapon by one step (`d12` damage max). `Limit twice` per weapon.
+
+## Magical Research
+
+Studying spells, praying to the gods, or consulting oracles. Spellcasters make spellcasting checks for the below activities.
+
+- **INT or CHA Spellcasters**
+  - **DC 12:** Gain `ADV` on your next check to utilize a scroll.
+
+  - **DC 15\*:** Create a scroll of one spell you know of `tier 3 or less`.
+
+  - **DC 15\*:** Create one Potion from the following list: _Flying_, _Forgetfulness_, _Giant Strength_, _Invisibility_, or _Polymorph_.
+
+  - **DC 20\*:** Create a wand of one spell you know of `tier 3 or less`. You can't create a new wand of the same spell until the prior wand breaks.
+
+- **WIS or CHA Spellcasters**
+  - **DC 12:** Gain `ADV` on the next three spells you cast.
+
+  - **DC 15\*:** Create a scroll of one spell you know of `tier 3 or less`.
+
+  - **DC 15\*:** Trade one spell you know for another (same tier).
+
   - **DC 18\*:** Create a _Potion of Healing_.
 
-## Carousing (Expanded)
+# Carousing
 
 Each participating PC pitches in toward the total event cost, then rolls **1d8 + Event Bonus + Applicable Bonuses** (renown, holidays, bard talents such as _Life of the Party_, garb, or venue). Each PC gains the listed **XP** and rolls the listed number of times on the **d100 Benefit** and **Mishap** tables, adding the **d100 Modifier**.
 
@@ -1269,3 +2371,68 @@ Each participating PC pitches in toward the total event cost, then rolls **1d8 +
 |  98  | You dropped 30 gp into a cursed well; lose all luck tokens           |
 |  99  | A bard writes a heroic ode to you but misstates your name            |
 |  00  | Misfortune favors you; re-roll this mishap as a benefit              |
+
+# Bastions
+
+A character can have a bastion constructed by paying its cost.
+
+- **AC and HP:** Bastions have an AC and HP. At 0 HP, the bastion's walls are breached. Ordinary weapons can't damage bastions, but siege weapons, destructive elements like fire, and huge creatures (such as giants) can.
+
+- **Repair:** Repairing damage to a bastion takes 1 week and costs 1 gp per HP restored.
+
+- **Upgrade:** PCs can add an upgrade to a bastion by paying its cost. Each upgrade takes a week to build. Limit one of each upgrade per bastion.
+
+- **Safety:** Bastions provide safe shelter from the weather, climate, and random encounters.
+
+## Bastion Types
+
+- **House:** A typical sturdy domicile such as a cabin or cob hut.
+
+- **Outpost:** A fortified camp with 15' high wooden palisade walls.
+
+- **Keep:** 60' tall tower, three floors. Supports 1 siege weapon on roof.
+
+- **Castle:** 30' high crenelated walls surround a keep (included) and inner courtyard. Walls fit 8 siege weapons (excluding trebuchets).
+
+| Type    | Cost     | AC  | HP  | Upgrades | Build Time |
+| ------- | -------- | --- | --- | -------- | ---------- |
+| House   | 200 gp   | 12  | 40  | 3        | 1 week     |
+| Outpost | 300 gp   | 15  | 50  | 5        | 2 weeks    |
+| Keep    | 1,000 gp | 18  | 100 | 10       | 1 month    |
+| Castle  | 5,000 gp | 18  | 300 | 20       | 2 months   |
+
+## Disasters
+
+Each month, roll a `d6`. On a 1, your bastion suffers a disaster. Roll on the Disasters Table:
+
+| d4  | Details                                                                                |
+| --- | -------------------------------------------------------------------------------------- |
+| 1   | **Enemy warband!** An army of `2d8` enemy warbands approaches                          |
+| 2   | **Natural disaster!** A fire, storm, or earthquake does `1d100` damage to your bastion |
+| 3   | **Pestilence!** All residents DC 12 CON check or contract rat disease                  |
+| 4   | **Dragonstrike!** A hostile dragon approaches; it retreats if below half HP            |
+
+## Bastion Upgrades
+
+| Name         | Cost   | Description                                  |
+| ------------ | ------ | -------------------------------------------- |
+| Aviary       | 100 gp | Send one message per day via pigeon          |
+| Armorer      | 200 gp | Buy any ordinary armor at $+10\%$ cost       |
+| Barracks     | 200 gp | Warbands heal $+1\text{d}6$ HP while here    |
+| Blacksmith   | 100 gp | Buy any ordinary weapons at $+10\%$ cost     |
+| Brewery      | 200 gp | $+1$ to carousing event rolls within bastion |
+| Casino       | 300 gp | Generates `2d20` gp per month                |
+| Dungeon      | 300 gp | Underground prison and tunnels               |
+| Granary      | 100 gp | Warbands each cost 10 gp less in bastion     |
+| Idol         | 400 gp | $+1$ to CHA spellcasting checks in bastion   |
+| Infirmary    | 200 gp | Patients have ADV on CON checks              |
+| Kennels      | 300 gp | DISADV on checks to sneak into bastion       |
+| Library      | 400 gp | $+1$ on downtime learning checks             |
+| Moat         | 200 gp | 20' wide and deep; includes drawbridge       |
+| Stable       | 100 gp | Mounts don't need to graze or eat rations    |
+| Tavern       | 400 gp | PCs can carouse in bastion (100 gp limit)    |
+| Temple       | 400 gp | $+1$ to WIS spellcasting checks in bastion   |
+| Trading Post | 100 gp | Buy any basic gear at $+10\%$ cost           |
+| Trophy Room  | 100 gp | Gain 1 XP for each notable trophy placed     |
+| Vault        | 200 gp | Securely store up to 100 gear slots of items |
+| Wizard Tower | 400 gp | $+1$ to INT spellcasting checks in bastion   |

@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FiX } from 'react-icons/fi';
+import { FiStar, FiX } from 'react-icons/fi';
 import { MechanicalEffectBuilder } from './MechanicalEffectBuilder';
 
 const ALL_KINDS = ['Gear', 'Weapon', 'Armor', 'Magic Item'];
+const MAGIC_BONUS_OPTIONS = [-2, -1, 0, 1, 2, 3];
 
 const buildEmptyForm = (allowEquip) => ({
   name: '',
@@ -20,7 +21,10 @@ const buildEmptyForm = (allowEquip) => ({
   damageType: 'Physical',
   bonusDamage: '',
   bonusDamageType: '',
+  weaponAttackBonus: 0,
+  weaponDamageBonus: 0,
   magicBonus: 0,
+  isMagical: false,
   baseAc: '11',
   addsDex: true,
   acBonus: '0',
@@ -28,7 +32,6 @@ const buildEmptyForm = (allowEquip) => ({
   equipped: allowEquip,
   selectedTraits: [],
   extraTraits: '',
-  isMagical: false,
   benefit: '',
   isCursed: false,
   curse: '',
@@ -47,136 +50,131 @@ const buildEmptyForm = (allowEquip) => ({
   immunities: [],
 });
 
-const buildFormFromItem = (item, kind, knownTraits, allowEquip) => {
-  const rawProps = Array.isArray(item.properties)
-    ? item.properties
-    : typeof item.properties === 'string' && item.properties.trim()
-      ? item.properties
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : [];
-  const matchedTraits = rawProps.filter((p) => knownTraits.includes(p));
-  const remainingProps = rawProps.filter((p) => !knownTraits.includes(p)).join(', ');
+const inferKindFromItem = (item, validKinds) => {
+  if (!item) return validKinds[0];
+  const cat = String(item.category || '').toLowerCase();
+  if (cat === 'weapon' && validKinds.includes('Weapon')) return 'Weapon';
+  if (cat === 'armor' && validKinds.includes('Armor')) return 'Armor';
+  if (cat === 'magic item' && validKinds.includes('Magic Item')) return 'Magic Item';
+  return validKinds.includes('Gear') ? 'Gear' : validKinds[0];
+};
 
-  const base = {
-    ...buildEmptyForm(allowEquip),
-    ...item,
+const hydrateFormFromItem = (item, kind, allowEquip, knownTraits) => {
+  const base = buildEmptyForm(allowEquip);
+  if (!item) return base;
+
+  const rawProps = Array.isArray(item.properties) ? item.properties : [];
+  const matchedTraits = rawProps.filter((p) => knownTraits.includes(p));
+  const remainingProps = rawProps
+    .filter((p) => !knownTraits.includes(p) && p.toLowerCase() !== 'magical')
+    .join(', ');
+
+  const rawDmg = String(item.rawDamage || item.damage || '1d6');
+  const [oneH, twoH] = rawDmg.includes('/')
+    ? rawDmg.split('/').map((s) => s.trim())
+    : [rawDmg, item.rawVersatileDamage || item.versatileDamage || ''];
+  const inferredHands =
+    item.hands || (twoH ? '1H / 2H' : rawProps.some((p) => p.toLowerCase() === '2h') ? '2H' : '1H');
+
+  const isMagicalProp =
+    Boolean(item.isMagical || item.isMagicItem) ||
+    (Number(item.magicBonus) || 0) !== 0 ||
+    rawProps.some((p) => p.toLowerCase() === 'magical') ||
+    kind === 'Magic Item';
+
+  const personality =
+    item.personality && typeof item.personality === 'object' ? item.personality : null;
+
+  return {
+    ...base,
     name: item.name || '',
+    categoryLabel: item.category || 'Adventuring Gear',
+    quantity: Math.max(1, Number(item.quantity) || 1),
+    perSlot: item.perSlot ? String(item.perSlot) : '',
     value: item.value || item.cost || '',
+    type: item.type || 'Melee',
+    range: item.range || 'Close',
+    hands: inferredHands,
+    damage: oneH,
+    versatileDamage: twoH,
+    damageType: item.damageType || 'Physical',
+    bonusDamage: item.bonusDamage || '',
+    bonusDamageType: item.bonusDamageType || '',
+    weaponAttackBonus: Number(item.weaponAttackBonus) || 0,
+    weaponDamageBonus: Number(item.weaponDamageBonus) || 0,
+    magicBonus: Number(item.magicBonus) || 0,
+    isMagical: isMagicalProp,
+    baseAc: item.baseAc !== null && item.baseAc !== undefined ? String(item.baseAc) : '',
+    addsDex: Boolean(item.addsDex),
+    acBonus: String(item.acBonus ?? 0),
     slots: item.slots !== undefined ? Number(item.slots) : 1,
+    equipped: item.equipped !== undefined ? Boolean(item.equipped) : allowEquip,
     selectedTraits: matchedTraits,
     extraTraits: remainingProps,
-    description: item.description || item.desc || '',
-    magicBonus: Number(item.magicBonus) || 0,
-    isMagical: Boolean(
-      item.isMagical ||
-      Number(item.magicBonus) !== 0 ||
-      item.benefit ||
-      (item.effects || []).length > 0,
-    ),
-    isCursed: Boolean(item.isCursed || item.curse),
     benefit: item.benefit || '',
+    isCursed: Boolean(item.isCursed || item.curse),
     curse: item.curse || '',
     alignmentRestriction: item.alignmentRestriction || '',
-    personality: item.personality || null,
-    maxUses: item.uses?.max ? Number(item.uses.max) : 0,
-    usesLabel: item.uses?.label || '',
+    maxUses: Math.max(0, Number(item.uses?.max ?? item.maxUses) || 0),
+    usesLabel: item.uses?.label || item.usesLabel || '',
+    abilityFormula: item.attackFormula || '',
+    isSentient: Boolean(
+      personality?.trait || personality?.alignment || personality?.virtue || personality?.flaw,
+    ),
+    personalityAlignment: personality?.alignment || '',
+    personalityTrait: personality?.trait || '',
+    personalityVirtue: personality?.virtue || '',
+    personalityFlaw: personality?.flaw || '',
+    description: item.description || '',
     effects: Array.isArray(item.effects) ? item.effects : [],
     resistances: Array.isArray(item.resistances) ? item.resistances : [],
     immunities: Array.isArray(item.immunities) ? item.immunities : [],
   };
-
-  if (kind === 'Weapon') {
-    const rawDmg = String(item.rawDamage ?? item.damage ?? '1d6');
-    const [oneH, twoH] = rawDmg.includes('/')
-      ? rawDmg.split('/').map((s) => s.trim())
-      : [rawDmg, item.rawVersatileDamage ?? item.versatileDamage ?? ''];
-    const inferredHands =
-      item.hands ||
-      (twoH ? '1H / 2H' : rawProps.some((p) => p.toLowerCase() === '2h') ? '2H' : '1H');
-
-    return {
-      ...base,
-      type: item.type || 'Melee',
-      range: item.range || 'Close',
-      hands: inferredHands,
-      damage: oneH,
-      versatileDamage: twoH,
-      damageType: item.damageType || 'Physical',
-      bonusDamage: item.bonusDamage || '',
-      bonusDamageType: item.bonusDamageType || '',
-    };
-  }
-
-  if (kind === 'Armor') {
-    return {
-      ...base,
-      baseAc: item.baseAc !== null && item.baseAc !== undefined ? String(item.baseAc) : '',
-      addsDex: Boolean(item.addsDex),
-      acBonus: String(item.acBonus ?? 0),
-    };
-  }
-
-  if (kind === 'Gear') {
-    return {
-      ...base,
-      categoryLabel: item.categoryLabel || item.category || 'Adventuring Gear',
-      quantity: Number(item.quantity) || 1,
-      perSlot: item.perSlot ? String(item.perSlot) : '',
-    };
-  }
-
-  return base;
 };
 
 export const CustomEquipmentModal = ({
   isOpen,
   allowedKinds = ALL_KINDS,
   defaultKind = null,
-  initialItem = null,
-  isEditingExisting = false,
+  initialItem = null, // Pass existing item or catalog template to edit/customize
   allowEquip = true,
   systemConfig = {},
   colorTheme = 'var(--theme-color)',
   onClose,
   onSave,
-  onBuy, // optional: (itemPayload, qty) => boolean
 }) => {
+  const validKinds = useMemo(
+    () => (Array.isArray(allowedKinds) && allowedKinds.length > 0 ? allowedKinds : ALL_KINDS),
+    [allowedKinds],
+  );
+
   const refData = useMemo(() => systemConfig?.referenceData || {}, [systemConfig?.referenceData]);
+
   const damageTypes = useMemo(() => refData.damageTypes || [], [refData]);
   const traitDefinitions = useMemo(() => refData.weaponTraits || {}, [refData]);
   const knownTraits = useMemo(() => Object.keys(traitDefinitions), [traitDefinitions]);
-  const allowedKindsKey = Array.isArray(allowedKinds) ? allowedKinds.join('|') : '';
-  const validKinds = useMemo(
-    () => (allowedKindsKey ? allowedKindsKey.split('|') : ALL_KINDS),
-    [allowedKindsKey],
-  );
-  const initialKind = defaultKind && validKinds.includes(defaultKind) ? defaultKind : validKinds[0];
+
+  const initialKind =
+    defaultKind && validKinds.includes(defaultKind)
+      ? defaultKind
+      : inferKindFromItem(initialItem, validKinds);
 
   const [itemKind, setItemKind] = useState(initialKind);
   const [selectedBaseId, setSelectedBaseId] = useState('');
-  const [form, setForm] = useState(() => buildEmptyForm(allowEquip));
+  const [form, setForm] = useState(() =>
+    hydrateFormFromItem(initialItem, initialKind, allowEquip, knownTraits),
+  );
 
   useEffect(() => {
     if (!isOpen) return;
-
-    if (initialItem) {
-      const cat = String(initialItem.category || defaultKind || validKinds[0]);
-      const matchedKind =
-        validKinds.find((k) => k.toLowerCase() === cat.toLowerCase()) || validKinds[0];
-
-      setItemKind(matchedKind);
-      setSelectedBaseId(!isEditingExisting && initialItem.id ? initialItem.id : '');
-      setForm(buildFormFromItem(initialItem, matchedKind, knownTraits, allowEquip));
-      return;
-    }
-
-    const nextKind = defaultKind && validKinds.includes(defaultKind) ? defaultKind : validKinds[0];
+    const nextKind =
+      defaultKind && validKinds.includes(defaultKind)
+        ? defaultKind
+        : inferKindFromItem(initialItem, validKinds);
     setItemKind(nextKind);
     setSelectedBaseId('');
-    setForm(buildEmptyForm(allowEquip));
-  }, [isOpen, initialItem, isEditingExisting, defaultKind, validKinds, allowEquip, knownTraits]);
+    setForm(hydrateFormFromItem(initialItem, nextKind, allowEquip, knownTraits));
+  }, [isOpen, defaultKind, initialItem, validKinds, allowEquip, knownTraits]);
 
   // Base starting templates scoped strictly to the active itemKind
   const baseTemplates = useMemo(() => {
@@ -198,6 +196,8 @@ export const CustomEquipmentModal = ({
 
   if (!isOpen) return null;
 
+  const isEditing = Boolean(initialItem?.id);
+
   const handleSelectBaseTemplate = (templateId) => {
     setSelectedBaseId(templateId);
     if (!templateId) {
@@ -207,8 +207,13 @@ export const CustomEquipmentModal = ({
 
     const tpl = baseTemplates.find((t) => t.id === templateId);
     if (!tpl) return;
-
-    setForm(buildFormFromItem(tpl, itemKind, knownTraits, allowEquip));
+    setForm((prev) => ({
+      ...hydrateFormFromItem(tpl, itemKind, allowEquip, knownTraits),
+      isMagical: prev.isMagical,
+      magicBonus: prev.magicBonus,
+      weaponAttackBonus: prev.weaponAttackBonus,
+      weaponDamageBonus: prev.weaponDamageBonus,
+    }));
   };
 
   const toggleTrait = (trait) => {
@@ -233,116 +238,148 @@ export const CustomEquipmentModal = ({
     }));
   };
 
-  const buildSubmitPayload = () => {
-    const trimmedName = String(form.name || '').trim();
-    if (!trimmedName) return null;
-
-    const mergedProperties = [
-      ...(Array.isArray(form.selectedTraits) ? form.selectedTraits : []),
-      ...String(form.extraTraits || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ];
-
-    const maxUses = Math.max(0, Math.floor(Number(form.maxUses) || 0));
-    const magicBonus = Number(form.magicBonus) || 0;
-    const isWeapon = itemKind === 'Weapon';
-    const isArmor = itemKind === 'Armor';
-    const isGear = itemKind === 'Gear';
-
-    const basePayload = {
-      name: trimmedName,
-      category: isGear ? form.categoryLabel || 'Adventuring Gear' : itemKind,
-      quantity: Math.max(1, parseInt(form.quantity, 10) || 1),
-      slots: form.perSlot ? 1 : Number(form.slots) || 0,
-      ...(form.perSlot ? { perSlot: Math.max(2, parseInt(form.perSlot, 10) || 2) } : {}),
-      value: String(form.value || '').trim(),
-      cost: String(form.value || '').trim(),
-      equipped: allowEquip ? Boolean(form.equipped) : false,
-      description: String(form.description || '').trim(),
-      properties: mergedProperties,
-      magicBonus,
-      isMagical:
-        Boolean(form.isMagical) ||
-        magicBonus !== 0 ||
-        Boolean(form.benefit) ||
-        (form.effects || []).length > 0 ||
-        itemKind === 'Magic Item',
-      isCursed: Boolean(form.isCursed || form.curse),
-      benefit: String(form.benefit || '').trim(),
-      curse: String(form.curse || '').trim(),
-      alignmentRestriction: String(form.alignmentRestriction || '').trim(),
-      personality: form.personality || null,
-      effects: Array.isArray(form.effects) ? form.effects : [],
-      resistances: Array.isArray(form.resistances) ? form.resistances : [],
-      immunities: Array.isArray(form.immunities) ? form.immunities : [],
-      ...(maxUses > 0
-        ? {
-            uses: {
-              current: maxUses,
-              max: maxUses,
-              label: String(form.usesLabel || '').trim(),
-            },
-          }
-        : {}),
-    };
-
-    if (isWeapon) {
-      return {
-        ...basePayload,
-        type: form.type || 'Melee',
-        range: form.range || 'Close',
-        hands: form.hands || '1H',
-        damage: String(form.damage || '1d6').trim(),
-        versatileDamage: String(form.versatileDamage || '').trim(),
-        damageType: form.damageType || 'Physical',
-        bonusDamage: String(form.bonusDamage || '').trim(),
-        bonusDamageType: String(form.bonusDamageType || '').trim(),
-      };
-    }
-
-    if (isArmor) {
-      return {
-        ...basePayload,
-        baseAc:
-          form.baseAc !== '' && form.baseAc !== null && form.baseAc !== undefined
-            ? Number(form.baseAc)
-            : null,
-        addsDex: Boolean(form.addsDex),
-        acBonus: Number(form.acBonus) || 0,
-      };
-    }
-
-    return basePayload;
-  };
-
   const handleSubmit = (e) => {
     e.preventDefault();
-    const payload = buildSubmitPayload();
-    if (!payload) return;
-    onSave?.(payload, Math.max(1, parseInt(form.quantity, 10) || 1));
+    if (!form.name.trim()) return;
+
+    const combinedProperties = [
+      ...form.selectedTraits,
+      ...form.extraTraits
+        .split(',')
+        .map((t) => t.trim())
+        .filter((t) => t && !form.selectedTraits.includes(t)),
+    ];
+
+    const magicBonusNum = Number(form.magicBonus) || 0;
+    const isMagicFlag = Boolean(form.isMagical);
+
+    if (isMagicFlag && !combinedProperties.some((p) => p.toLowerCase() === 'magical')) {
+      combinedProperties.unshift('Magical');
+    }
+
+    const personalityObj = form.isSentient
+      ? {
+          alignment: form.personalityAlignment.trim(),
+          trait: form.personalityTrait.trim(),
+          virtue: form.personalityVirtue.trim(),
+          flaw: form.personalityFlaw.trim(),
+        }
+      : null;
+
+    const sharedFields = {
+      ...(initialItem?.id ? { id: initialItem.id } : {}),
+      magicBonus: magicBonusNum,
+      isMagical: isMagicFlag,
+      isCursed: Boolean(form.isCursed || form.curse.trim() || magicBonusNum < 0),
+      benefit: form.benefit.trim(),
+      curse: form.curse.trim(),
+      alignmentRestriction: form.alignmentRestriction.trim(),
+      personality: personalityObj,
+      effects: form.effects,
+      resistances: form.resistances,
+      immunities: form.immunities,
+      maxUses: Math.max(0, Number(form.maxUses) || 0),
+      usesLabel: form.usesLabel.trim(),
+      value: form.value.trim(),
+      properties: combinedProperties,
+      description: form.description.trim(),
+      isCustom: true,
+    };
+
+    if (itemKind === 'Armor') {
+      const parsedBaseAc = form.baseAc !== '' ? Number(form.baseAc) : null;
+      const parsedAcBonus = Number(form.acBonus) || 0;
+
+      onSave?.({
+        ...sharedFields,
+        name: form.name.trim(),
+        category: 'Armor',
+        equipped: Boolean(form.equipped),
+        slots: Math.max(0, Number(form.slots) || 0),
+        quantity: 1,
+        baseAc: Number.isFinite(parsedBaseAc) ? parsedBaseAc : null,
+        addsDex: Boolean(form.addsDex),
+        acBonus: parsedAcBonus,
+      });
+    } else if (itemKind === 'Magic Item') {
+      onSave?.({
+        ...sharedFields,
+        name: form.name.trim(),
+        category: 'Magic Item',
+        isMagical: true,
+        type: 'Wondrous / Relic',
+        equipped: Boolean(form.equipped),
+        slots: Math.max(0, Number(form.slots) || 0),
+        quantity: 1,
+        attackFormula: form.abilityFormula.trim(),
+      });
+    } else if (itemKind === 'Gear') {
+      const qty = Math.max(1, Number(form.quantity) || 1);
+      onSave?.(
+        {
+          ...sharedFields,
+          name: form.name.trim(),
+          category: form.categoryLabel.trim() || 'Gear',
+          equipped: Boolean(form.equipped),
+          slots: form.perSlot ? 1 : Math.max(0, Number(form.slots) || 0),
+          perSlot: form.perSlot ? Math.max(2, parseInt(form.perSlot, 10)) : undefined,
+          quantity: qty,
+          attackFormula: form.abilityFormula.trim(),
+        },
+        qty,
+      );
+    } else {
+      const resolvedAttackFormula =
+        form.attackStat === 'STR'
+          ? '1d20+STR_MOD'
+          : form.attackStat === 'DEX'
+            ? '1d20+DEX_MOD'
+            : form.attackStat === 'FINESSE'
+              ? '1d20+MAX(STR_MOD,DEX_MOD)'
+              : form.customAttackFormula.trim() || '1d20';
+
+      const isVersatile = form.hands === '1H / 2H' && form.versatileDamage.trim();
+      onSave?.({
+        ...sharedFields,
+        name: form.name.trim(),
+        category: 'Weapon',
+        type: form.type,
+        equipped: Boolean(form.equipped),
+        slots: Math.max(0, Number(form.slots) || 0),
+        quantity: 1,
+        attackFormula: resolvedAttackFormula,
+        damage: form.damage.trim() || '1d6',
+        versatileDamage: isVersatile ? form.versatileDamage.trim() : '',
+        damageType: form.damageType.trim() || 'Physical',
+        bonusDamage: form.bonusDamage.trim(),
+        bonusDamageType: form.bonusDamage.trim() ? form.bonusDamageType.trim() : '',
+        weaponAttackBonus: Number(form.weaponAttackBonus) || 0,
+        weaponDamageBonus: Number(form.weaponDamageBonus) || 0,
+        range: form.range,
+        hands: form.hands,
+      });
+    }
+
     onClose?.();
   };
+
+  const modalTitle = isEditing
+    ? `Customize ${form.name || itemKind}`
+    : validKinds.length === 1
+      ? `Create Custom ${validKinds[0]}`
+      : 'Create Custom Item';
 
   return (
     <div onClick={onClose} style={styles.overlay}>
       <div onClick={(e) => e.stopPropagation()} style={styles.card}>
-        {/* Header */}
         <div style={styles.header}>
-          <h3 style={{ margin: 0 }}>
-            {isEditingExisting
-              ? `Edit ${itemKind}`
-              : initialItem
-                ? `Customize ${itemKind}`
-                : `Create Custom ${itemKind}`}
-          </h3>
+          <h3 style={{ margin: 0, color: 'var(--text-primary)' }}>{modalTitle}</h3>
           <button type='button' onClick={onClose} aria-label='Close' style={styles.closeBtn}>
             <FiX size={20} />
           </button>
         </div>
 
-        {/* Show kind tabs only when multiple kinds are allowed (e.g., Gear tab) */}
+        {/* Item Kind Tabs */}
         {validKinds.length > 1 && (
           <div style={styles.kindBar}>
             {validKinds.map((kind) => (
@@ -363,8 +400,8 @@ export const CustomEquipmentModal = ({
         )}
 
         <form onSubmit={handleSubmit} style={styles.body}>
-          {/* Base Starting Template Selector */}
-          {baseTemplates.length > 0 && (
+          {/* Base Template Selector */}
+          {baseTemplates.length > 0 && !isEditing && (
             <div style={styles.sectionBox}>
               <label style={styles.label}>Start from Base {itemKind} Template (Optional)</label>
               <select
@@ -384,9 +421,9 @@ export const CustomEquipmentModal = ({
             </div>
           )}
 
-          {/* Core Identity & Magic Bonus */}
-          <div style={styles.gridThree}>
-            <div style={{ gridColumn: 'span 2' }}>
+          {/* Item Name & Prominent Magic / Bonus Bar */}
+          <div style={styles.sectionBox}>
+            <div>
               <label style={styles.label}>Item Name *</label>
               <input
                 type='text'
@@ -398,20 +435,74 @@ export const CustomEquipmentModal = ({
               />
             </div>
 
-            <div>
-              <label style={styles.label}>Magic Bonus (-2 to +3)</label>
-              <select
-                value={form.magicBonus}
-                onChange={(e) => setForm((p) => ({ ...p, magicBonus: Number(e.target.value) }))}
-                style={styles.input}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                paddingTop: '4px',
+              }}
+            >
+              <label
+                style={{
+                  ...styles.checkLabel,
+                  fontWeight: 700,
+                  color: form.isMagical ? colorTheme : 'var(--text-primary)',
+                }}
               >
-                <option value={-2}>-2 (Cursed)</option>
-                <option value={-1}>-1 (Cursed)</option>
-                <option value={0}>+0 (Base)</option>
-                <option value={1}>+1 Magic</option>
-                <option value={2}>+2 Magic</option>
-                <option value={3}>+3 Magic</option>
-              </select>
+                <input
+                  type='checkbox'
+                  checked={form.isMagical}
+                  onChange={(e) => setForm((p) => ({ ...p, isMagical: e.target.checked }))}
+                />
+                <FiStar size={14} />
+                <span>Magic Item</span>
+              </label>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <span
+                  style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}
+                >
+                  Bonus:
+                </span>
+                <div style={{ display: 'inline-flex', gap: '4px' }}>
+                  {MAGIC_BONUS_OPTIONS.map((val) => {
+                    const active = Number(form.magicBonus) === val;
+                    const isNeg = val < 0;
+                    const label = val > 0 ? `+${val}` : `${val}`;
+                    const activeColor = isNeg ? 'var(--color-debuff, #e53935)' : colorTheme;
+                    return (
+                      <button
+                        key={val}
+                        type='button'
+                        onClick={() =>
+                          setForm((p) => ({
+                            ...p,
+                            magicBonus: val,
+                            ...(val !== 0 ? { isMagical: true } : {}),
+                            ...(val < 0 ? { isCursed: true } : {}),
+                          }))
+                        }
+                        style={{
+                          minWidth: '38px',
+                          padding: '5px 8px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: `1.5px solid ${active ? activeColor : 'var(--border-color)'}`,
+                          backgroundColor: active ? activeColor : 'var(--bg-app)',
+                          color: active ? '#fff' : 'var(--text-primary)',
+                          fontWeight: 800,
+                          fontSize: '0.84rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -430,7 +521,7 @@ export const CustomEquipmentModal = ({
             </div>
           )}
 
-          {/* Weapon-Specific Section */}
+          {/* Weapon-Specific Section (including Weapon-Only Attack/Damage Buffs) */}
           {itemKind === 'Weapon' && (
             <div style={styles.sectionBox}>
               <span style={styles.sectionTitle}>Weapon Combat Profile</span>
@@ -513,10 +604,31 @@ export const CustomEquipmentModal = ({
                 )}
 
                 <div>
-                  <label style={styles.label}>Extra Elemental / Bonus Die</label>
+                  <label style={styles.label}>This Weapon Attack (+/-)</label>
+                  <input
+                    type='number'
+                    value={form.weaponAttackBonus}
+                    onChange={(e) => setForm((p) => ({ ...p, weaponAttackBonus: e.target.value }))}
+                    style={styles.input}
+                    title='Applies only to attack rolls made with this weapon'
+                  />
+                </div>
+                <div>
+                  <label style={styles.label}>This Weapon Damage (+/-)</label>
+                  <input
+                    type='number'
+                    value={form.weaponDamageBonus}
+                    onChange={(e) => setForm((p) => ({ ...p, weaponDamageBonus: e.target.value }))}
+                    style={styles.input}
+                    title='Applies only to damage rolls made with this weapon'
+                  />
+                </div>
+
+                <div>
+                  <label style={styles.label}>Extra Bonus Die</label>
                   <input
                     type='text'
-                    placeholder='e.g., 1d4 or 1d6'
+                    placeholder='e.g., 1d4'
                     value={form.bonusDamage}
                     onChange={(e) => setForm((p) => ({ ...p, bonusDamage: e.target.value }))}
                     style={styles.input}
@@ -574,7 +686,7 @@ export const CustomEquipmentModal = ({
             </div>
           )}
 
-          {/* General Gear Quantity / Stacking Section */}
+          {/* General Gear Section */}
           {itemKind === 'Gear' && (
             <div style={styles.sectionBox}>
               <span style={styles.sectionTitle}>Adventuring Gear Details</span>
@@ -613,7 +725,7 @@ export const CustomEquipmentModal = ({
             </div>
           )}
 
-          {/* Slots, Value & Extra Properties */}
+          {/* Slots, Value & Properties */}
           <div style={styles.gridThree}>
             <div>
               <label style={styles.label}>Gear Slots</label>
@@ -627,7 +739,7 @@ export const CustomEquipmentModal = ({
               />
             </div>
             <div>
-              <label style={styles.label}>Value / Cost (Optional)</label>
+              <label style={styles.label}>Value / Cost</label>
               <input
                 type='text'
                 placeholder='e.g., 15 gp'
@@ -675,7 +787,19 @@ export const CustomEquipmentModal = ({
             </div>
           )}
 
-          {/* Special X/Day Activated Ability */}
+          {/* Global Character Effects (Attributes, Global Atk/Dmg, AC, Saves, Skills) */}
+          <MechanicalEffectBuilder
+            systemConfig={systemConfig}
+            effectsTitle='Global Character Effects While Equipped (Attributes, AC, Global Atk/Dmg)'
+            effects={form.effects}
+            resistances={form.resistances}
+            immunities={form.immunities}
+            onChangeEffects={(effects) => setForm((p) => ({ ...p, effects }))}
+            onChangeResistances={(resistances) => setForm((p) => ({ ...p, resistances }))}
+            onChangeImmunities={(immunities) => setForm((p) => ({ ...p, immunities }))}
+          />
+
+          {/* Special X/Day Charges */}
           <div style={styles.sectionBox}>
             <span style={styles.sectionTitle}>Special X/Day Activated Ability &amp; Charges</span>
             <div style={styles.gridThree}>
@@ -694,7 +818,7 @@ export const CustomEquipmentModal = ({
                 <label style={styles.label}>Charge Label (Optional)</label>
                 <input
                   type='text'
-                  placeholder='e.g., Ignite, Deflect, Charges'
+                  placeholder='e.g., Ignite, Deflect'
                   value={form.usesLabel}
                   onChange={(e) => setForm((p) => ({ ...p, usesLabel: e.target.value }))}
                   style={styles.input}
@@ -715,31 +839,17 @@ export const CustomEquipmentModal = ({
             </div>
           </div>
 
-          <MechanicalEffectBuilder
-            systemConfig={systemConfig}
-            effectsTitle='Equipped Mechanical Boosts / Nerfs (Synced to Ledgers)'
-            effects={form.effects}
-            resistances={form.resistances}
-            immunities={form.immunities}
-            onChangeEffects={(effects) => setForm((p) => ({ ...p, isMagical: true, effects }))}
-            onChangeResistances={(resistances) =>
-              setForm((p) => ({ ...p, isMagical: true, resistances }))
-            }
-            onChangeImmunities={(immunities) =>
-              setForm((p) => ({ ...p, isMagical: true, immunities }))
-            }
-          />
-
+          {/* Benefit, Curse, Restrictions & Sentience */}
           <div style={styles.sectionBox}>
             <span style={styles.sectionTitle}>
-              Magic Qualities (Benefit, Curse, Restrictions &amp; Sentience)
+              Special Qualities (Benefit, Curse, Restrictions &amp; Sentience)
             </span>
             <div style={styles.gridTwo}>
               <div>
                 <label style={styles.label}>Supernatural Benefit</label>
                 <input
                   type='text'
-                  placeholder='e.g., Sheds light; double damage vs. undead'
+                  placeholder='e.g., Double damage vs. undead'
                   value={form.benefit}
                   onChange={(e) => setForm((p) => ({ ...p, benefit: e.target.value }))}
                   style={styles.input}
@@ -749,7 +859,7 @@ export const CustomEquipmentModal = ({
                 <label style={styles.label}>Curse (If Cursed)</label>
                 <input
                   type='text'
-                  placeholder='e.g., Cannot be unequipped until curse is lifted'
+                  placeholder='e.g., Cannot be unequipped'
                   value={form.curse}
                   onChange={(e) =>
                     setForm((p) => ({
@@ -765,7 +875,7 @@ export const CustomEquipmentModal = ({
                 <label style={styles.label}>Wielder Restriction</label>
                 <input
                   type='text'
-                  placeholder='e.g., Cannot be wielded by Lawful beings'
+                  placeholder='e.g., Chaotic beings only'
                   value={form.alignmentRestriction}
                   onChange={(e) => setForm((p) => ({ ...p, alignmentRestriction: e.target.value }))}
                   style={styles.input}
@@ -838,50 +948,9 @@ export const CustomEquipmentModal = ({
             />
           </div>
 
-          {/* Footer actions */}
-          <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-            <button type='button' onClick={onClose}>
-              Cancel
-            </button>
-
-            {!isEditingExisting && onBuy && (
-              <button
-                type='button'
-                onClick={() => {
-                  const payload = buildSubmitPayload();
-                  if (!payload) return;
-                  const ok = onBuy(payload, Math.max(1, Number(form.quantity) || 1));
-                  if (ok !== false) onClose();
-                }}
-                style={{
-                  backgroundColor: colorTheme,
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: 'var(--spacing-xs) var(--spacing-md)',
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                }}
-              >
-                Buy{form.value ? ` (${form.value})` : ''}
-              </button>
-            )}
-
-            <button
-              type='submit'
-              style={{
-                backgroundColor: isEditingExisting ? colorTheme : '#546e7a',
-                color: '#fff',
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                padding: 'var(--spacing-xs) var(--spacing-md)',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-              }}
-            >
-              {isEditingExisting ? 'Save Changes' : `Loot ${itemKind}`}
-            </button>
-          </div>
+          <button type='submit' style={styles.primaryBtn(colorTheme)}>
+            {isEditing ? `Save Changes to ${form.name || itemKind}` : `Create ${itemKind}`}
+          </button>
         </form>
       </div>
     </div>

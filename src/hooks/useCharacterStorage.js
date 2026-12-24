@@ -70,9 +70,21 @@ const readGuestLegacyCharacters = () => {
   return [];
 };
 
+const readRawLegacyRecords = () => {
+  try {
+    const raw = localStorage.getItem(LOCAL_CHARS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((c) => isLegacyCharacterRecord(c)) : [];
+  } catch {
+    return [];
+  }
+};
+
 const writeGuestCharacters = (list, activeId = null) => {
   try {
-    localStorage.setItem(LOCAL_CHARS_KEY, JSON.stringify(list));
+    const legacyRecords = readRawLegacyRecords();
+    localStorage.setItem(LOCAL_CHARS_KEY, JSON.stringify([...list, ...legacyRecords]));
     if (activeId) {
       localStorage.setItem(LOCAL_ACTIVE_ID_KEY, activeId);
     }
@@ -83,7 +95,12 @@ const writeGuestCharacters = (list, activeId = null) => {
 
 const clearGuestStorage = () => {
   try {
-    localStorage.removeItem(LOCAL_CHARS_KEY);
+    const legacyRecords = readRawLegacyRecords();
+    if (legacyRecords.length > 0) {
+      localStorage.setItem(LOCAL_CHARS_KEY, JSON.stringify(legacyRecords));
+    } else {
+      localStorage.removeItem(LOCAL_CHARS_KEY);
+    }
     localStorage.removeItem(LOCAL_ACTIVE_ID_KEY);
   } catch {
     // Ignore storage access errors
@@ -158,49 +175,66 @@ export const useCharacterStorage = (currentUser, systemRegistry = {}) => {
     const initCloudSync = async () => {
       setSaveStatus('saving');
       let preferredActiveId = localStorage.getItem(LOCAL_ACTIVE_ID_KEY);
-      const localLegacy = readGuestLegacyCharacters();
 
-      // Step A: Migrate any valid v2 localStorage guest characters into Firestore first
-      // (Leave legacy v1 saves untouched in localStorage so they aren't lost or corrupted)
+      // Step A: Migrate all localStorage characters (v2 AND legacy) into Firestore
+      let remainingLocalLegacy = readGuestLegacyCharacters();
       try {
         const rawGuest = localStorage.getItem(LOCAL_CHARS_KEY);
         const guestChars = rawGuest ? JSON.parse(rawGuest) : [];
 
         if (Array.isArray(guestChars) && guestChars.length > 0) {
           const validGuestChars = guestChars.filter((c) => !isLegacyCharacterRecord(c));
-          const remainingLegacyRaw = guestChars.filter((c) => isLegacyCharacterRecord(c));
+          const legacyGuestChars = guestChars.filter((c) => isLegacyCharacterRecord(c));
+          const batch = writeBatch(db);
+          let hasWrites = false;
 
-          if (validGuestChars.length > 0) {
-            const batch = writeBatch(db);
-            validGuestChars.forEach((char) => {
-              const charId = char.characterId || `char_${Date.now()}`;
-              const charRef = doc(db, 'users', uid, 'characters', charId);
-              batch.set(
-                charRef,
-                sanitizeForFirestore({
-                  ...char,
-                  characterId: charId,
-                  updatedAt: serverTimestamp(),
-                }),
-                { merge: true },
-              );
-            });
+          validGuestChars.forEach((char) => {
+            const charId =
+              char.characterId || `char_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            const charRef = doc(db, 'users', uid, 'characters', charId);
+            batch.set(
+              charRef,
+              sanitizeForFirestore({
+                ...char,
+                characterId: charId,
+                updatedAt: serverTimestamp(),
+              }),
+              { merge: true },
+            );
+            hasWrites = true;
+          });
 
+          legacyGuestChars.forEach((legacyChar, idx) => {
+            const legacyId =
+              legacyChar.id || legacyChar.characterId || `legacy_${Date.now()}_${idx}`;
+            const legacyRef = doc(db, 'users', uid, 'characters', legacyId);
+            batch.set(
+              legacyRef,
+              sanitizeForFirestore({
+                ...legacyChar,
+                id: legacyId,
+                updatedAt: serverTimestamp(),
+              }),
+              { merge: true },
+            );
+            hasWrites = true;
+          });
+
+          if (hasWrites) {
             await batch.commit();
-            if (!preferredActiveId) {
-              preferredActiveId = validGuestChars[0]?.characterId || null;
+            if (!preferredActiveId && validGuestChars.length > 0) {
+              preferredActiveId = validGuestChars[0].characterId || null;
             }
           }
 
-          if (remainingLegacyRaw.length > 0) {
-            localStorage.setItem(LOCAL_CHARS_KEY, JSON.stringify(remainingLegacyRaw));
-            localStorage.removeItem(LOCAL_ACTIVE_ID_KEY);
-          } else {
-            clearGuestStorage();
-          }
+          // Clear localStorage only after the Firestore commit succeeds
+          localStorage.removeItem(LOCAL_CHARS_KEY);
+          localStorage.removeItem(LOCAL_ACTIVE_ID_KEY);
+          remainingLocalLegacy = [];
         }
       } catch (err) {
         console.error('Failed to migrate local characters to Firestore:', err);
+        // Leave localStorage untouched so nothing is lost on a failed upload
       }
 
       if (isCancelled) return;
@@ -229,7 +263,7 @@ export const useCharacterStorage = (currentUser, systemRegistry = {}) => {
           const seenLegacyIds = new Set(cloudLegacyDocs.map((c) => c.id));
           const mergedLegacy = [
             ...cloudLegacyDocs,
-            ...localLegacy.filter((c) => !seenLegacyIds.has(c.id)),
+            ...remainingLocalLegacy.filter((c) => !seenLegacyIds.has(c.id)),
           ];
           setLegacyCharacters(mergedLegacy);
 
@@ -425,20 +459,35 @@ export const useCharacterStorage = (currentUser, systemRegistry = {}) => {
 
   const deleteLegacyCharacter = useCallback(
     async (legacyId) => {
+      let foundInLocal = false;
+      try {
+        const rawGuest = localStorage.getItem(LOCAL_CHARS_KEY);
+        const parsedGuest = rawGuest ? JSON.parse(rawGuest) : [];
+        if (Array.isArray(parsedGuest)) {
+          const filtered = parsedGuest.filter((c, idx) => {
+            const id = c.id || c.characterId || `local_legacy_${idx}`;
+            const matches = isLegacyCharacterRecord(c) && id === legacyId;
+            if (matches) foundInLocal = true;
+            return !matches;
+          });
+          if (foundInLocal) {
+            if (filtered.length > 0) {
+              localStorage.setItem(LOCAL_CHARS_KEY, JSON.stringify(filtered));
+            } else {
+              localStorage.removeItem(LOCAL_CHARS_KEY);
+            }
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+
       if (currentUser?.uid) {
         const charRef = doc(db, 'users', currentUser.uid, 'characters', legacyId);
         await deleteDoc(charRef);
-      } else {
-        try {
-          const rawGuest = localStorage.getItem(LOCAL_CHARS_KEY);
-          const parsedGuest = rawGuest ? JSON.parse(rawGuest) : [];
-          const filtered = parsedGuest.filter((c) => c.id !== legacyId);
-          localStorage.setItem(LOCAL_CHARS_KEY, JSON.stringify(filtered));
-        } catch {
-          // Ignore storage errors
-        }
-        setLegacyCharacters((prev) => prev.filter((c) => c.id !== legacyId));
       }
+
+      setLegacyCharacters((prev) => prev.filter((c) => c.id !== legacyId));
     },
     [currentUser?.uid],
   );

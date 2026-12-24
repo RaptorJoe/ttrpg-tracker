@@ -207,6 +207,310 @@
       "recoverAbilities": true
     },
     {
+      "id": "downtime",
+      "label": "Downtime",
+      "icon": "🏕️",
+      "actionType": "downtime",
+      "modalTitle": "Downtime Activity",
+      "subtitle": "One activity between adventures. Activities marked (*) cost 50 gp. Luck tokens cannot be used. Failures reduce that activity's DC by 3 next time (resets on success).",
+      "defaultPaidCostGp": 50,
+      "dcStepDown": 3,
+      "minDc": 9,
+      "categories": [
+        {
+          "id": "spiritualism",
+          "label": "Spiritualism",
+          "description": "Meditation, prayer, self-reflection, or mystical study.",
+          "activities": [
+            {
+              "id": "dt_spir_church_favor",
+              "label": "Gain Favor with a Local Church",
+              "dc": 9,
+              "costGp": 0,
+              "stat": "wis",
+              "effectType": "renown_delta",
+              "renownDelta": 1,
+              "description": "Your renown increases by 1 point."
+            },
+            {
+              "id": "dt_spir_strengthening",
+              "label": "Spiritual Strengthening",
+              "dc": 12,
+              "costGp": 0,
+              "stat": "wis",
+              "effectType": "xp_gain",
+              "xpGain": 2,
+              "description": "You gain 2 XP."
+            },
+            {
+              "id": "dt_spir_insight",
+              "label": "Find Personal Insight (*)",
+              "dc": 15,
+              "costGp": 50,
+              "stat": "wis",
+              "effectType": "reroll_talent",
+              "description": "Reroll one prior talent roll."
+            },
+            {
+              "id": "dt_spir_cleansing",
+              "label": "Spiritual Cleansing (*)",
+              "dc": 18,
+              "costGp": 50,
+              "stat": "wis",
+              "effectType": "remove_condition",
+              "description": "End one curse or condition afflicting you."
+            }
+          ]
+        },
+        {
+          "id": "skulduggery",
+          "label": "Skulduggery",
+          "description": "Thievery, criminal activity, or churning the rumor mill.",
+          "activities": [
+            {
+              "id": "dt_skul_rumor",
+              "label": "Start a Rumor",
+              "dc": 9,
+              "costGp": 0,
+              "stat": "cha",
+              "effectType": "rumor",
+              "description": "Start a rumor about one person. Their renown increases or decreases by 1 point (you choose)."
+            },
+            {
+              "id": "dt_skul_lay_low",
+              "label": "Lay Low",
+              "dc": 12,
+              "costGp": 0,
+              "stat": "cha",
+              "effectType": "note_action",
+              "description": "Escape the authorities over a small crime."
+            },
+            {
+              "id": "dt_skul_extortion",
+              "label": "Extortion",
+              "dc": 15,
+              "costGp": 0,
+              "stat": "cha",
+              "effectType": "buff_note",
+              "buffLabel": "Extortion (+25% next sale or -25% next purchase)",
+              "description": "Increase the value of your next sale by 25%, or reduce the cost of your next purchase by 25%."
+            },
+            {
+              "id": "dt_skul_hide_out",
+              "label": "Hide Out",
+              "dc": 18,
+              "costGp": 0,
+              "stat": "cha",
+              "effectType": "note_action",
+              "description": "Escape the authorities over a big crime."
+            },
+            {
+              "id": "dt_skul_minor_crime",
+              "label": "Minor Crime",
+              "dc": 15,
+              "costGp": 0,
+              "stat": "dex",
+              "effectType": "note_action",
+              "failNote": "Crime fails and the authorities investigate.",
+              "description": "Get away with a minor crime, such as petty theft. On failure, the crime fails and the authorities investigate."
+            },
+            {
+              "id": "dt_skul_major_crime",
+              "label": "Major Crime (*)",
+              "dc": 18,
+              "costGp": 50,
+              "stat": "dex",
+              "effectType": "note_action",
+              "failNote": "Crime fails and the authorities investigate.",
+              "description": "Get away with a major crime, such as murder. On failure, the crime fails and the authorities investigate."
+            }
+          ]
+        },
+        {
+          "id": "martial_training",
+          "label": "Martial Training",
+          "description": "Weapons and armor training by an expert. Available options depend on your class Hit Die.",
+          "activities": [
+            {
+              "id": "dt_mt_d4_hit_or_dmg",
+              "label": "+1 to Hit or Damage with One Weapon (*)",
+              "dc": 15,
+              "costGp": 50,
+              "allowedStats": ["int", "str", "dex"],
+              "hitDieTier": "d4",
+              "effectType": "weapon_training_split",
+              "description": "d4 HP Die: +1 to hit OR damage with one weapon. Limit once of each per weapon."
+            },
+            {
+              "id": "dt_mt_d4_new_weapon",
+              "label": "Learn New Weapon (d6 Max) (*)",
+              "dc": 18,
+              "costGp": 50,
+              "allowedStats": ["int", "str", "dex"],
+              "hitDieTier": "d4",
+              "effectType": "learn_weapon",
+              "maxDieSides": 6,
+              "description": "d4 HP Die: Learn to wield a new weapon (d6 damage max)."
+            },
+            {
+              "id": "dt_mt_d6_hit_and_dmg",
+              "label": "+1 to Hit & Damage with One Weapon (*)",
+              "dc": 12,
+              "costGp": 50,
+              "allowedStats": ["int", "str", "dex"],
+              "hitDieTier": "d6",
+              "effectType": "weapon_training_both",
+              "description": "d6 HP Die: +1 to hit AND damage with one weapon. Limit once per weapon."
+            },
+            {
+              "id": "dt_mt_d6_new_gear",
+              "label": "Learn New Weapon (d10 Max) or Next Armor Step (*)",
+              "dc": 15,
+              "costGp": 50,
+              "allowedStats": ["int", "str", "dex"],
+              "hitDieTier": "d6",
+              "effectType": "learn_weapon_or_armor",
+              "maxDieSides": 10,
+              "description": "d6 HP Die: Learn to wield a new weapon (d10 damage max) or the next step up in armor."
+            },
+            {
+              "id": "dt_mt_d8_new_gear",
+              "label": "Learn New Armor or Weapon (*)",
+              "dc": 9,
+              "costGp": 50,
+              "allowedStats": ["int", "str", "dex"],
+              "hitDieTier": "d8+",
+              "effectType": "learn_weapon_or_armor",
+              "maxDieSides": 12,
+              "description": "d8+ HP Die: Learn to wield a new armor or weapon."
+            },
+            {
+              "id": "dt_mt_d8_hit_and_dmg",
+              "label": "+1 to Hit & Damage with One Weapon (*)",
+              "dc": 12,
+              "costGp": 50,
+              "allowedStats": ["int", "str", "dex"],
+              "hitDieTier": "d8+",
+              "effectType": "weapon_training_both",
+              "description": "d8+ HP Die: +1 to hit AND damage with one weapon. Limit once per weapon."
+            },
+            {
+              "id": "dt_mt_d8_die_upgrade",
+              "label": "Upgrade Weapon Damage Die (+1 Step, d12 Max) (*)",
+              "dc": 15,
+              "costGp": 50,
+              "allowedStats": ["int", "str", "dex"],
+              "hitDieTier": "d8+",
+              "effectType": "weapon_die_upgrade",
+              "maxDieSides": 12,
+              "maxUpgrades": 2,
+              "description": "d8+ HP Die: Increase the damage die of one weapon by one step (d12 max). Limit twice per weapon."
+            }
+          ]
+        },
+        {
+          "id": "magical_research",
+          "label": "Magical Research",
+          "description": "Studying spells, praying to the gods, or consulting oracles. Uses spellcasting check.",
+          "activities": [
+            {
+              "id": "dt_mr_arcane_scroll_adv",
+              "label": "ADV on Next Scroll Check",
+              "dc": 12,
+              "costGp": 0,
+              "stat": "cast",
+              "casterStats": ["int", "cha"],
+              "effectType": "buff_note",
+              "buffLabel": "ADV on next check to utilize a scroll",
+              "description": "INT/CHA Casters: Gain advantage on your next check to utilize a scroll."
+            },
+            {
+              "id": "dt_mr_arcane_scroll",
+              "label": "Create Spell Scroll (Tier ≤ 3) (*)",
+              "dc": 15,
+              "costGp": 50,
+              "stat": "cast",
+              "casterStats": ["int", "cha"],
+              "effectType": "create_scroll",
+              "maxSpellTier": 3,
+              "description": "INT/CHA Casters: Create a scroll of one spell you know of tier 3 or less."
+            },
+            {
+              "id": "dt_mr_arcane_potion",
+              "label": "Create Magic Potion (*)",
+              "dc": 15,
+              "costGp": 50,
+              "stat": "cast",
+              "casterStats": ["int", "cha"],
+              "effectType": "create_potion",
+              "potionOptions": [
+                "Potion of Flying",
+                "Potion of Forgetfulness",
+                "Potion of Giant Strength",
+                "Potion of Invisibility",
+                "Potion of Polymorph"
+              ],
+              "description": "INT/CHA Casters: Create a Potion of Flying, Forgetfulness, Giant Strength, Invisibility, or Polymorph."
+            },
+            {
+              "id": "dt_mr_arcane_wand",
+              "label": "Create Magic Wand (Tier ≤ 3) (*)",
+              "dc": 20,
+              "costGp": 50,
+              "stat": "cast",
+              "casterStats": ["int", "cha"],
+              "effectType": "create_wand",
+              "maxSpellTier": 3,
+              "description": "INT/CHA Casters: Create a wand of one spell you know of tier 3 or less. Cannot create another of the same spell until the prior wand breaks."
+            },
+            {
+              "id": "dt_mr_divine_spell_adv",
+              "label": "ADV on Next Three Spells Cast",
+              "dc": 12,
+              "costGp": 0,
+              "stat": "cast",
+              "casterStats": ["wis", "cha"],
+              "effectType": "buff_note",
+              "buffLabel": "ADV on next 3 spells cast",
+              "description": "WIS/CHA Casters: Gain advantage on the next three spells you cast."
+            },
+            {
+              "id": "dt_mr_divine_scroll",
+              "label": "Create Spell Scroll (Tier ≤ 3) (*)",
+              "dc": 15,
+              "costGp": 50,
+              "stat": "cast",
+              "casterStats": ["wis", "cha"],
+              "effectType": "create_scroll",
+              "maxSpellTier": 3,
+              "description": "WIS/CHA Casters: Create a scroll of one spell you know of tier 3 or less."
+            },
+            {
+              "id": "dt_mr_divine_trade",
+              "label": "Trade Known Spell (Same Tier) (*)",
+              "dc": 15,
+              "costGp": 50,
+              "stat": "cast",
+              "casterStats": ["wis", "cha"],
+              "effectType": "trade_spell",
+              "description": "WIS/CHA Casters: Trade one spell you know for another spell of the same tier."
+            },
+            {
+              "id": "dt_mr_divine_healing",
+              "label": "Create Potion of Healing (*)",
+              "dc": 18,
+              "costGp": 50,
+              "stat": "cast",
+              "casterStats": ["wis", "cha"],
+              "effectType": "create_potion",
+              "potionOptions": ["Potion of Healing"],
+              "description": "WIS/CHA Casters: Create a Potion of Healing."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "carouse",
       "label": "Carouse",
       "icon": "🍺",
@@ -9653,7 +9957,7 @@
       "hp": 11,
       "movement": "Double Near",
       "alignment": "Neutral",
-      "gearSlots": 10,
+      "gearSlots": 15,
       "stats": { "str": 3, "dex": 1, "con": 2, "int": -3, "wis": 1, "cha": -2 },
       "attacks": [{ "name": "Hooves", "bonus": 3, "damage": "1d6" }],
       "traits": [{ "name": "Swift", "description": "Moves Double Near; carries up to 10 gear slots." }]
@@ -9663,13 +9967,13 @@
       "name": "Warhorse",
       "role": "Mount",
       "level": 3,
-      "ac": 12,
+      "ac": 11,
       "hp": 15,
       "movement": "Double Near",
       "alignment": "Neutral",
-      "gearSlots": 12,
+      "gearSlots": 20,
       "stats": { "str": 4, "dex": 1, "con": 2, "int": -3, "wis": 1, "cha": -2 },
-      "attacks": [{ "name": "Hooves", "bonus": 4, "damage": "1d8" }],
+      "attacks": [{ "name": "Hooves", "bonus": 4, "damage": "1d6" }],
       "traits": [{ "name": "War-Trained", "description": "Never checks morale while ridden by its bonded rider." }]
     },
     {
@@ -9677,12 +9981,12 @@
       "name": "Desert Camel",
       "role": "Mount",
       "level": 2,
-      "ac": 11,
+      "ac": 10,
       "hp": 12,
       "movement": "Double Near",
       "alignment": "Neutral",
-      "gearSlots": 14,
-      "stats": { "str": 3, "dex": 0, "con": 3, "int": -3, "wis": 1, "cha": -2 },
+      "gearSlots": 15,
+      "stats": { "str": 3, "dex": 0, "con": 3, "int": -2, "wis": 1, "cha": -3 },
       "attacks": [{ "name": "Bite", "bonus": 3, "damage": "1d6" }],
       "traits": [{ "name": "Desert Adapted", "description": "Can go up to 7 days without water; carries 14 gear slots." }]
     },

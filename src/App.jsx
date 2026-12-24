@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useContext } from 'react';
+import React, { useState, useEffect, useMemo, useContext, useCallback } from 'react';
 import { FiCheck, FiRefreshCw, FiAlertCircle } from 'react-icons/fi';
 import './App.css';
 import { useCharacterEngine } from './hooks/useCharacterEngine';
@@ -14,6 +14,7 @@ import { WidgetRouter } from './components/layout/WidgetRouter';
 import { useCharacterActions } from './hooks/useCharacterActions';
 import { HeaderTimerWidget, TimerCustomizeModal } from './components/common/HeaderTimerWidget';
 import { CarouseModal } from './components/common/CarouseModal';
+import { DowntimeModal } from './components/common/DowntimeModal';
 import { RestOutcomeModal } from './components/common/RestOutcomeModal';
 import { AdvancedCharacterEditorModal } from './components/sidebar/AdvancedCharacterEditorModal';
 import { LegacyCharacterViewerModal } from './components/sidebar/LegacyCharacterViewerModal';
@@ -50,6 +51,7 @@ function AppContent() {
   const [customTimerDurations, setCustomTimerDurations] = useState({});
   const [customizingTimerAction, setCustomizingTimerAction] = useState(null);
   const [activeCarouseAction, setActiveCarouseAction] = useState(null);
+  const [downtimeModalConfig, setDowntimeModalConfig] = useState(null);
   const [restOutcomeSummary, setRestOutcomeSummary] = useState(null);
   const [showAdvancedEditor, setShowAdvancedEditor] = useState(false);
   const { showLootTracker, showCompanions } = useContext(ThemeContext) || {};
@@ -211,6 +213,27 @@ function AppContent() {
     return true;
   };
 
+  const handleConfirmDowntime = useCallback(
+    (payload) => {
+      const engine = getSystemEngine(activeSystemConfig);
+      if (!engine?.resolveDowntime) return false;
+      let applied = true;
+      setCharacterData((prev) => {
+        const next = engine.resolveDowntime(prev, {
+          ...payload,
+          systemConfig: uiData?.systemConfig || activeSystemConfig,
+        });
+        if (!next) {
+          applied = false;
+          return prev;
+        }
+        return next;
+      });
+      return applied;
+    },
+    [activeSystemConfig, setCharacterData, uiData?.systemConfig],
+  );
+
   const boundQuickActions = useMemo(
     () =>
       (uiData?.quickActions || []).map((action) => {
@@ -247,6 +270,12 @@ function AppContent() {
           return {
             ...action,
             onClick: () => setActiveCarouseAction(action),
+          };
+        }
+        if (action.actionType === 'downtime') {
+          return {
+            ...action,
+            onClick: () => setDowntimeModalConfig(action),
           };
         }
         if (action.actionType === 'rest') {
@@ -773,6 +802,17 @@ function AppContent() {
           colorTheme={systemAccentColor}
           onClose={() => setActiveCarouseAction(null)}
           onConfirmCarouse={handleConfirmCarouse}
+        />
+        <DowntimeModal
+          isOpen={Boolean(downtimeModalConfig)}
+          config={downtimeModalConfig || {}}
+          characterData={characterData}
+          uiData={uiData}
+          systemConfig={activeSystemConfig}
+          currencies={activeSystemConfig?.wealth?.currencies || []}
+          colorTheme={systemAccentColor}
+          onClose={() => setDowntimeModalConfig(null)}
+          onConfirm={handleConfirmDowntime}
         />
         <RestOutcomeModal
           isOpen={Boolean(restOutcomeSummary)}
